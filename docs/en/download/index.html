@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Download · Modern Sheet</title>
-<meta name="description" content="Download Modern Sheet for macOS, Windows, Linux and Android.">
+<meta name="description" content="Download Modern Sheet for macOS, Windows (Microsoft Store), Linux and Android; the iPad and iPhone beta on TestFlight.">
 <link rel="canonical" href="https://modernsheet.app/en/download/">
 <link rel="alternate" hreflang="it" href="https://modernsheet.app/it/download/">
 <link rel="icon" href="/assets/img/favicon.png">
 <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
 <meta property="og:title" content="Download · Modern Sheet">
-<meta property="og:description" content="Download Modern Sheet for macOS, Windows, Linux and Android.">
+<meta property="og:description" content="Download Modern Sheet for macOS, Windows (Microsoft Store), Linux and Android; the iPad and iPhone beta on TestFlight.">
 <meta property="og:image" content="https://modernsheet.app/assets/img/sheet-demo.png">
 <link rel="stylesheet" href="/assets/style.css">
 <script src="/assets/copy.js" defer></script>
@@ -32,7 +32,7 @@
 </header>
 <main id="main" class="wrap">
 <h1 id="download">Download<a class="headerlink" href="#download">#</a></h1>
-<p>Modern Sheet for computers and Android, in the latest published version. The apps are free and open source (GPL-3.0 license).</p>
+<p>Modern Sheet for computers, Android and, in beta, iPad and iPhone, in the latest published version. The apps are free and open source (GPL-3.0 license).</p>
 <p class="latest" data-release hidden></p>
 
 <div class="grid">
@@ -48,7 +48,8 @@
 <h3 id="windows">Windows<a class="headerlink" href="#windows">#</a></h3>
 <p>Windows 10 and 11, 64-bit.</p>
 <p class="build" data-asset="ModernSheet-windows.zip" hidden="hidden"></p>
-<p><a class="btn primary" data-asset-link="ModernSheet-windows.zip" href="https://github.com/supermariolabs/modernsheet/releases/latest/download/ModernSheet-windows.zip">Download for Windows</a></p>
+<p><a class="btn primary" href="https://apps.microsoft.com/detail/9MV80NLFDJZZ">Get it from the Microsoft Store</a>
+<a class="btn" data-asset-link="ModernSheet-windows.zip" href="https://github.com/supermariolabs/modernsheet/releases/latest/download/ModernSheet-windows.zip">Or the .zip file</a></p>
 </div>
 <div class="card">
 <p><span class="ico">🐧</span></p>
@@ -64,10 +65,16 @@
 <p class="build" data-asset="ModernSheet-android.apk" hidden="hidden"></p>
 <p><a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Download for Android</a></p>
 </div>
+<div class="card">
+<p><span class="ico">📱</span></p>
+<h3 id="ipad-and-iphone">iPad and iPhone<a class="headerlink" href="#ipad-and-iphone">#</a></h3>
+<p>iPadOS and iOS 16 or later. <strong>Beta</strong> through TestFlight, Apple's app for trying apps before release.</p>
+<p><a class="btn primary" href="https://testflight.apple.com/join/NAgTmmFE">Join the beta</a></p>
 </div>
-<p>Every version, with its changes, is on the project's <a href="https://github.com/supermariolabs/modernsheet/releases">Releases</a> page. The iPad and iPhone versions will come to the App Store.</p>
+</div>
+<p>Every version, with its changes, is on the project's <a href="https://github.com/supermariolabs/modernsheet/releases">Releases</a> page. The iPad and iPhone versions will come to the App Store; meanwhile you can try them with the TestFlight beta.</p>
 <h2 id="installing-and-opening">Installing and opening<a class="headerlink" href="#installing-and-opening">#</a></h2>
-<p>The <strong>macOS</strong> app is signed and verified by Apple: it opens like any other app. The <strong>Windows</strong>, <strong>Linux</strong> and <strong>Android</strong> apps are not signed with a store certificate yet: on first start the system asks for a confirmation. This is normal for software distributed this way; all the code is public on <a href="https://github.com/supermariolabs/modernsheet">GitHub</a>.</p>
+<p>The <strong>macOS</strong> app is signed and verified by Apple and the <strong>Microsoft Store</strong> one is signed by Microsoft: they open like any other app. The <strong>Windows</strong> <code>.zip</code> file and the <strong>Linux</strong> and <strong>Android</strong> apps are not signed with a store certificate yet: on first start the system asks for a confirmation. This is normal for software distributed this way; all the code is public on <a href="https://github.com/supermariolabs/modernsheet">GitHub</a>.</p>
 <h3 id="macos_1">macOS<a class="headerlink" href="#macos_1">#</a></h3>
 <ol>
 <li>Open <code>ModernSheet-macos.zip</code>: <strong>Modern Sheet.app</strong> appears. Drag it to <strong>Applications</strong>.</li>
@@ -75,6 +82,7 @@
 </ol>
 <p>Or, from the Terminal: <code>xattr -dr com.apple.quarantine "/Applications/Modern Sheet.app"</code>.</p>
 <h3 id="windows_1">Windows<a class="headerlink" href="#windows_1">#</a></h3>
+<p>From the <strong>Microsoft Store</strong> the app installs and updates itself, like other Store apps. With the <code>.zip</code> file:</p>
 <ol>
 <li>Extract <code>ModernSheet-windows.zip</code> to a folder (for example <em>Documents\Modern Sheet</em>): the app needs all the files in it.</li>
 <li>Start the <strong>.exe</strong> file in the folder.</li>
@@ -84,6 +92,12 @@
 <pre><code>mkdir -p ~/modernsheet &amp;&amp; tar -xzf ModernSheet-linux.tar.gz -C ~/modernsheet
 ~/modernsheet/modernsheet
 </code></pre>
+<h3 id="ipad-and-iphone_1">iPad and iPhone<a class="headerlink" href="#ipad-and-iphone_1">#</a></h3>
+<ol>
+<li>Install <strong>TestFlight</strong> from the App Store.</li>
+<li>Open the <a href="https://testflight.apple.com/join/NAgTmmFE">Join the beta</a> link on the device, then tap <strong>Accept</strong> and <strong>Install</strong>.</li>
+</ol>
+<p>New beta versions arrive in TestFlight; each one can be used for 90 days.</p>
 <h3 id="android_1">Android<a class="headerlink" href="#android_1">#</a></h3>
 <ol>
 <li>Download the APK on the device: the button opens Google Drive, then tap <strong>Download</strong>.</li>

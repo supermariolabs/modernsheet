@@ -19,7 +19,7 @@ description: Scrivi accordi in un file di testo, ottieni un lead sheet in stile 
 <a class="btn" href="/it/formato/">Il formato .chs</a>
 <a class="btn" href="{{repo}}">GitHub</a>
 </div>
-<span class="tag">Software libero (GPL-3.0) · macOS, Windows, Linux · iPad e Android in prova</span>
+<span class="tag">Software libero (GPL-3.0) · macOS, Windows (Microsoft Store), Linux · iPad, iPhone e Android in prova</span>
 
 </div>
 <img src="/assets/img/sheet-demo.png" alt="Un brano impaginato da Modern Sheet in stile Fake Book">
@@ -111,6 +111,6 @@ PDF da stampare o mandare, brani con i loro MusicXML in un `.zip`, backup della 
 
 ## Stato del progetto
 
-Modern Sheet è in sviluppo attivo. Le app per **macOS, Windows e Linux** si [scaricano qui](/it/download/) (quella per Mac è firmata da Apple; la pagina spiega come aprire le altre); iPad e Android sono in prova.
+Modern Sheet è in sviluppo attivo. Le app per **macOS, Windows e Linux** si [scaricano qui](/it/download/) (quella per Mac è firmata da Apple, quella per Windows è sul Microsoft Store); iPad e iPhone sono in beta su TestFlight, Android in prova.
 
 Il codice è su [GitHub]({{repo}}) con licenza **GPL-3.0**. Segnalazioni e idee sono benvenute nelle *Issues*.

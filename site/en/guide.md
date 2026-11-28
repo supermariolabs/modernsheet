@@ -12,7 +12,7 @@ description: How to install and use Modern Sheet: library, editor, PDF, Google D
 
 ## Installing Modern Sheet
 
-Download the app for macOS, Windows, Linux or Android from the [Download](/en/download/) page, which also explains how to open it the first time. The iPad and iPhone versions will come to the App Store.
+Download the app for macOS, Windows (also from the Microsoft Store), Linux or Android from the [Download](/en/download/) page, which also explains how to open it the first time. For iPad and iPhone there is the TestFlight beta, until the App Store release.
 
 ## The library
 

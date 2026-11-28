@@ -3,12 +3,12 @@ title: Download
 slug: download
 nav: 2
 other: download
-description: Download Modern Sheet for macOS, Windows, Linux and Android.
+description: Download Modern Sheet for macOS, Windows (Microsoft Store), Linux and Android; the iPad and iPhone beta on TestFlight.
 ---
 
 # Download
 
-Modern Sheet for computers and Android, in the latest published version. The apps are free and open source (GPL-3.0 license).
+Modern Sheet for computers, Android and, in beta, iPad and iPhone, in the latest published version. The apps are free and open source (GPL-3.0 license).
 
 <p class="latest" data-release hidden></p>
 
@@ -27,7 +27,8 @@ Windows 10 and 11, 64-bit.
 
 <p class="build" data-asset="ModernSheet-windows.zip" hidden></p>
 
-<a class="btn primary" data-asset-link="ModernSheet-windows.zip" href="{{repo}}/releases/latest/download/ModernSheet-windows.zip">Download for Windows</a>
+<a class="btn primary" href="https://apps.microsoft.com/detail/9MV80NLFDJZZ">Get it from the Microsoft Store</a>
+<a class="btn" data-asset-link="ModernSheet-windows.zip" href="{{repo}}/releases/latest/download/ModernSheet-windows.zip">Or the .zip file</a>
 </div>
 <div class="card" markdown="1"><span class="ico">🐧</span>
 ### Linux
@@ -45,13 +46,19 @@ x86_64, with GTK 3 (the most common desktop distributions).
 
 <a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Download for Android</a>
 </div>
+<div class="card" markdown="1"><span class="ico">📱</span>
+### iPad and iPhone
+iPadOS and iOS 16 or later. **Beta** through TestFlight, Apple's app for trying apps before release.
+
+<a class="btn primary" href="https://testflight.apple.com/join/NAgTmmFE">Join the beta</a>
+</div>
 </div>
 
-Every version, with its changes, is on the project's [Releases]({{repo}}/releases) page. The iPad and iPhone versions will come to the App Store.
+Every version, with its changes, is on the project's [Releases]({{repo}}/releases) page. The iPad and iPhone versions will come to the App Store; meanwhile you can try them with the TestFlight beta.
 
 ## Installing and opening
 
-The **macOS** app is signed and verified by Apple: it opens like any other app. The **Windows**, **Linux** and **Android** apps are not signed with a store certificate yet: on first start the system asks for a confirmation. This is normal for software distributed this way; all the code is public on [GitHub]({{repo}}).
+The **macOS** app is signed and verified by Apple and the **Microsoft Store** one is signed by Microsoft: they open like any other app. The **Windows** `.zip` file and the **Linux** and **Android** apps are not signed with a store certificate yet: on first start the system asks for a confirmation. This is normal for software distributed this way; all the code is public on [GitHub]({{repo}}).
 
 ### macOS
 
@@ -61,6 +68,8 @@ The **macOS** app is signed and verified by Apple: it opens like any other app. 
 Or, from the Terminal: `xattr -dr com.apple.quarantine "/Applications/Modern Sheet.app"`.
 
 ### Windows
+
+From the **Microsoft Store** the app installs and updates itself, like other Store apps. With the `.zip` file:
 
 1. Extract `ModernSheet-windows.zip` to a folder (for example *Documents\\Modern Sheet*): the app needs all the files in it.
 2. Start the **.exe** file in the folder.
@@ -72,6 +81,13 @@ Or, from the Terminal: `xattr -dr com.apple.quarantine "/Applications/Modern She
 mkdir -p ~/modernsheet && tar -xzf ModernSheet-linux.tar.gz -C ~/modernsheet
 ~/modernsheet/modernsheet
 ```
+
+### iPad and iPhone
+
+1. Install **TestFlight** from the App Store.
+2. Open the [Join the beta](https://testflight.apple.com/join/NAgTmmFE) link on the device, then tap **Accept** and **Install**.
+
+New beta versions arrive in TestFlight; each one can be used for 90 days.
 
 ### Android
 

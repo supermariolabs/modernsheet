@@ -19,7 +19,7 @@ description: Write chords in a plain text file, get a Fake Book style lead sheet
 <a class="btn" href="/en/format/">The .chs format</a>
 <a class="btn" href="{{repo}}">GitHub</a>
 </div>
-<span class="tag">Free software (GPL-3.0) · macOS, Windows, Linux · iPad and Android in testing</span>
+<span class="tag">Free software (GPL-3.0) · macOS, Windows (Microsoft Store), Linux · iPad, iPhone and Android in testing</span>
 
 </div>
 <img src="/assets/img/sheet-demo.png" alt="A song laid out by Modern Sheet in Fake Book style">
@@ -113,6 +113,6 @@ PDFs to print or send, songs with their MusicXML files in a `.zip`, a backup of 
 
 ## Project status
 
-Modern Sheet is under active development. The apps for **macOS, Windows and Linux** can be [downloaded here](/en/download/) (the Mac one is signed by Apple; the page explains how to open the others); iPad and Android are in testing.
+Modern Sheet is under active development. The apps for **macOS, Windows and Linux** can be [downloaded here](/en/download/) (the Mac one is signed by Apple, the Windows one is on the Microsoft Store); iPad and iPhone are in beta on TestFlight, Android in testing.
 
 The code is on [GitHub]({{repo}}) under the **GPL-3.0** license. Reports and ideas are welcome in the *Issues*.
