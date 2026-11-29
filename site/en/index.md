@@ -54,7 +54,7 @@ Cards with title, artist, key, time and tags, A–Z groups, sorting, search with
 </div>
 <div class="card" markdown="1"><span class="ico">🖥️</span>
 ### Editor with live preview
-Syntax highlighting, directive suggestions, tabs for MusicXML files, a preview that follows your typing, full screen for the stage.
+Syntax highlighting, directive suggestions, tabs for MusicXML files, a preview that follows your typing, full screen for the stage. New and *experimental*: chords and notes can also be edited **right on the sheet**.
 </div>
 <div class="card" markdown="1"><span class="ico">☁️</span>
 ### Always with you, even offline

@@ -1652,8 +1652,12 @@ class Layout:
                 size = min(size, th.chord_size * limit / w)
         size = max(th.chord_min_size, size)
 
-        for e in b.events:
+        alone = len(b.events) == 1 and b.events[0].chord is None     # a bar without chords: nothing to pick
+        for k, e in enumerate(b.events):
             ex = ax + e.start * cell - 1
+            if not alone:
+                hw = self.event_width(e, size) if e.chord else 12
+                self.hit("chord", b, k, ex - 2, mid - size * 0.6, ex + hw + 2, mid + size * 0.6)
             if e.chord:
                 w = self.event_width(e, size)
                 # chords sit on the middle of the staff (Fake Book style): a white patch hides the

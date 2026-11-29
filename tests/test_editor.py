@@ -472,3 +472,147 @@ def test_guided_insert_menu_groups_and_availability():
     assert B.unavailable(B.BY_ID["layout"], between) is None          # its other options go anywhere
     assert B.unavailable(B.BY_ID["ref"], B.context(text, 0)) == "wiz.ref.not_ready"
     assert all(B.unavailable(B.BY_ID[i], between) is None for i in ("section", "header", "repeat", "notes", "text"))
+
+
+# ---- visual chord editor: the section model and its operations (chords_edit.py, experimental)
+from modernsheet import chords_edit as ce  # noqa: E402
+
+
+def _chord_sig(song):
+    return ([(b.num, b.den, b.key, b.repeat_start, b.repeat_end, b.volta, b.volta_end, b.double_after, b.key_change,
+              b.time_change, b.break_before, b.marks_start, b.marks_end, b.text_before,
+              [(e.chord, e.start, e.dur, e.lyric, e.optional, e.push, e.tie, e.strokes, e.fermata, e.diamond, e.note)
+               for e in b.events], bool(b.notation)) for b in song.bars],
+            [(s.label, len(s.bars)) for s in song.sections], sorted(song.warnings))
+
+
+@pytest.mark.parametrize("path", SONGS, ids=lambda p: p.name)
+def test_chord_editor_rewrites_every_row_identically(path):
+    """Every row of bars of every section, read into the model and written back: the same song."""
+    src = path.read_text(encoding="utf-8")
+    lines = src.splitlines()
+    out, i = list(lines), 0
+    while i < len(lines):
+        f = ce.find_section(src, i)
+        if f and f.start == i:
+            sec = ce.Section(lines[f.start:f.end + 1], f.key, f.num, f.den, f.label)
+            assert not [r for r in sec.rows.values() if r.kind == "locked"]
+            for r in sec.rows.values():
+                r.dirty = r.kind == "explicit"
+            out[f.start:f.end + 1] = [sec.text().rstrip("\n")] + [None] * (f.end - f.start)
+            i = f.end + 1
+        else:
+            i += 1
+    new = "\n".join(x for x in out if x is not None) + "\n"
+    assert _chord_sig(parse(new, base_dir=path.parent)) == _chord_sig(parse(src, base_dir=path.parent))
+
+
+SEC = """{key: F}
+{time: 3/4}
+{start_of_verse: Strofa}
+# a comment
+|: [F]Ama-[C7 fermata]zing | [<(Bb):1~,, "ad lib."] {segno} grace | | {volta: 1} [F] :|
+[Gm7:6] [C7:3]
+{start_of_notes}
+| C D E |
+{end_of_notes}
+{end_of_verse}
+"""
+
+
+def _sec(src=SEC, line=4):
+    f = ce.find_section(src, line)
+    lines = src.splitlines()
+    return ce.Section(lines[f.start:f.end + 1], f.key, f.num, f.den, f.label), f
+
+
+def _row(sec, n):
+    return sec.text().splitlines()[n]
+
+
+def test_chord_editor_finds_the_section_and_its_rows():
+    sec, f = _sec()
+    assert (f.start, f.end, f.key, f.num, f.den, f.label) == (2, 9, "F", 3, 4, "Strofa")
+    assert ce.find_section(SEC, 0) is None
+    assert [r.kind for r in sec.rows.values()] == ["explicit", "implicit"]
+    assert len(sec.bars) == 4 + 3 + 1                  # 4 explicit, 3 implicit, 1 of notes
+    assert sec.bars[4] == (3, 0) and sec.bars[7][1] == -1
+    c = ce.Chord.read('<(Bb):1~,, "ad lib."')
+    assert (c.name, c.dur, c.push, c.optional, c.tie, c.strokes, c.note) == ("Bb", "1", 1, True, True, 2, "ad lib.")
+    assert c.write() == '[<(Bb):1~,, "ad lib."]'
+
+
+def test_chord_editor_changes_only_what_it_touches():
+    sec, _ = _sec()
+    ed = ce.Editor(sec)
+    ed.select(0, 1)                                    # C7 in bar 1
+    ed.set_name("C7b9")
+    ed.toggle("fermata")
+    ed.set_duration("2")
+    text = sec.text().splitlines()
+    assert text[2] == "|: [F]Ama- [C7b9:2]zing | [<(Bb):1~,, \"ad lib.\"] {segno} grace | | {volta: 1} [F] :|"
+    assert text[1] == "# a comment" and text[3] == "[Gm7:6] [C7:3]"       # untouched lines stay verbatim
+    song = parse("{key: F}\n{time: 3/4}\n" + sec.text())
+    assert [(e.chord, e.dur, e.lyric) for e in song.bars[0].events] == [("F", 1.0, "Ama-"), ("C7b9", 2.0, "zing")]
+    assert song.bars[1].marks_start == ["segno"]           # {segno} inside a bar: that bar
+    for _ in range(3):
+        ed.undo()
+    assert ed.sec.text().splitlines()[2].startswith("|: [F]Ama-[C7 fermata]zing")    # verbatim again
+
+
+def test_chord_editor_inserts_deletes_and_lyrics():
+    sec, _ = _sec()
+    ed = ce.Editor(sec, bar=2)                         # the empty bar
+    ed.insert("Dm")
+    ed.set_lyric("o-ver")
+    ed.insert("G7")
+    assert "| [Dm]o-ver [G7] |" in _row(ed.sec, 2)
+    ed.backspace()
+    ed.toggle("push")
+    ed.toggle("strokes")
+    ed.set_note("1°")
+    assert '| [<Dm, "1°"]o-ver |' in _row(ed.sec, 2)
+    ed.select(1, 0)                                    # Bb: delete it, the lyric and {segno} stay in the bar
+    ed.backspace()
+    assert "| {segno} grace |" in _row(ed.sec, 2)
+    assert parse("{start_of_verse}\n" + _row(ed.sec, 2) + "\n{end_of_verse}\n").warnings == []
+    ed.select(0, 1)                                    # C7 with its lyric "zing": the lyric stays, after "Ama-"
+    ed.backspace()
+    assert _row(ed.sec, 2).startswith("|: [F]Ama- zing |")
+
+
+def test_chord_editor_bars_and_repeats():
+    sec, _ = _sec()
+    ed = ce.Editor(sec, bar=0)
+    ed.add_bar(copy_current=True)
+    assert _row(ed.sec, 2).startswith("|: [F]Ama- [C7 fermata]zing | [F]Ama- [C7 fermata]zing |")
+    ed.repeat_end()
+    assert ":| [<(Bb)" in _row(ed.sec, 2)
+    ed.repeat_end()
+    ed.double_bar()
+    assert "zing || [<(Bb)" in _row(ed.sec, 2)
+    ed.select(2, 0)
+    ed.repeat_start()
+    song = parse("{key: F}\n{time: 3/4}\n" + ed.sec.text())
+    assert [b.repeat_start for b in song.bars[:3]] == [True, False, True]
+    ed.delete_bar()
+    assert len(ed.sec.bars) == 8
+
+
+def test_chord_editor_implicit_rows_and_locked_bars():
+    sec, _ = _sec()
+    ed = ce.Editor(sec)
+    before = [(e.chord, e.start, e.dur) for b in sec.song.bars[4:7] for e in b.events]
+    ed.select(6, 0)                                    # C7, in the 3rd bar of the implicit row
+    assert ed.current().chord.name == "C7"
+    ed.set_name("C7sus4")                              # the first change writes the row with bar lines
+    assert _row(ed.sec, 3) == "| [Gm7] | | [C7sus4] |"
+    after = [(e.chord, e.start, e.dur) for b in ed.sec.song.bars[4:7] for e in b.events]
+    assert [x[1:] for x in after] == [x[1:] for x in before]
+    ed.cur = ce.Cursor(7, 0)                           # the bar of notes cannot be changed here
+    with pytest.raises(ce.Locked):
+        ed.insert("C")
+    assert ed.fill(0) == 0
+    ed.cur = ce.Cursor(0, 1)
+    ed.set_duration("4")
+    assert ed.fill(0) == 1

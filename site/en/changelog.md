@@ -12,6 +12,24 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.57.0 — 30 November 2026 {#v0.57.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.57.0) · apps for macOS, Windows, Linux and Android
+
+**Chord editor (experimental)**
+
+- With the caret inside a section (outside notes blocks) the **Chords** button appears (or ⌘⇧A / Ctrl+Shift+A):
+  it opens the section **on the sheet**, in large, labelled *experimental*.
+- Click a chord or a bar and use the keyboard or the buttons: `A`–`G` new chord (then the rest of the name, e.g.
+  `m7` or `/E`, and Enter), `1`–`9` duration in beats (`0` automatic), common qualities that keep root and bass,
+  ♯/♭, stop `/` and `%`, marks (optional, push, tie, slashes, fermata, diamond), bars added, duplicated and
+  removed, `|:` `:|` `||`, and fields for name, annotation and lyrics.
+- **Only the rows of bars you change are rewritten**: comments, directives, notes blocks and untouched rows stay
+  exactly as they were. Deleting a chord keeps its lyrics in the bar. *Apply* is undone in one step.
+- Bars of notes, MusicXML and special rows are grey and edited as text; a row without bar lines, if you change it,
+  is written again with bar lines.
+- It is a new feature: if something looks wrong, check the text of the section after applying and let us know.
+
 ## 0.56.0 — 29 November 2026 {#v0.56.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.56.0) · apps for macOS, Windows, Linux and Android

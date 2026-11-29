@@ -54,7 +54,7 @@ Card con titolo, artista, tonalità, tempo e tag, gruppi A–Z, ordinamenti, ric
 </div>
 <div class="card" markdown="1"><span class="ico">🖥️</span>
 ### Editor con anteprima dal vivo
-Evidenziazione della sintassi, suggerimenti delle direttive, schede per i MusicXML, anteprima aggiornata mentre scrivi, schermo intero per il palco.
+Evidenziazione della sintassi, suggerimenti delle direttive, schede per i MusicXML, anteprima aggiornata mentre scrivi, schermo intero per il palco. Novità *sperimentale*: accordi e note si modificano anche **direttamente sullo spartito**.
 </div>
 <div class="card" markdown="1"><span class="ico">☁️</span>
 ### Sempre con te, anche offline

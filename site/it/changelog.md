@@ -12,6 +12,24 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.57.0 — 30 novembre 2026 {#v0.57.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.57.0) · app per macOS, Windows, Linux e Android
+
+**Editor degli accordi (sperimentale)**
+
+- Con il cursore dentro una sezione (fuori dai blocchi di note) compare il pulsante **Accordi** (o ⌘⇧A /
+  Ctrl+Shift+A): apre la sezione **sullo spartito**, in grande, con l'etichetta *sperimentale*.
+- Clicchi un accordo o una battuta e usi la tastiera o i pulsanti: `A`–`G` nuovo accordo (poi il resto del nome,
+  per esempio `m7` o `/E`, e Invio), `1`–`9` durata in movimenti (`0` automatica), qualità comuni che lasciano
+  radice e basso, ♯/♭, stop `/` e `%`, segni (opzionale, anticipo, legatura, barre, corona, rombo), battute
+  aggiunte, duplicate e tolte, `|:` `:|` `||`, e i campi per nome, annotazione e testo cantato.
+- Si riscrivono **solo le righe di battute che modifichi**: commenti, direttive, blocchi di note e righe non toccate
+  restano identici. Cancellando un accordo il suo testo resta nella battuta. *Applica* si annulla con un passo.
+- Le battute di note, MusicXML e righe speciali sono grigie e si modificano come testo; una riga senza stanghette,
+  se la modifichi, viene riscritta con le stanghette.
+- È una funzione nuova: se qualcosa non torna, controlla il testo della sezione dopo averlo applicato e segnalacelo.
+
 ## 0.56.0 — 29 novembre 2026 {#v0.56.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.56.0) · app per macOS, Windows, Linux e Android

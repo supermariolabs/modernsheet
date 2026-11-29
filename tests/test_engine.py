@@ -591,3 +591,15 @@ def test_layout_records_where_notes_and_bars_are():
     assert xs == sorted(xs) and bars[0][4] < xs[0] and notes[-1][6] < bars[1][4]
     _, _, _, x, y, w, h = screen_hits(dl, 0, 2.0)[0]
     assert w > 0 and h > 0 and y >= 0
+
+
+def test_layout_records_where_chords_are():
+    """DisplayList.hits: a box per chord event of a bar of chords (none for a bar without chords)."""
+    from modernsheet import parse
+    from modernsheet.layout import FragmentLayout
+    song = parse("{start_of_verse}\n| [C] [G7 fermata] | | [%:2] [F:2] |\n{end_of_verse}\n")
+    dl = FragmentLayout(song, width=400).run()
+    chords = [(h[2], h[3]) for h in dl.hits if h[1] == "chord"]
+    assert chords == [(0, 0), (0, 1), (2, 0), (2, 1)]
+    boxes = [h for h in dl.hits if h[1] == "chord"]
+    assert boxes[0][4] < boxes[1][4] and boxes[0][6] > boxes[0][4]

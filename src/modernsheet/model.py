@@ -67,6 +67,7 @@ class Bar:
     marks_start: list[str] = field(default_factory=list)   # "segno" / "coda": signs at the start of the bar
     marks_end: list[tuple[str, str]] = field(default_factory=list)   # ("to_coda" | "fine" | "dc" | "ds", text)
     text_before: list[str] = field(default_factory=list)   # {text: …} lines shown above this bar's row
+    line: int = 0              # source line (1-based) of the row that made the bar (the chord editor maps bars to rows)
 
     @property
     def beats(self) -> float:

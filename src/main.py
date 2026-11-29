@@ -29,7 +29,7 @@ import flet.canvas as cv
 
 from dataclasses import dataclass, field
 
-from modernsheet import blocks, edits, formats, gdrive, layout, library, notes_edit, parse, sync, syntax, xml_syntax
+from modernsheet import blocks, chords_edit, edits, formats, gdrive, layout, library, notes_edit, parse, sync, syntax, xml_syntax
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
@@ -38,6 +38,7 @@ from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_
 from modernsheet.settings import Settings, env
 from modernsheet.theory import pretty_chord
 from note_editor import NoteDialog, experimental_badge
+from chord_editor import ChordDialog
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"                 # bundled examples: the default library folder
@@ -1504,10 +1505,19 @@ class App:
                 ft.Text(tr("ned.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
                 experimental_badge(10)]))
         self.note_dialog: NoteDialog | None = None
+        # visual chord editor (chord_editor.py): shown while the caret is inside a section
+        self.chords_btn = ft.Container(
+            visible=False, tooltip=tr("ced.button_tip"), ink=True, on_click=lambda e: self.run(self.edit_chords()),
+            padding=ft.Padding.only(left=10, right=10, top=6, bottom=6), border_radius=6, bgcolor="#2F3340",
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("list-music", ic.SMALL, "#D8DEE9"),
+                ft.Text(tr("ced.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
+                experimental_badge(10)]))
+        self.chord_dialog: ChordDialog | None = None
         self.wiz_bar = ft.Container(
             bgcolor="#23252C", padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             border=ft.Border.only(bottom=ft.BorderSide(1, "#3A3F4B")),
-            content=ft.Row(spacing=8, controls=[self.insert_menu, self.notes_btn]))
+            content=ft.Row(spacing=8, controls=[self.insert_menu, self.chords_btn, self.notes_btn]))
         self.editor_panel = ft.Container(
             expand=1, bgcolor=EDITOR_BG,
             content=ft.Column(expand=True, spacing=0, controls=[
@@ -1849,8 +1859,9 @@ class App:
         if self.doc.kind == "chs":
             self.refresh_insert_menu()
             in_block = self.notes_block() is not None
-            if in_block != self.notes_btn.visible:
-                self.notes_btn.visible = in_block
+            in_section = not in_block and self.chord_section() is not None   # in a notes block: only "Notes"
+            if in_block != self.notes_btn.visible or in_section != self.chords_btn.visible:
+                self.notes_btn.visible, self.chords_btn.visible = in_block, in_section
                 self.page.update()
         if e.cause is None:                   # set by the app (completion accepted, popup navigation)
             return
@@ -2135,6 +2146,61 @@ class App:
         self.editor.selection = ft.TextSelection(base_offset=at, extent_offset=at)
         self.page.update()
         self.toast(tr("ned.applied"))
+        await self.render()
+
+    def chord_section(self) -> chords_edit.Found | None:
+        """The section around the caret of the song source, if any."""
+        if self.doc_index != 0 or self.doc.kind != "chs":
+            return None
+        caret = self.insert_caret()
+        return chords_edit.find_section(self.text, self.text.count("\n", 0, caret))
+
+    async def edit_chords(self):
+        """Open the chord editor on the section at the caret; Apply rewrites the changed rows (one undo step)."""
+        if not self.show_editor or self.chord_dialog or self.note_dialog:
+            return
+        found = self.chord_section()
+        if self.notes_block():
+            await self.edit_notes()             # ⌘⇧A inside a notes block: that block's editor
+            return
+        if not found:
+            self.toast(tr("ced.no_section"))
+            return
+        lines = self.text.splitlines()
+        sec = chords_edit.Section(lines[found.start:found.end + 1], found.key, found.num, found.den, found.label,
+                                  base_dir=self.base_dir)
+        if not sec.rows or not sec.bars:
+            self.toast(tr("ced.no_section"))
+            return
+        caret_line = self.text.count("\n", 0, self.insert_caret()) - found.start
+        bar = next((k for k, (ln, _) in enumerate(sec.bars) if ln >= caret_line), 0)
+        self.chord_dialog = ChordDialog(self.page, sec, dict(self.opts), bar)
+        try:
+            new_sec = await self.chord_dialog.run()
+        finally:
+            self.chord_dialog = None
+        if new_sec is None:
+            return
+        text = self.text
+        lines = text.splitlines(keepends=True)
+        if found.end >= len(lines) or lines[found.start].rstrip("\n") != sec.lines[0] \
+                or lines[found.end].rstrip("\n") != sec.lines[-1]:
+            return                             # the source changed behind the dialog
+        if not lines[found.end].endswith("\n"):
+            new_sec = new_sec.rstrip("\n")
+        new = "".join(lines[:found.start]) + new_sec + "".join(lines[found.end + 1:])
+        if new == text:
+            return
+        self.docs[0].history.record(text, new, time.monotonic(), group=False)
+        self.text = new
+        self.show_doc()
+        self.update_chrome()
+        self.page.update()
+        await self.editor.focus()
+        at = len("".join(lines[:found.start]))
+        self.editor.selection = ft.TextSelection(base_offset=at, extent_offset=at)
+        self.page.update()
+        self.toast(tr("ced.applied"))
         await self.render()
 
     # ---- undo / redo of the song source
@@ -2600,10 +2666,10 @@ class App:
 
     # ---- keyboard: ⌘S / Ctrl+S, page turning (keyboard and Bluetooth pedals send arrow / page keys)
     async def on_key(self, e: ft.KeyboardEvent):
-        if self.note_dialog and self.note_dialog.key(e):
-            return
-        if self.note_dialog:
-            return                         # the note editor is open: nothing reaches the song behind it
+        dialog = self.note_dialog or self.chord_dialog
+        if dialog:
+            dialog.key(e)
+            return                         # a visual editor is open: nothing reaches the song behind it
         if self.screen != "editor":
             return
         if await self.completion_key(e.key):
@@ -2616,6 +2682,9 @@ class App:
             return
         if e.key.upper() == "N" and (e.meta or e.ctrl) and e.shift and self.screen == "editor":
             await self.edit_notes()
+            return
+        if e.key.upper() == "A" and (e.meta or e.ctrl) and e.shift and self.screen == "editor":
+            await self.edit_chords()
             return
         if e.key.upper() == "S" and (e.meta or e.ctrl):
             await self.save()

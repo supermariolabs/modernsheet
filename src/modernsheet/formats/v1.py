@@ -185,7 +185,7 @@ class Parser:
         self.section.bars.append(bar)
 
     def new_bar(self) -> Bar:
-        return Bar(self.num, self.den, self.key)
+        return Bar(self.num, self.den, self.key, line=self.lineno)
 
     CHORD_WORDS = {"fermata": "fermata", "diamond": "diamond", "<>": "diamond", "~": "tie", "tie": "tie"}
 
