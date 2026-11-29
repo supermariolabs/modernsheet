@@ -561,3 +561,15 @@ def test_italian_note_names_are_display_only():
     assert Settings().note_names == "letters" and Settings().layout_options()["note_names"] == "letters"
     assert Settings.from_json('{"note_names": "italian"}').note_names == "italian"
     assert Settings.from_json('{"note_names": "greek"}').note_names == "letters"
+
+
+def test_section_directive_after_chords_on_the_same_line():
+    """`[C] {end_of_verse}` (and with bar lines): the bars read before the directive belong to the
+    section it ends; the parser used to stop with an error (0.55)."""
+    for text, bars in [("{start_of_verse}\n| [C] |\n[C] {end_of_verse}\n", [2]),
+                       ("{start_of_verse}\n[C] {end_of_verse}\n", [1]),
+                       ("{start_of_verse}\n| [C] [D] {end_of_verse}\n", [1]),
+                       ("{start_of_verse}\n[C] {end_of_verse} {start_of_chorus} [D]\n{end_of_chorus}\n", [1, 1]),
+                       ("{start_of_verse}\n| [C] | [D] {end_of_verse} {start_of_chorus} [E] |\n{end_of_chorus}\n", [2, 1])]:
+        song = parse(text)
+        assert song.warnings == [] and [len(s.bars) for s in song.sections] == bars, text

@@ -29,7 +29,8 @@ import flet.canvas as cv
 
 from dataclasses import dataclass, field
 
-from modernsheet import edits, formats, gdrive, layout, library, parse, sync, syntax, xml_syntax
+from modernsheet import blocks, edits, formats, gdrive, layout, library, parse, sync, syntax, xml_syntax
+from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
 from modernsheet.pdf import pdf_bytes
@@ -118,7 +119,8 @@ CARD_MAX_W = 300
 CARD_H = 236                  # fixed card height: the grid ratio follows the actual card width (draw_library)
 CARD_GAP = 10
 FOLDER_H = 112
-SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save                # folder cards: lower than song cards
+SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save
+FOLDER_COLOR = ft.Colors.AMBER_800             # folder icons (cards and list)
 CARD_TITLE_BG = "#0066CC"     # same blue as the section boxes of the sheet
 
 
@@ -146,7 +148,8 @@ class Doc:
 
 
 SAME_TITLE_COLOR = ft.Colors.ORANGE_800        # the detail that tells same-title songs apart
-DATE_COLOR = ft.Colors.BLUE_GREY_400
+DATE_COLOR = ft.Colors.BLUE_GREY_600           # small grey text on white: still 4.5:1 contrast
+HINT_COLOR = ft.Colors.BLUE_GREY_600
 
 
 def song_dates(s: library.SongFile) -> dict[str, str]:
@@ -180,9 +183,11 @@ def song_meta(s: library.SongFile) -> str:
                                   f"♩ = {s.tempo}" if s.tempo else "") if x)
 
 
-def meta_item(icon, text: str) -> ft.Control:
-    return ft.Row(tight=True, spacing=3, controls=[
-        ft.Icon(icon, size=14, color=ft.Colors.BLUE_GREY_400), ft.Text(text, size=13)])
+def meta_item(icon: str | None, text: str) -> ft.Control:
+    """ "♫ G" on a song card: a small icon (optional) and the value."""
+    controls = [ic.icon(icon, 14, ft.Colors.BLUE_GREY_500)] if icon else []
+    return ft.Row(tight=True, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                  controls=controls + [ft.Text(text, size=13)])
 
 
 def edit_caret(old: str, new: str) -> int:
@@ -529,9 +534,10 @@ class App:
         self.sync_btn.visible = on
         if on:
             r = self.sync_report
-            self.sync_btn.icon = (ft.Icons.CLOUD_SYNC if self._syncing else ft.Icons.CLOUD_OFF if r and r.offline
-                                  else ft.Icons.SYNC_PROBLEM if r and (r.conflicts or r.errors or r.auth_required)
-                                  else ft.Icons.CLOUD_DONE)
+            problem = bool(r and (r.conflicts or r.errors or r.auth_required))
+            ic.set_icon(self.sync_btn, "refresh-cw" if self._syncing else "cloud-off" if r and r.offline
+                        else "cloud-alert" if problem else "cloud-check",
+                        color=ft.Colors.ORANGE_800 if problem and not self._syncing else ic.COLOR)
             self.sync_btn.tooltip = self.sync_status_text() + "\n" + tr("sync.now")
         if self.screen == "settings":
             self.draw_settings()
@@ -606,9 +612,9 @@ class App:
                 ft.Text(dc.user_code, size=32, weight=ft.FontWeight.W_700, selectable=True,
                         font_family=CODE_FONT, text_align=ft.TextAlign.CENTER),
                 ft.Row(wrap=True, spacing=8, controls=[
-                    ft.FilledTonalButton(tr("gd.open"), icon=ft.Icons.OPEN_IN_BROWSER,
+                    ft.FilledTonalButton(tr("gd.open"), icon=ic.icon("external-link", ic.SMALL + 2, ft.Colors.ON_SECONDARY_CONTAINER),
                                          on_click=lambda e: self.run(self.launcher.launch_url(dc.verification_url))),
-                    ft.OutlinedButton(tr("gd.copy"), icon=ft.Icons.COPY,
+                    ft.OutlinedButton(tr("gd.copy"), icon=ic.icon("copy", ic.SMALL + 2, ft.Colors.PRIMARY),
                                       on_click=lambda e: self.run(self.clipboard.set(dc.user_code)))]),
                 ft.Row(spacing=8, controls=[ft.ProgressRing(width=16, height=16, stroke_width=2), status])]),
             actions=[ft.TextButton(tr("cancel"), on_click=cancel)])
@@ -677,30 +683,35 @@ class App:
     def build_library(self):
         """Controls of the library screen, built once: app bar (sync state, refresh, import, settings),
         search with sorting and view switch, the breadcrumbs and the body that draw_library fills."""
-        self.sync_btn = ft.IconButton(ft.Icons.CLOUD_DONE, visible=False, on_click=self.sync_now)
+        self.sync_btn = ic.button("cloud-check", tr("sync.now"), self.sync_now, visible=False)
         self.lib_appbar = ft.AppBar(
             title=ft.Text(tr("library"), size=18, weight=ft.FontWeight.W_600),
             actions=[
                 self.sync_btn,
-                ft.IconButton(ft.Icons.REFRESH, tooltip=tr("lib.refresh"), on_click=lambda e: self.rescan()),
-                ft.IconButton(ft.Icons.NOTE_ADD_OUTLINED, tooltip=tr("lib.open_file"), on_click=self.pick_file),
-                ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip=tr("settings"), on_click=self.show_settings),
+                ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
+                ic.button("file-input", tr("lib.open_file"), self.pick_file),
+                ic.button("settings", tr("settings"), self.show_settings),
+                ft.Container(width=4),
             ])
+        # the hint stays short (it must fit an iPad in portrait); the tooltip explains the whole syntax
         self.search = ft.TextField(
             hint_text=tr("lib.search_hint"), tooltip=tr("lib.search_help"),
-            prefix_icon=ft.Icons.SEARCH, dense=True, border_radius=24, filled=True, expand=True,
-            on_change=self.on_search)
-        self.clear_btn = ft.IconButton(ft.Icons.CLOSE, icon_size=18, tooltip=tr("lib.clear_search"),
-                                       on_click=self.clear_search)
+            prefix_icon=ft.Container(ic.icon("search", ic.SMALL + 2), padding=ft.Padding.only(left=12, right=8)),
+            dense=True, filled=True, expand=True, on_change=self.on_search,
+            border=ft.OutlineInputBorder(border_radius=24))
+        self.clear_btn = ic.button("x", tr("lib.clear_search"), self.clear_search, size=ic.SMALL + 2)
+        # one menu for the sort field and its direction; the button shows both ("↑ Title")
+        self.sort_icon = ic.icon("arrow-up-narrow-wide", ic.SMALL + 2)
+        self.sort_label = ft.Text("", size=13, color=ft.Colors.BLUE_GREY_700)
         self.sort_menu = ft.PopupMenuButton(
-            icon=ft.Icons.SORT, tooltip=tr("lib.sort"),
-            items=[ft.PopupMenuItem(content=ft.Text(tr(f"sort.{key}")), data=key, on_click=self.on_sort)
-                   for key in library.SORT_KEYS])
-        self.sort_dir = ft.IconButton(ft.Icons.ARROW_UPWARD, on_click=self.toggle_sort_dir)
-        self.sort_label = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
-        self.view_btn = ft.IconButton(ft.Icons.VIEW_LIST_OUTLINED, on_click=self.toggle_view)
-        self.lib_tools = ft.Row(spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            self.search, ft.Container(width=8), self.sort_label, self.sort_menu, self.sort_dir, self.view_btn])
+            tooltip=tr("lib.sort"), menu_position=ft.PopupMenuPosition.UNDER,
+            content=ft.Container(
+                padding=ft.Padding.symmetric(horizontal=10, vertical=8), border_radius=18,
+                content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                               controls=[self.sort_icon, self.sort_label])))
+        self.view_btn = ic.button("list", tr("lib.view_list"), self.toggle_view)
+        self.lib_tools = ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            self.search, ft.Container(width=4), self.sort_menu, self.view_btn])
         self.crumbs = ft.Row(spacing=0, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.items = ft.ListView(expand=True, spacing=0, padding=ft.Padding.only(bottom=80))
         # cards: rows of fixed-size cards, with full-width A–Z headers between them (built lazily by the list)
@@ -709,9 +720,10 @@ class App:
         big = ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=20, vertical=18),
                              shape=ft.RoundedRectangleBorder(radius=16), elevation=3)
         self.lib_actions = ft.Row(tight=True, spacing=12, controls=[
-            ft.FilledTonalButton(tr("new_folder"), icon=ft.Icons.CREATE_NEW_FOLDER_OUTLINED, style=big,
-                                 on_click=self.new_folder),
-            ft.FilledButton(tr("new_song"), icon=ft.Icons.ADD, style=big, on_click=self.new_song),
+            ft.FilledTonalButton(tr("new_folder"), icon=ic.icon("folder-plus", color=ft.Colors.ON_SECONDARY_CONTAINER),
+                                 style=big, on_click=self.new_folder),
+            ft.FilledButton(tr("new_song"), icon=ic.icon("plus", color=ft.Colors.ON_PRIMARY), style=big,
+                            on_click=self.new_song),
         ])
         self.lib_body = ft.Container(expand=True, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
                                      bgcolor=ft.Colors.WHITE)
@@ -801,22 +813,21 @@ class App:
                 expand=True, alignment=ft.MainAxisAlignment.CENTER,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=14,
                 controls=[
-                    ft.Icon(ft.Icons.FOLDER_OPEN, size=64, color=ft.Colors.BLUE_GREY_300),
+                    ic.icon("folder-open", ic.LARGE, ft.Colors.BLUE_GREY_300),
                     ft.Text(tr("lib.choose_title"), size=18),
                     ft.Text(tr("lib.choose_help"),
                             color=ft.Colors.BLUE_GREY_600),
-                    ft.FilledButton(tr("lib.choose_button"), icon=ft.Icons.FOLDER_OPEN, on_click=self.pick_root),
+                    ft.FilledButton(tr("lib.choose_button"), icon=ic.icon("folder-open", color=ft.Colors.ON_PRIMARY),
+                                    on_click=self.pick_root),
                 ])
             self.page.update()
             return
 
         st = self.settings
         cards = st.library_view == "cards"
-        self.view_btn.icon = ft.Icons.VIEW_LIST_OUTLINED if cards else ft.Icons.GRID_VIEW
+        ic.set_icon(self.view_btn, "list" if cards else "layout-grid")     # the view the button switches to
         self.view_btn.tooltip = tr("lib.view_list") if cards else tr("lib.view_cards")
-        self.sort_dir.icon = ft.Icons.ARROW_DOWNWARD if st.sort_desc else ft.Icons.ARROW_UPWARD
-        self.sort_dir.tooltip = tr("lib.descending") if st.sort_desc else tr("lib.ascending")
-        self.sort_label.value = tr(f"sort.{st.sort_by}")
+        self.draw_sort_menu()
         folder = self.tree.find(self.cwd) or self.tree
         searching = bool(self.query.strip())
         self.search.suffix_icon = self.clear_btn if self.query else None
@@ -883,19 +894,19 @@ class App:
         parts = [self.root.joinpath(*rel[:i]) for i in range(len(rel) + 1)]
         at_root = folder.path == self.root
         out: list[ft.Control] = [
-            ft.IconButton(ft.Icons.ARROW_UPWARD, tooltip=tr("lib.up"), disabled=at_root,
-                          on_click=lambda e: self.go(folder.path.parent)),
+            (up := ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(folder.path.parent))),
             ft.VerticalDivider(width=12),
         ]
+        ic.set_enabled(up, not at_root)
         for i, p in enumerate(parts):
             if i:
-                out.append(ft.Icon(ft.Icons.CHEVRON_RIGHT, size=18, color=ft.Colors.BLUE_GREY_400))
+                out.append(ic.icon("chevron-right", ic.SMALL, ft.Colors.BLUE_GREY_400))
             label = self.home_label() if i == 0 else p.name
             current = p == folder.path
             if i == 0:
                 home = ft.Row(tight=True, spacing=6, controls=[
-                    ft.Icon(ft.Icons.HOME_OUTLINED, size=18,
-                            color=None if current else ft.Colors.BLUE_700), ft.Text(label)])
+                    ic.icon("house", ic.SMALL + 2, ft.Colors.ON_SURFACE if current else ft.Colors.BLUE_700),
+                    ft.Text(label, weight=ft.FontWeight.W_600 if current else None)])
                 out.append(ft.Container(home, padding=ft.Padding.symmetric(horizontal=8, vertical=6))
                            if current else ft.TextButton(content=home, on_click=lambda e: self.go(self.root),
                                                          tooltip=tr("lib.home", name=label)))
@@ -917,7 +928,7 @@ class App:
             spans.append(ft.TextSpan(text, ft.TextStyle(color=SAME_TITLE_COLOR, weight=ft.FontWeight.W_600)
                                      if field and field == mark else None))
         return ft.ListTile(
-            leading=ft.Icon(ft.Icons.MUSIC_NOTE_OUTLINED, color=ft.Colors.BLUE_700),
+            leading=ic.icon("file-music", 22, CARD_TITLE_BG),
             title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.BLUE_GREY_500),
             trailing=ft.Row(tight=True, spacing=4, controls=[self.tag_chip(t) for t in s.tags[:4]]) if s.tags else None,
             on_click=lambda e, p=s.path: self.open_song(p))
@@ -925,16 +936,17 @@ class App:
     def folder_tile(self, f: library.Folder) -> ft.ListTile:
         n = f.count()
         return ft.ListTile(
-            leading=ft.Icon(ft.Icons.FOLDER, color=ft.Colors.AMBER_700),
+            leading=ic.icon("folder", 22, FOLDER_COLOR),
             title=ft.Text(f.name), subtitle=ft.Text(tr_count(n, "songs")),
-            trailing=ft.Row(tight=True, spacing=0, controls=[self.folder_menu(f.path), ft.Icon(ft.Icons.CHEVRON_RIGHT)]),
+            trailing=ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            controls=[self.folder_menu(f.path), ic.icon("chevron-right")]),
             on_click=lambda e, p=f.path: self.go(p))
 
     def folder_menu(self, path: Path) -> ft.Control:
         """⋮ on a folder: its actions (rename)."""
         return ft.PopupMenuButton(
-            icon=ft.Icons.MORE_VERT, icon_size=20, tooltip=tr("lib.folder_actions"),
-            items=[ft.PopupMenuItem(content=ft.Text(tr("lib.rename")),
+            icon=ic.icon("ellipsis-vertical"), tooltip=tr("lib.folder_actions"),
+            items=[ft.PopupMenuItem(content=ft.Text(tr("lib.rename")), icon=ic.icon("pencil-line", ic.SMALL + 2),
                                     on_click=lambda e, p=path: self.run(self.rename_folder(p)))])
 
     async def rename_folder(self, path: Path):
@@ -984,11 +996,11 @@ class App:
         every card has the same height (CARD_H), the file and the dates sit at the bottom."""
         meta = []
         if s.key:
-            meta.append(meta_item(ft.Icons.MUSIC_NOTE, pretty_chord(s.key)))
+            meta.append(meta_item("music", pretty_chord(s.key)))
         if s.time:
-            meta.append(meta_item(ft.Icons.TIMER_OUTLINED, s.time))
+            meta.append(meta_item(None, s.time))
         if s.tempo:
-            meta.append(ft.Text(f"♩ = {s.tempo}", size=13))
+            meta.append(meta_item("metronome", f"{s.tempo} BPM"))
         one_line = dict(max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         rows: list[ft.Control] = [
             ft.Text(s.artist or " ", size=13, color=ft.Colors.BLUE_GREY_600, **one_line),
@@ -1003,11 +1015,11 @@ class App:
         if show_folder:
             where = self.place_label(s.path.parent) + " › " + where
         mark = self.tell_apart.get(s.path)
-        rows.append(ft.Text(where, size=11, color=SAME_TITLE_COLOR if mark == "file" else DATE_COLOR,
+        rows.append(ft.Text(where, size=12, color=SAME_TITLE_COLOR if mark == "file" else DATE_COLOR,
                             weight=ft.FontWeight.W_600 if mark == "file" else None, **one_line))
         for field, text in song_dates(s).items():           # one line each: created, modified
             hit = field == mark
-            rows.append(ft.Text(text, size=11, color=SAME_TITLE_COLOR if hit else DATE_COLOR,
+            rows.append(ft.Text(text, size=12, color=SAME_TITLE_COLOR if hit else DATE_COLOR,
                                 weight=ft.FontWeight.W_600 if hit else None, **one_line))
         title = ft.Container(
             bgcolor=CARD_TITLE_BG, height=60, alignment=ft.Alignment.CENTER_LEFT,
@@ -1031,14 +1043,14 @@ class App:
                 padding=ft.Padding.all(14), ink=True, on_click=lambda e: self.go(path),
                 content=ft.Column(spacing=6, controls=[
                     ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
-                        ft.Icon(ft.Icons.FOLDER, color=ft.Colors.AMBER_700, size=32), self.folder_menu(path)]),
+                        ic.icon("folder", 30, FOLDER_COLOR), self.folder_menu(path)]),
                     ft.Text(name, size=16, weight=ft.FontWeight.W_600, max_lines=2,
                             overflow=ft.TextOverflow.ELLIPSIS),
                     ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])))
 
     def tag_chip(self, tag: str) -> ft.Control:
         return ft.Container(
-            ft.Text(f"#{tag}", size=11, color=ft.Colors.BLUE_800), bgcolor=ft.Colors.BLUE_50, border_radius=10,
+            ft.Text(f"#{tag}", size=12, color=ft.Colors.BLUE_800), bgcolor=ft.Colors.BLUE_50, border_radius=10,
             padding=ft.Padding.symmetric(horizontal=8, vertical=2), tooltip=tr("lib.tag_tooltip", tag=tag),
             on_click=lambda e: self.set_query(f"#{tag}"))
 
@@ -1065,13 +1077,29 @@ class App:
         self.search.value = self.query = query
         self.draw_library()
 
+    def draw_sort_menu(self):
+        """The sort button ("↑ Title") and its menu: the fields, then the two directions, the current
+        ones checked."""
+        st = self.settings
+        self.sort_icon.src = f"{ic.FOLDER}/{'arrow-down-wide-narrow' if st.sort_desc else 'arrow-up-narrow-wide'}.svg"
+        self.sort_label.value = tr(f"sort.{st.sort_by}")
+        self.sort_menu.tooltip = tr("lib.sort_tip", field=tr(f"sort.{st.sort_by}"),
+                                    order=tr("lib.descending" if st.sort_desc else "lib.ascending"))
+        self.sort_menu.items = [
+            *[ft.PopupMenuItem(content=ft.Text(tr(f"sort.{key}")), checked=key == st.sort_by, data=key,
+                               on_click=self.on_sort) for key in library.SORT_KEYS],
+            ft.PopupMenuItem(),                                  # divider
+            *[ft.PopupMenuItem(content=ft.Text(tr(label)), checked=desc == st.sort_desc, data=desc,
+                               on_click=self.on_sort_dir)
+              for desc, label in ((False, "lib.ascending"), (True, "lib.descending"))]]
+
     def on_sort(self, e):
         self.settings.sort_by = e.control.data
         self.run(self.save_settings())
         self.draw_library()
 
-    def toggle_sort_dir(self, e=None):
-        self.settings.sort_desc = not self.settings.sort_desc
+    def on_sort_dir(self, e):
+        self.settings.sort_desc = e.control.data
         self.run(self.save_settings())
         self.draw_library()
 
@@ -1131,35 +1159,41 @@ class App:
         """Controls of the settings screen, built once (draw_settings fills in the current values):
         folders, sync (folder or Google Drive), display defaults, language."""
         self.set_appbar = ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, tooltip=tr("library"), on_click=lambda e: self.show_library()),
+            leading=ic.button("arrow-left", tr("library"), lambda e: self.show_library()),
             title=ft.Text(tr("settings"), size=18, weight=ft.FontWeight.W_600))
-        self.root_tile = ft.ListTile(
-            leading=ft.Icon(ft.Icons.LIBRARY_MUSIC_OUTLINED), title=ft.Text(tr("set.library_folder")),
-            trailing=ft.Row(tight=True, spacing=0, controls=[
-                ft.IconButton(ft.Icons.FOLDER_OPEN, tooltip=tr("choose"), on_click=self.pick_root),
-                ft.IconButton(ft.Icons.RESTART_ALT, tooltip=tr("set.reset_examples"), on_click=self.reset_root)]))
-        self.sync_tile = ft.ListTile(
-            leading=ft.Icon(ft.Icons.CLOUD_SYNC_OUTLINED), title=ft.Text(tr("sync.folder")),
-            trailing=ft.Row(tight=True, spacing=0, controls=[
-                ft.IconButton(ft.Icons.FOLDER_OPEN, tooltip=tr("sync.choose"), on_click=self.pick_sync_folder),
-                ft.IconButton(ft.Icons.CLOUD_OFF, tooltip=tr("sync.stop"), on_click=self.stop_sync)]))
-        self.gd_tile = ft.ListTile(
-            leading=ft.Icon(ft.Icons.ADD_TO_DRIVE), title=ft.Text(tr("gd.title")),
-            trailing=ft.Row(tight=True, spacing=0, controls=[
-                ft.IconButton(ft.Icons.LOGIN, tooltip=tr("gd.connect"), on_click=self.connect_google),
-                ft.IconButton(ft.Icons.LOGOUT, tooltip=tr("gd.disconnect"), on_click=self.disconnect_google)]))
+
+        # every row says what it is and offers, as text buttons, only the actions possible right now
+        # (draw_settings shows and hides them): no pair of icons to tell apart by their tooltips
+        def action(label: str, tooltip: str, on_click) -> ft.TextButton:
+            return ft.TextButton(label, tooltip=tooltip, on_click=on_click)
+
+        def tile(name: str, title: str, *actions: ft.Control) -> ft.ListTile:
+            return ft.ListTile(leading=ic.icon(name, 22), title=ft.Text(title),
+                               trailing=ft.Row(tight=True, spacing=0, controls=list(actions)))
+
+        self.root_choose = action(tr("choose"), tr("set.library_folder"), self.pick_root)
+        self.root_reset = action(tr("set.reset_short"), tr("set.reset_examples"), self.reset_root)
+        self.root_tile = tile("library", tr("set.library_folder"), self.root_choose, self.root_reset)
+        self.sync_choose = action(tr("choose"), tr("sync.choose"), self.pick_sync_folder)
+        self.sync_stop = action(tr("sync.stop_short"), tr("sync.stop"), self.stop_sync)
+        self.sync_tile = tile("folder-sync", tr("sync.folder"),
+                              self.sync_choose, self.sync_stop)
+        self.gd_connect = action(tr("gd.connect_short"), tr("gd.connect"), self.connect_google)
+        self.gd_disconnect = action(tr("gd.disconnect_short"), tr("gd.disconnect"), self.disconnect_google)
+        self.gd_tile = tile("cloud", tr("gd.title"), self.gd_connect, self.gd_disconnect)
         self.gd_folder = ft.TextField(label=tr("gd.folder"), helper=tr("gd.folder_help"), dense=True,
-                                      value=self.settings.sync_drive_folder, prefix_icon=ft.Icons.FOLDER_OUTLINED,
+                                      value=self.settings.sync_drive_folder,
+                                      prefix_icon=ft.Container(ic.icon("folder", ic.SMALL + 2),
+                                                               padding=ft.Padding.only(left=12, right=8)),
                                       on_submit=self.set_drive_folder, on_blur=self.set_drive_folder)
         self.sync_folder_help = ft.Container(ft.Text(tr("sync.folder_help"), size=12, color=ft.Colors.BLUE_GREY_600),
                                              padding=ft.Padding.only(left=16, right=16, bottom=4))
         self.sync_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
-        self.sync_now_btn = ft.OutlinedButton(tr("sync.now"), icon=ft.Icons.SYNC, on_click=self.sync_now)
-        self.pdf_tile = ft.ListTile(
-            leading=ft.Icon(ft.Icons.PICTURE_AS_PDF_OUTLINED), title=ft.Text(tr("set.pdf_folder")),
-            trailing=ft.Row(tight=True, spacing=0, controls=[
-                ft.IconButton(ft.Icons.FOLDER_OPEN, tooltip=tr("choose"), on_click=self.pick_pdf_dir),
-                ft.IconButton(ft.Icons.CLEAR, tooltip=tr("set.no_pdf_folder"), on_click=self.reset_pdf_dir)]))
+        self.sync_now_btn = ft.OutlinedButton(tr("sync.now"), icon=ic.icon("refresh-cw", ic.SMALL + 2, ft.Colors.PRIMARY),
+                                              on_click=self.sync_now)
+        self.pdf_choose = action(tr("choose"), tr("set.pdf_folder"), self.pick_pdf_dir)
+        self.pdf_clear = action(tr("set.pdf_clear"), tr("set.no_pdf_folder"), self.reset_pdf_dir)
+        self.pdf_tile = tile("file-down", tr("set.pdf_folder"), self.pdf_choose, self.pdf_clear)
         self.set_theme = theme_selector(lambda v: self.set_default("theme", v))
         self.set_width = bar_width_selector(lambda v: self.set_default("bar_width", v))
         self.set_notation = notation_selector(lambda v: self.set_default("notation", v))
@@ -1205,10 +1239,10 @@ class App:
                     heading(tr("set.folders")),
                     self.root_tile,
                     self.pdf_tile,
-                    ft.ListTile(leading=ft.Icon(ft.Icons.ARCHIVE_OUTLINED), title=ft.Text(tr("set.export_library")),
+                    ft.ListTile(leading=ic.icon("archive", 22), title=ft.Text(tr("set.export_library")),
                                 subtitle=ft.Text(tr("set.export_library_help"), color=ft.Colors.BLUE_GREY_600),
-                                trailing=ft.IconButton(ft.Icons.DOWNLOAD, tooltip=tr("set.export_library"),
-                                                       on_click=self.export_library_zip)),
+                                trailing=action(tr("set.export_short"), tr("set.export_library"),
+                                                self.export_library_zip)),
                     ft.Divider(height=24),
                     heading(tr("sync.section")),
                     self.sync_folder_help,
@@ -1261,15 +1295,16 @@ class App:
         else:
             root = str(self.root)
         self.root_tile.subtitle = ft.Text(root, color=ft.Colors.BLUE_GREY_600)
-        for b in self.root_tile.trailing.controls:
-            b.disabled = syncing                  # a synced library lives in its local copy
+        # a synced library lives in its local copy: its folder is not chosen here
+        self.root_choose.visible = not syncing
+        self.root_reset.visible = not syncing and self.root != default and not env("LIBRARY")
         # store mode: no folders kept in the settings (the library is the app's, PDFs go through the
         # system dialog every time) and no folder sync (Google Drive only)
         self.root_tile.trailing.visible = not self.store
         self.pdf_tile.visible = self.sync_tile.visible = self.sync_folder_help.visible = not self.store
         self.sync_tile.subtitle = ft.Text(st.sync_folder if st.sync_mode == "folder" and st.sync_folder
                                           else tr("sync.folder_none"), color=ft.Colors.BLUE_GREY_600)
-        self.sync_tile.trailing.controls[1].disabled = st.sync_mode != "folder"
+        self.sync_stop.visible = st.sync_mode == "folder"
         auth = self.google_auth()
         signed_in = bool(auth and auth.signed_in)
         if not self.google_client():
@@ -1279,14 +1314,15 @@ class App:
         else:
             gd_sub = tr("gd.not_connected")
         self.gd_tile.subtitle = ft.Text(gd_sub, color=ft.Colors.BLUE_GREY_600)
-        self.gd_tile.trailing.controls[0].disabled = not self.google_client()
+        self.gd_connect.visible = bool(self.google_client()) and not signed_in
         # (gd_folder.value is not refreshed here: a background sync would overwrite what is being typed)
-        self.gd_tile.trailing.controls[1].disabled = not signed_in
+        self.gd_disconnect.visible = signed_in
         self.sync_now_btn.visible = self.sync_info.visible = syncing
         self.sync_now_btn.disabled = self._syncing
         self.sync_info.value = self.sync_status_text() if syncing else ""
         self.pdf_tile.subtitle = ft.Text(st.pdf_dir or tr("set.pdf_ask"),
                                          color=ft.Colors.BLUE_GREY_600)
+        self.pdf_clear.visible = bool(st.pdf_dir)
         self.set_theme.selected = [st.theme]
         self.set_width.selected = [st.bar_width]
         self.set_spacing.selected = [st.row_spacing]
@@ -1328,38 +1364,44 @@ class App:
         status) and the preview pages."""
         self.title = ft.Text("", size=18, weight=ft.FontWeight.W_600, no_wrap=True,
                              overflow=ft.TextOverflow.ELLIPSIS)
-        # view ⇄ edit: the pencil opens the editor, the reader icon goes back to the sheet alone
-        self.toggle_btn = ft.IconButton(ft.Icons.EDIT_OUTLINED, selected_icon=ft.Icons.CHROME_READER_MODE_OUTLINED,
-                                        on_click=self.toggle_editor)
-        self.fullscreen_btn = ft.IconButton(ft.Icons.FULLSCREEN, tooltip=tr("ed.fullscreen"),
-                                            on_click=lambda e: self.set_fullscreen(True))
-        self.save_btn = ft.IconButton(ft.Icons.SAVE_OUTLINED, tooltip=tr("ed.save"), on_click=self.save)
-        self.undo_btn = ft.IconButton(ft.Icons.UNDO, tooltip=tr("ed.undo"),
-                                      on_click=lambda e: self.run(self.undo_redo("undo")))
-        self.redo_btn = ft.IconButton(ft.Icons.REDO, tooltip=tr("ed.redo"),
-                                      on_click=lambda e: self.run(self.undo_redo("redo")))
-        self.delete_btn = ft.IconButton(ft.Icons.DELETE_OUTLINE, icon_color=ft.Colors.ERROR, tooltip=tr("ed.delete"),
-                                        on_click=self.delete_song)
+        # view ⇄ edit: the pencil opens the editor, the open book goes back to the sheet alone
+        self.toggle_btn = ic.button("pencil", tr("ed.show_editor"), self.toggle_editor)
+        self.fullscreen_btn = ic.button("maximize", tr("ed.fullscreen"), lambda e: self.set_fullscreen(True))
+        self.save_btn = ic.button("save", tr("ed.save"), self.save)
+        self.undo_btn = ic.button("undo-2", tr("ed.undo"), lambda e: self.run(self.undo_redo("undo")))
+        self.redo_btn = ic.button("redo-2", tr("ed.redo"), lambda e: self.run(self.undo_redo("redo")))
+        mobile = self.page.platform in (ft.PagePlatform.IOS, ft.PagePlatform.ANDROID)
+
+        def item(name: str, key: str, on_click, color: str | None = ic.COLOR) -> ft.PopupMenuItem:
+            text = ft.Text(tr(key), color=color if color != ic.COLOR else None)
+            return ft.PopupMenuItem(content=text, icon=ic.icon(name, ic.SMALL + 2, color), on_click=on_click)
+
+        # rarely used and dangerous actions stay in the ⋮ menu, away from Save: Delete is last, in red
+        self.delete_item = item("trash-2", "ed.delete", self.delete_song, ft.Colors.ERROR)
+        self.delete_sep = ft.PopupMenuItem()
         self.ed_appbar = ft.AppBar(
-            leading=ft.IconButton(ft.Icons.ARROW_BACK, tooltip=tr("library"), on_click=self.back),
+            leading=ic.button("arrow-left", tr("library"), self.back),
             title=self.title,
             actions=[
                 self.undo_btn,
                 self.redo_btn,
-                self.fullscreen_btn,
                 self.toggle_btn,
+                self.fullscreen_btn,
                 self.save_btn,
-                ft.IconButton(ft.Icons.SAVE_AS_OUTLINED, tooltip=tr("ed.save_as"), on_click=self.save_as_clicked),
-                ft.IconButton(ft.Icons.PICTURE_AS_PDF_OUTLINED, tooltip=tr("ed.export_pdf"), on_click=self.export_pdf),
-                # share sheet (Mail, Files, AirDrop…) on iPad/iPhone and Android, where files leave the app this
-                # way; the song with its MusicXML as .zip everywhere (shared on mobile, saved on desktop)
-                ft.PopupMenuButton(icon=ft.Icons.IOS_SHARE if self.page.platform == ft.PagePlatform.IOS
-                                   else ft.Icons.SHARE, tooltip=tr("ed.share"),
-                                   items=([ft.PopupMenuItem(content=ft.Text(tr("ed.share_pdf")), on_click=self.share_pdf),
-                                           ft.PopupMenuItem(content=ft.Text(tr("ed.share_chs")), on_click=self.share_chs)]
-                                          if self.page.platform in (ft.PagePlatform.IOS, ft.PagePlatform.ANDROID) else [])
-                                   + [ft.PopupMenuItem(content=ft.Text(tr("ed.export_zip")), on_click=self.export_song_zip)]),
-                self.delete_btn,
+                # export and share: the PDF everywhere; the share sheet (Mail, Files, AirDrop…) on iPad/iPhone and
+                # Android, where files leave the app this way; the song with its MusicXML as .zip everywhere
+                # (shared on mobile, saved on desktop)
+                ft.PopupMenuButton(
+                    icon=ic.icon("share" if self.page.platform == ft.PagePlatform.IOS else "share-2"),
+                    tooltip=tr("ed.share_menu"), menu_position=ft.PopupMenuPosition.UNDER,
+                    items=[item("file-down", "ed.export_pdf", self.export_pdf),
+                           *([item("share-2", "ed.share_pdf", self.share_pdf),
+                              item("file-text", "ed.share_chs", self.share_chs)] if mobile else []),
+                           item("archive", "ed.export_zip", self.export_song_zip)]),
+                ft.PopupMenuButton(
+                    icon=ic.icon("ellipsis-vertical"), tooltip=tr("ed.more"), menu_position=ft.PopupMenuPosition.UNDER,
+                    items=[item("save-plus", "ed.save_as", self.save_as_clicked), self.delete_sep, self.delete_item]),
+                ft.Container(width=4),
             ])
         self.theme_seg = theme_selector(lambda v: self.set_opt("theme", v))
         self.width_seg = bar_width_selector(lambda v: self.set_opt("bar_width", v))
@@ -1374,12 +1416,6 @@ class App:
         toolbar = ft.Row(
             wrap=True, spacing=14, run_spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
-                ft.Row(spacing=0, controls=[
-                    ft.Text(tr("ed.transpose")),
-                    ft.IconButton(ft.Icons.REMOVE, tooltip=tr("ed.semitone_down"), on_click=lambda e: self.set_transpose(-1)),
-                    self.tr_label,
-                    ft.IconButton(ft.Icons.ADD, tooltip=tr("ed.semitone_up"), on_click=lambda e: self.set_transpose(+1)),
-                ]),
                 self.theme_seg,
                 self.width_seg,
                 self.notation_seg,
@@ -1427,7 +1463,8 @@ class App:
                       ft.Container(height=POPUP_ROWS * POPUP_ROW_H + 40, on_click=self.focus_end)])
         self.status = ft.Text("", size=12, color="#8A93A6")
         self.upgrade_btn = ft.TextButton(tr("ed.upgrade", v=formats.label(formats.CURRENT)), visible=False,
-                                         icon=ft.Icons.UPGRADE, on_click=self.upgrade_format,
+                                         icon=ic.icon("circle-arrow-up", ic.SMALL + 2, "#78A6FF"),
+                                         on_click=self.upgrade_format,
                                          style=ft.ButtonStyle(color="#78A6FF"))
         self.warn_list = ft.ListView(spacing=0, height=0)
         self.tabs = ft.Row(spacing=0, scroll=ft.ScrollMode.AUTO)
@@ -1439,15 +1476,32 @@ class App:
             width=float("inf"),                     # the bar spans the whole editor
             content=ft.Row(spacing=12, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Row(tight=True, spacing=6, controls=[
-                    ft.Icon(ft.Icons.VISIBILITY_OUTLINED, size=16, color="#8A93A6"),
+                    ic.icon("eye", ic.SMALL, "#8A93A6"),
                     ft.Text(tr("xml.read_only"), size=12, color="#8A93A6")]),
-                ft.FilledTonalButton(tr("xml.convert"), icon=ft.Icons.AUTO_FIX_HIGH, tooltip=tr("xml.convert_tip"),
+                ft.FilledTonalButton(tr("xml.convert"), icon=ic.icon("wand-sparkles", ic.SMALL + 2,
+                                                                     ft.Colors.ON_SECONDARY_CONTAINER),
+                                     tooltip=tr("xml.convert_tip"),
                                      on_click=lambda e: self.run(self.convert_xml())),
             ]))
+        # guided editor: one "Insert" menu with the blocks grouped (blocks.GROUPS); each opens a dialog that
+        # writes it at the caret. Blocks that cannot go where the caret is are greyed, with the reason
+        self.insert_menu = ft.PopupMenuButton(
+            tooltip=tr("wiz.menu_tip"), menu_position=ft.PopupMenuPosition.UNDER,
+            content=ft.Container(
+                padding=ft.Padding.only(left=10, right=8, top=6, bottom=6), border_radius=6, bgcolor="#2F3340",
+                content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    ic.icon("plus", ic.SMALL, "#D8DEE9"),
+                    ft.Text(tr("wiz.menu"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
+                    ic.icon("chevron-down", 14, "#AEB6C6")])))
+        self._insert_state: tuple | None = None
+        self.wiz_bar = ft.Container(
+            bgcolor="#23252C", padding=ft.Padding.symmetric(horizontal=8, vertical=5),
+            border=ft.Border.only(bottom=ft.BorderSide(1, "#3A3F4B")),
+            content=ft.Row(spacing=8, controls=[self.insert_menu]))
         self.editor_panel = ft.Container(
             expand=1, bgcolor=EDITOR_BG,
             content=ft.Column(expand=True, spacing=0, controls=[
-                ft.Container(self.tabs, bgcolor=TAB_BG), self.tab_banner, self.xml_bar,
+                ft.Container(self.tabs, bgcolor=TAB_BG), self.wiz_bar, self.tab_banner, self.xml_bar,
                 self.code_view, ft.Divider(height=1, color="#3A3F4B"), self.warn_list,
                 ft.Container(ft.Row([ft.Container(self.status, expand=True), self.upgrade_btn],
                                     vertical_alignment=ft.CrossAxisAlignment.CENTER),
@@ -1455,7 +1509,24 @@ class App:
         self.pages = ft.ListView(expand=True, spacing=PAGE_GAP, padding=ft.Padding.all(16))
         self.error_box = ft.Container(visible=False, bgcolor=ft.Colors.RED_50,
                                       padding=ft.Padding.symmetric(horizontal=12, vertical=6))
-        self.toolbar_box = ft.Container(toolbar, padding=ft.Padding.only(left=12, right=12, top=6))
+        # always visible: transposition and the button that opens the display options (closed at first:
+        # they would take two or three rows on an iPad)
+        self.look_chevron = ic.icon("chevron-down", ic.SMALL, ft.Colors.PRIMARY)
+        self.look_btn = ft.TextButton(
+            tooltip=tr("ed.look_tip"), on_click=self.toggle_look,
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                           controls=[ic.icon("sliders-horizontal", ic.SMALL + 2, ft.Colors.PRIMARY),
+                                     ft.Text(tr("ed.look")), self.look_chevron]))
+        self.look_panel = ft.Container(toolbar, visible=False, padding=ft.Padding.only(top=6, bottom=2))
+        bar = ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ft.Text(tr("ed.transpose"), color=ft.Colors.BLUE_GREY_700),
+            ic.button("minus", tr("ed.semitone_down"), lambda e: self.set_transpose(-1)),
+            self.tr_label,
+            ic.button("plus", tr("ed.semitone_up"), lambda e: self.set_transpose(+1)),
+            ft.Container(expand=True),
+            self.look_btn])
+        self.toolbar_box = ft.Container(ft.Column(spacing=0, controls=[bar, self.look_panel]),
+                                        padding=ft.Padding.only(left=12, right=12, top=4))
         self.preview_panel = ft.Column(expand=1, spacing=6, controls=[self.toolbar_box, self.error_box, self.pages])
         self.divider = ft.VerticalDivider(width=1)
         self.ed_body = ft.Row(expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH,
@@ -1464,7 +1535,8 @@ class App:
         self.exit_fullscreen_btn = ft.Container(
             right=16, top=12,
             content=ft.FilledTonalButton(
-                tr("ed.exit_fullscreen"), icon=ft.Icons.FULLSCREEN_EXIT, tooltip=tr("ed.exit_fullscreen_tip"),
+                tr("ed.exit_fullscreen"), icon=ic.icon("minimize", ic.SMALL + 2, ft.Colors.ON_SECONDARY_CONTAINER),
+                tooltip=tr("ed.exit_fullscreen_tip"),
                 on_click=lambda e: self.set_fullscreen(False),
                 style=ft.ButtonStyle(bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50),
                                      elevation=3)))
@@ -1551,8 +1623,7 @@ class App:
                 bgcolor=EDITOR_BG if active else None, on_click=lambda e, i=i: self.run(self.switch_tab(i)),
                 border=ft.Border.only(bottom=ft.BorderSide(2, "#FFCC00" if active else TAB_BG)),
                 content=ft.Row(tight=True, spacing=6, controls=[
-                    ft.Icon(ft.Icons.MUSIC_NOTE if d.kind == "chs" else ft.Icons.QUEUE_MUSIC, size=14,
-                            color=EDITOR_FG if active else "#8A93A6"),
+                    ic.icon("music" if d.kind == "chs" else "list-music", 14, EDITOR_FG if active else "#8A93A6"),
                     ft.Text(("● " if d.dirty else "") + label, size=12, no_wrap=True,
                             color=EDITOR_FG if active else "#8A93A6",
                             italic=d.missing)])))
@@ -1564,6 +1635,9 @@ class App:
             self.tab_banner.content = ft.Text(tr("tab.missing_text", name=d.name), size=12, color="#F0A974")
         self.tab_banner.visible = bool(d.note or d.missing)
         self.editor.read_only = d.kind == "xml"
+        self.wiz_bar.visible = d.kind == "chs"
+        if d.kind == "chs":
+            self.refresh_insert_menu()
         self.xml_bar.visible = d.kind == "xml" and not d.missing and d.path is not None
 
     def show_doc(self):
@@ -1622,17 +1696,17 @@ class App:
         dirty = self.dirty()
         self.title.value = ("● " if dirty else "") + (self.song_title or self.name)
         # Save: disabled until something changes (song or a MusicXML tab), then enabled and green
-        self.save_btn.disabled = not dirty
-        self.save_btn.icon = ft.Icons.SAVE if dirty else ft.Icons.SAVE_OUTLINED
-        self.save_btn.icon_color = SAVE_COLOR if dirty else None
+        ic.set_enabled(self.save_btn, dirty)
+        self.save_btn.icon.color = SAVE_COLOR if dirty else ic.COLOR
         self.title.tooltip = str(self.path) if self.path else tr("ed.not_saved_tooltip")
         self.editor_panel.visible = self.divider.visible = self.show_editor
         # undo / redo of the song source, while it is being edited
         self.undo_btn.visible = self.redo_btn.visible = self.show_editor and not self.fullscreen
-        self.undo_btn.disabled = not self.docs[0].history.can_undo
-        self.redo_btn.disabled = not self.docs[0].history.can_redo
-        self.toggle_btn.selected = not self.show_editor
-        self.delete_btn.visible = self.path is not None        # a song never saved has no file to delete
+        ic.set_enabled(self.undo_btn, self.docs[0].history.can_undo)
+        ic.set_enabled(self.redo_btn, self.docs[0].history.can_redo)
+        ic.set_icon(self.toggle_btn, "book-open" if self.show_editor else "pencil")
+        # a song never saved has no file to delete
+        self.delete_item.visible = self.delete_sep.visible = self.path is not None
         self.toggle_btn.tooltip = tr("ed.hide_editor") if self.show_editor else tr("ed.show_editor")
         if self.fullscreen:
             self.editor_panel.visible = self.divider.visible = False
@@ -1680,6 +1754,12 @@ class App:
             self.page.controls = [ft.Stack(expand=True, controls=[body, self.exit_fullscreen_btn])] if on else [body]
             self.update_chrome()
             self.draw()
+
+    def toggle_look(self, e=None):
+        """Show or hide the display options under the transposition (kept while the app is open)."""
+        self.look_panel.visible = not self.look_panel.visible
+        self.look_chevron.src = f"{ic.FOLDER}/{'chevron-up' if self.look_panel.visible else 'chevron-down'}.svg"
+        self.page.update()
 
     def toggle_editor(self, e=None):
         self.show_editor = not self.show_editor
@@ -1735,6 +1815,7 @@ class App:
             return
         self.doc.text = new
         self.doc.history.observe(old, new, time.monotonic())   # also the text field's own undo / redo
+        self.refresh_insert_menu()
         self.paint_source()
         if len(new) >= len(old) and syntax.context(new, caret):
             self.show_completions(caret)
@@ -1755,6 +1836,8 @@ class App:
         """Close the popup when the caret leaves the directive name (clicks, arrows outside the popup)."""
         self.last_selection = e.selection
         caret = e.selection.extent_offset
+        if self.doc.kind == "chs":
+            self.refresh_insert_menu()
         if e.cause is None:                   # set by the app (completion accepted, popup navigation)
             return
         await asyncio.sleep(0.05)             # the text change of the same keystroke may come later
@@ -1814,6 +1897,179 @@ class App:
         self.page.update()
         await self.editor.focus()
         await self.schedule_render()
+
+    # ---- guided editor
+    def insert_caret(self) -> int:
+        """Where a block asked for now would go: the caret (or the selection's end), else the end."""
+        text, sel = self.text, self.last_selection
+        caret = max(sel.base_offset, sel.extent_offset) if sel else len(text)
+        return min(max(caret, 0), len(text))
+
+    def insert_choices(self) -> list[tuple[str, list[tuple[blocks.Block, str | None]]]]:
+        """The Insert menu: (group, [(block, why it cannot be used at the caret or None)])."""
+        text = self.text
+        ctx = blocks.context(text, blocks.target(text, self.insert_caret()))
+        return [(group, [(blocks.BY_ID[i], blocks.unavailable(blocks.BY_ID[i], ctx)) for i in ids])
+                for group, ids in blocks.GROUPS]
+
+    def refresh_insert_menu(self, force: bool = False):
+        """Rebuild the menu items when what is available at the caret changes (caret moves, edits), so
+        the menu is already right when it opens."""
+        choices = self.insert_choices()
+        state = tuple((b.id, why) for _, items in choices for b, why in items) + (tr("wiz.menu"),)
+        if state == self._insert_state and not force:
+            return
+        self._insert_state = state
+        out: list[ft.PopupMenuItem] = []
+        for group, items in choices:
+            out.append(ft.PopupMenuItem(height=30, disabled=True, content=ft.Text(
+                tr(f"wiz.group.{group}"), size=11, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_400)))
+            for b, why in items:
+                out.append(ft.PopupMenuItem(
+                    height=52, disabled=bool(why), on_click=lambda e, b=b: self.run(self.guided_block(b)),
+                    content=ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                        ic.icon(b.icon, 18, ft.Colors.BLUE_GREY_300 if why else ft.Colors.PRIMARY),
+                        ft.Column(tight=True, spacing=0, controls=[
+                            ft.Text(tr(f"wiz.{b.id}"), size=14,
+                                    color=ft.Colors.BLUE_GREY_300 if why else ft.Colors.ON_SURFACE),
+                            ft.Text(tr(why) if why else tr(f"wiz.{b.id}.short"), size=12, width=260,
+                                    color=ft.Colors.ORANGE_800 if why else ft.Colors.BLUE_GREY_500)])])))
+        self.insert_menu.items = out
+        if self.screen == "editor":
+            self.page.update()
+
+    async def insert_palette(self):
+        """⌘I / Ctrl+I: the Insert menu as a dialog (a menu cannot be opened from the keyboard)."""
+        if self.doc.kind != "chs" or not self.show_editor:
+            return
+        fut = asyncio.get_running_loop().create_future()
+
+        def pick(b):
+            self.page.pop_dialog()
+            if not fut.done():
+                fut.set_result(b)
+
+        rows: list[ft.Control] = []
+        for group, items in self.insert_choices():
+            rows.append(ft.Container(ft.Text(tr(f"wiz.group.{group}"), size=11, weight=ft.FontWeight.W_700,
+                                             color=ft.Colors.BLUE_GREY_400), padding=ft.Padding.only(left=16, top=8)))
+            for b, why in items:
+                rows.append(ft.ListTile(
+                    dense=True, disabled=bool(why), on_click=lambda e, b=b: pick(b),
+                    leading=ic.icon(b.icon, 20, ft.Colors.BLUE_GREY_300 if why else ft.Colors.PRIMARY),
+                    title=ft.Text(tr(f"wiz.{b.id}")),
+                    subtitle=ft.Text(tr(why) if why else tr(f"wiz.{b.id}.short"), size=12,
+                                     color=ft.Colors.ORANGE_800 if why else ft.Colors.BLUE_GREY_500)))
+        self.page.show_dialog(ft.AlertDialog(
+            modal=False, title=ft.Text(tr("wiz.menu")), content_padding=ft.Padding.only(top=8, bottom=8),
+            content=ft.Container(width=380, content=ft.Column(tight=True, spacing=0, scroll=ft.ScrollMode.AUTO,
+                                                              controls=rows)),
+            actions=[ft.TextButton(tr("cancel"), on_click=lambda e: pick(None))]))
+        block = await fut
+        if block:
+            await self.guided_block(block)
+
+    async def guided_block(self, block: blocks.Block):
+        """The dialog of a block: its fields, the source it will write (updated at every change) and,
+        when the caret is in the wrong place for it, why it cannot be inserted. Insert writes it at the
+        caret (blocks.insert) as one undo step."""
+        if self.doc_index != 0:
+            await self.switch_tab(0)
+        text = self.text
+        caret = self.insert_caret()
+        ctx = blocks.context(text, blocks.target(text, caret))
+        values = block.defaults(ctx)
+        NONE = "\u2205"                                  # Dropdown keys cannot be empty
+
+        code = ft.Text("", style=code_style(EDITOR_FG), selectable=True)
+        where = ft.Text(tr(f"wiz.where.{block.placement(values)}"), size=12, color=ft.Colors.BLUE_GREY_600)
+        problem = ft.Text("", size=12, color=ft.Colors.ORANGE_900, visible=False)
+        insert_btn = ft.FilledButton(tr("wiz.update" if block.placement(values) == "header" else "wiz.insert"))
+        controls: dict[str, ft.Control] = {}
+        # two columns of fields where there is room, one on a phone
+        wide = min(484, (self.page.width or 600) - 96)
+        half = wide if wide < 400 else (wide - 12) / 2
+
+        def options(f: blocks.Field) -> list[ft.DropdownOption]:
+            return [ft.DropdownOption(key=v or NONE, text=label) for v, label in f.choices(ctx, values)]
+
+        def refresh():
+            nonlocal values
+            values = block.normalize(values, ctx)
+            for f in block.fields:
+                c = controls[f.key]
+                c.visible = f.visible(values) if f.visible else True
+                if f.kind == "choice":
+                    c.options = options(f)
+                    c.value = values.get(f.key) or NONE
+            why = block.blocked(values, ctx)
+            problem.value, problem.visible = (tr(why) if why else ""), bool(why)
+            insert_btn.disabled = bool(why)
+            code.value = blocks.preview(block, values, text, caret) if not why else ""
+            code_box.visible = not why
+            where.value = tr(f"wiz.where.{block.placement(values)}")
+            insert_btn.content = tr("wiz.update" if block.placement(values) == "header" else "wiz.insert")
+            self.page.update()
+
+        def changed(key: str, value):
+            values[key] = "" if value == NONE else value
+            refresh()
+
+        for f in block.fields:
+            label = blocks.field_label(block, f)
+            if f.kind == "choice":
+                c = ft.Dropdown(label=label, options=options(f), value=values.get(f.key) or NONE, width=half,
+                                dense=True, menu_height=320,
+                                on_select=lambda e, k=f.key: changed(k, e.control.value))
+            elif f.kind == "switch":
+                c = ft.Container(width=half, content=ft.Switch(
+                    label=label, value=bool(values.get(f.key)),
+                    on_change=lambda e, k=f.key: changed(k, e.control.value)))
+            else:
+                c = ft.TextField(label=label, value=str(values.get(f.key) or ""), width=wide if f.key in (
+                    "title", "text", "annotation", "note", "tags") else half, dense=True,
+                    hint_text=tr("wiz.f.label_hint") if f.key == "label" else None,
+                    autocorrect=False, smart_quotes_type=False, smart_dashes_type=False,
+                    on_change=lambda e, k=f.key: changed(k, e.control.value))
+            controls[f.key] = c
+        code_box = ft.Container(
+            bgcolor=EDITOR_BG, border_radius=8, padding=ft.Padding.all(12), width=wide,
+            content=ft.Column(tight=True, spacing=6, controls=[
+                ft.Text(tr("wiz.code"), size=11, color="#9AA3B5"), code]))
+        fut = asyncio.get_running_loop().create_future()
+
+        def done(ok: bool):
+            self.page.pop_dialog()
+            if not fut.done():
+                fut.set_result(ok)
+
+        insert_btn.on_click = lambda e: done(True)
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True,
+            title=ft.Row(spacing=10, controls=[ic.icon(block.icon, 22, ft.Colors.PRIMARY), ft.Text(tr(f"wiz.{block.id}"))]),
+            content=ft.Container(width=wide, content=ft.Column(
+                tight=True, spacing=12, scroll=ft.ScrollMode.AUTO, controls=[
+                    ft.Text(tr(f"wiz.{block.id}.help"), size=13, color=ft.Colors.BLUE_GREY_700),
+                    ft.Row(wrap=True, spacing=12, run_spacing=12, controls=list(controls.values())),
+                    where, problem, code_box])),
+            actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)), insert_btn]))
+        refresh()
+        if not await fut:
+            return
+        new, a, b = blocks.insert(self.text, caret, block, values)
+        if new == self.text:
+            return
+        self.docs[0].history.record(self.text, new, time.monotonic(), group=False)
+        self.text = new
+        self.show_doc()
+        self.update_chrome()
+        self.page.update()
+        await self.editor.focus()
+        # after the focus (taking it puts the caret at the end): right after the block written
+        self.editor.selection = ft.TextSelection(base_offset=b, extent_offset=b)
+        self.page.update()
+        self.toast(tr("wiz.inserted", block=tr(f"wiz.{block.id}")))
+        await self.render()
 
     # ---- undo / redo of the song source
     async def undo_redo(self, action: str):
@@ -2284,6 +2540,9 @@ class App:
             return
         if e.key == "Escape" and self.fullscreen:
             self.set_fullscreen(False)
+            return
+        if e.key.upper() == "I" and (e.meta or e.ctrl) and self.screen == "editor":
+            await self.insert_palette()
             return
         if e.key.upper() == "S" and (e.meta or e.ctrl):
             await self.save()

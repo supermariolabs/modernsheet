@@ -12,6 +12,35 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.55.0 — 29 November 2026 {#v0.55.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.55.0) · apps for macOS, Windows, Linux and Android
+
+Gathers versions 0.54 and 0.55: a revised interface and the guided editor.
+
+**Guided editor**
+
+- The **+ Insert** button above the text (or ⌘I / Ctrl+I) opens the list of blocks, grouped as *Structure*
+  (section, reference, header), *Bars* (chord, repeat, notes, text) and *Directions* (key and time, signs,
+  layout, guitar). Those that cannot go where the caret is are greyed, with the reason.
+- Each block opens a dialog with its options and shows the **source that will be written**: you learn the syntax
+  while using it. *Insert* puts it in the right place (a new section after the one you are in, the header updated
+  in place) and one undo takes it back.
+- Where it makes sense there is **example content** (chords, notes, lyrics in the song's key and time
+  signature), between two comment lines reminding you to replace it with the real content.
+
+**Interface**
+
+- New **icons** throughout the app, in one style, and a tooltip on every icon-only button.
+- Editor: *Save as* and *Delete* in the **⋮** menu; PDF, sharing and .zip in the **Export and share** menu;
+  above the sheet, transposition and the **Appearance** button with the other options.
+- Library: sorting in a single button (field and direction), a shorter search hint, more readable cards.
+- Settings: buttons named after their action (*Choose…*, *Connect…*, *Disconnect*…), only those possible.
+
+**Fixes**
+
+- A section closed on the same line as its chords (`[C] {end_of_verse}`) no longer stops the song from being read.
+
 ## 0.53.0 — 27 November 2026 {#v0.53.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.53.0) · apps for macOS, Windows, Linux and Android

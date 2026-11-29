@@ -93,6 +93,12 @@ def unescape(text: str) -> str:
     return "".join(_UNESC.get(c, c) for c in text) if text else text
 
 
+def section_directive(name: str) -> bool:
+    """start_of_X / end_of_X of a section (not of a notes block): bars read before it on the same line
+    belong to the section it closes, so they are finished first."""
+    return name.startswith(("start_of_", "end_of_")) and name not in ("start_of_notes", "end_of_notes")
+
+
 def split_directive(body: str) -> tuple[str, str]:
     name, _, value = body.partition(":")
     return name.strip().lower(), value.strip()
@@ -805,6 +811,12 @@ class Parser:
                 name, value = split_directive(tk[1:-1])
                 if name in END_MARKS and (events or lead.strip()):
                     ends.append((name, value))           # inside a bar: at the end of that bar
+                elif section_directive(name):
+                    close(force=False)                   # the open bar belongs to the section it ends
+                    for n, v in ends:
+                        self.end_mark(n, v, self.song.bars[-1] if self.song.bars else None)
+                    ends.clear()
+                    self.directive(tk[1:-1])
                 else:
                     self.directive(tk[1:-1])             # right after a bar line: the bar before
             elif tk.startswith("["):
@@ -821,7 +833,27 @@ class Parser:
 
     def implicit_line(self, tokens: list[str]) -> None:
         """No bar lines: each chord lasts its duration (default: one bar) and
-        bars are filled in order; a chord crossing a bar line continues (%)."""
+        bars are filled in order; a chord crossing a bar line continues (%). A section directive after
+        some chords ends their bars first (`[C] {end_of_verse}`)."""
+        chunk: list[str] = []
+
+        def flush():
+            if any(t.startswith("[") for t in chunk) and self.section is None:
+                self.warn("music outside a section: opening an untitled one")
+                self.start_section("verse", "")
+            if chunk:
+                self.implicit_bars(chunk)
+            chunk.clear()
+
+        for tk in tokens:
+            if tk.startswith("{") and section_directive(split_directive(tk[1:-1])[0]):
+                flush()
+                self.directive(tk[1:-1])
+            else:
+                chunk.append(tk)
+        flush()
+
+    def implicit_bars(self, tokens: list[str]) -> None:
         items: list[Event] = []
         marks: list[tuple[int, str, str]] = []   # (items before it, name, value): placed once bars exist
         for tk in tokens:

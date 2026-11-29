@@ -47,7 +47,8 @@ mai salvata; tolto dall'app nella 0.49 per le regole degli store, SPEC §9).
 
 Altro: `library.py` (cartella di brani per
 l'app), `settings.py` (impostazioni dell'app), `syntax.py` (evidenziazione e completamento del `.chs`), `edits.py` (sfondo delle parti modificate e annulla/ripristina dell'editor) / `xml_syntax.py` (evidenziazione e indentazione dei MusicXML, in sola lettura), `sync.py` / `gdrive.py` (sincronizzazione
-local-first della libreria, cartella o Google Drive), `cli.py`,
+local-first della libreria, cartella o Google Drive), `blocks.py` (editor guidato: blocchi del `.chs` scritti da finestre di opzioni, SPEC §8.2), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
+mai icone Material, ogni pulsante a sola icona con tooltip, SPEC §8.2), `cli.py`,
 `src/main.py` (app Flet: libreria + editor con anteprima + impostazioni),
 font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (copiati in `examples/`
 nella libreria "Modern Sheet" di una nuova installazione).

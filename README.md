@@ -130,7 +130,7 @@ flet run --ios        # anteprima su iPad con l'app "Flet" dallo store (stessa r
 ```
 src/modernsheet/      motore: parser → impaginazione (DisplayList) → backend PDF / Flet / SVG
 src/main.py           app Flet: libreria, editor con anteprima, impostazioni
-src/assets/           font (Petaluma, DejaVu, FreeSerif), icone
+src/assets/           font (Petaluma, DejaVu, FreeSerif), icone dell'app, icone dell'interfaccia (lucide/)
 src/examples/         brani di esempio (.chs + MusicXML)
 examples-pdf/         PDF generati dagli esempi
 modernsheet_cli.py    riga di comando
@@ -182,4 +182,4 @@ L'app crea nel Drive la cartella **Modern Sheet** (il nome si cambia nelle impos
 
 Modern Sheet è software libero, distribuito con la licenza **GNU General Public License v3.0 o successiva**: vedi [`LICENSE`](LICENSE).
 
-I font inclusi hanno le loro licenze, in [`src/assets/fonts/`](src/assets/fonts/): Petaluma e Petaluma Script (SIL Open Font License), DejaVu (licenza Bitstream Vera/DejaVu), FreeSerif (GNU FreeFont, GPL con eccezione per i font). Gli esempi sono brani originali o di pubblico dominio.
+I font inclusi hanno le loro licenze, in [`src/assets/fonts/`](src/assets/fonts/): Petaluma e Petaluma Script (SIL Open Font License), DejaVu (licenza Bitstream Vera/DejaVu), FreeSerif (GNU FreeFont, GPL con eccezione per i font). Le icone dell'interfaccia sono di [Lucide](https://lucide.dev) (licenza ISC, in [`src/assets/lucide/`](src/assets/lucide/)). Gli esempi sono brani originali o di pubblico dominio.

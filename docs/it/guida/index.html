@@ -51,7 +51,7 @@
 <p>Al primo avvio la libreria contiene la cartella <strong>examples</strong> con i brani di esempio: sono un buon modo per vedere tutte le funzioni. I tuoi brani vanno accanto, in cartelle a piacere.</p>
 <ul>
 <li><strong>Card</strong> con titolo, artista, tonalità, metro, BPM, tag, nome del file e date di creazione e modifica. Con l'icona a destra si passa alla vista a <strong>elenco</strong>.</li>
-<li><strong>Ordinamento</strong> per titolo, artista, tonalità, BPM, ultima modifica o data di creazione. Per titolo e artista i brani sono <strong>raggruppati per lettera</strong> (A, B, C…).</li>
+<li><strong>Ordinamento</strong> per titolo, artista, tonalità, BPM, ultima modifica o data di creazione, crescente o decrescente, dal pulsante accanto alla ricerca. Per titolo e artista i brani sono <strong>raggruppati per lettera</strong> (A, B, C…).</li>
 <li><strong>Cartelle</strong>: <em>Nuova cartella</em> in basso a destra; il menu <strong>⋮</strong> di una cartella permette di <strong>rinominarla</strong> (i riferimenti ai MusicXML vengono aggiornati).</li>
 <li><strong>Brani con lo stesso titolo</strong>: il dato che li distingue (data di modifica, di creazione o nome del file) è in arancione, e il più recente viene prima.</li>
 </ul>
@@ -96,23 +96,27 @@
 </tbody>
 </table>
 <h2 id="leggere-e-modificare-un-brano">Leggere e modificare un brano<a class="headerlink" href="#leggere-e-modificare-un-brano">#</a></h2>
-<p>Toccando una card il brano si apre in <strong>modalità vista</strong>: solo lo spartito, con le opzioni in alto.</p>
+<p>Toccando una card il brano si apre in <strong>modalità vista</strong>: solo lo spartito, con la trasposizione in alto e il pulsante <strong>Aspetto</strong>, che apre le altre opzioni.</p>
 <ul>
-<li><strong>Trasposizione</strong> – / +: cambia sigle e armature; <strong>Fake Book</strong> o <strong>Clean</strong>; <strong>Griglia</strong> (battute tutte uguali) o <strong>Riempi</strong> (un brano o una sezione possono fissarne una nel sorgente con <code>{bar_width}</code>); <strong>sigle jazz</strong>; <strong>Do Re Mi</strong> (accordi e tonalità con i nomi italiani; il sorgente resta con le lettere); <strong>colori per sezione</strong>.</li>
+<li><strong>Trasposizione</strong> – / +: cambia sigle e armature.</li>
+<li><strong>Aspetto</strong>: <strong>Fake Book</strong> o <strong>Clean</strong>; <strong>Griglia</strong> (battute tutte uguali) o <strong>Riempi</strong> (un brano o una sezione possono fissarne una nel sorgente con <code>{bar_width}</code>); <strong>sigle jazz</strong>; <strong>Do Re Mi</strong> (accordi e tonalità con i nomi italiani; il sorgente resta con le lettere); <strong>colori per sezione</strong>.</li>
 <li><strong>Pentagramma / Entrambi / Tablatura</strong>: per chi suona la chitarra, le parti in notazione anche in <strong>tablatura</strong>, sotto il pentagramma o al suo posto (con il ritmo sotto i numeri). Corda e tasto li sceglie l'app, per restare in una posizione comoda; con <code>{capo}</code> i tasti partono dal capotasto. Dove serve si corregge nel brano: <code>{tab_position: 5}</code> (la mano attorno al 5° tasto), <code>~3</code> dopo una nota (quella corda), <code>{tuning: drop D}</code> (accordatura, anche basso e ukulele).</li>
-<li><strong>⛶ Schermo intero</strong>: restano solo le pagine. Per uscire c'è il pulsante in alto a destra, oppure il tasto <strong>Esc</strong>.</li>
+<li><strong>Schermo intero</strong> (l'icona con i quattro angoli): restano solo le pagine. Per uscire c'è il pulsante in alto a destra, oppure il tasto <strong>Esc</strong>.</li>
 <li>Le frecce, Pagina su/giù, lo spazio e le <strong>pedaliere Bluetooth</strong> girano le pagine.</li>
 </ul>
 <p>La <strong>matita</strong> apre l'editor accanto allo spartito:</p>
 <ul>
+<li>l'<strong>editor guidato</strong>: il pulsante <strong>+ Inserisci</strong> sopra il testo (o ⌘I / Ctrl+I) apre l'elenco dei blocchi, divisi in <em>Struttura</em> (sezione, richiamo, intestazione), <em>Battute</em> (accordo, ripetizione, note, testo) e <em>Indicazioni</em> (tonalità e tempo, segni, impaginazione, chitarra); quelli che non si possono mettere dove sta il cursore sono grigi, con il motivo. Ogni blocco apre una finestra con le opzioni e mostra il codice che verrà scritto; <em>Inserisci</em> lo mette nel punto giusto, al cursore. Dove ha senso puoi chiedere un <strong>contenuto di esempio</strong> (accordi, note, testo nella tonalità del brano): è racchiuso fra due righe di commento, <code># ▼ ESEMPIO…</code> e <code># ▲ fine dell'esempio</code>, che ricordano di sostituirlo con il contenuto vero;</li>
 <li><strong>evidenziazione</strong> della sintassi e <strong>suggerimenti</strong> delle direttive quando scrivi <code>{</code> (Invio o Tab per scegliere);</li>
 <li>quello che hai cambiato dall'ultimo salvataggio ha lo <strong>sfondo verde</strong> (più acceso sul testo scritto), che sparisce quando salvi;</li>
 <li><strong>Annulla</strong> e <strong>Ripristina</strong> passo per passo (una parola alla volta) con i pulsanti ↶ ↷ in alto o con ⌘Z / Ctrl+Z e ⌘⇧Z / Ctrl+Y;</li>
 <li>l'anteprima si aggiorna mentre scrivi; i <strong>warning</strong> sono elencati sotto l'editor e toccandoli si va alla riga;</li>
 <li>una <strong>scheda per ogni MusicXML</strong> citato dal brano, in <strong>sola lettura</strong>: il file si vede già indentato e colorato, e il pulsante <strong>Converti in note nel brano</strong> scrive le sue battute nel <code>.chs</code> come note (<code>{start_of_notes}</code>), al posto del riferimento, che resta come commento per traccia (il file MusicXML non viene toccato); controlla l'anteprima e salva;</li>
-<li><strong>Salva</strong> (⌘S / Ctrl+S) diventa verde quando c'è qualcosa da salvare; <strong>Salva con nome</strong> crea una copia accanto al brano;</li>
-<li><strong>Esporta PDF</strong>; su iPad, iPhone e Android <strong>Condividi</strong> manda il PDF o il sorgente <code>.chs</code> a Mail, File, AirDrop, WhatsApp…; <em>Brano con MusicXML (.zip)</em> esporta il brano insieme ai suoi MusicXML; il <strong>cestino rosso</strong> elimina il brano e i suoi MusicXML, dopo una conferma con l'elenco dei file.</li>
+<li><strong>Salva</strong> (⌘S / Ctrl+S) diventa verde quando c'è qualcosa da salvare;</li>
+<li>il menu <strong>Esporta e condividi</strong> (l'icona della condivisione): <strong>Esporta PDF</strong>; su iPad, iPhone e Android <strong>Condividi PDF</strong> e <strong>Condividi sorgente .chs</strong> mandano il file a Mail, File, AirDrop, WhatsApp…; <em>Brano con MusicXML (.zip)</em> esporta il brano insieme ai suoi MusicXML;</li>
+<li>il menu <strong>⋮</strong> (altre azioni): <strong>Salva con nome</strong> e, in fondo, in rosso, <strong>Elimina brano</strong>, che elimina il brano e i suoi MusicXML dopo una conferma con l'elenco dei file.</li>
 </ul>
+<p>Il <strong>libro aperto</strong>, al posto della matita, chiude l'editor e torna allo spartito.</p>
 <p>L'app scrive da sola nel file le date <code>{created}</code> e <code>{modified}</code>.</p>
 <h2 id="sincronizzazione">Sincronizzazione<a class="headerlink" href="#sincronizzazione">#</a></h2>
 <p>La libreria è sempre <strong>locale</strong>: l'app funziona anche senza rete. In <em>Impostazioni › Sincronizzazione</em> puoi tenerla allineata con:</p>

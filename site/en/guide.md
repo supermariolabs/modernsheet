@@ -19,7 +19,7 @@ Download the app for macOS, Windows (also from the Microsoft Store), Linux or An
 On first start the library holds the **examples** folder with the example songs: a good way to see every feature. Your songs go next to it, in folders of your choice.
 
 - **Cards** with title, artist, key, time, BPM, tags, file name and creation and modification dates. The icon on the right switches to the **list** view.
-- **Sorting** by title, artist, key, BPM, last modified or date created. By title and artist the songs are **grouped by letter** (A, B, C…).
+- **Sorting** by title, artist, key, BPM, last modified or date created, ascending or descending, from the button next to the search. By title and artist the songs are **grouped by letter** (A, B, C…).
 - **Folders**: *New folder* at the bottom right; the **⋮** menu of a folder **renames** it (references to MusicXML files are updated).
 - **Songs with the same title**: the detail that tells them apart (modification date, creation date or file name) is in orange, and the most recent comes first.
 
@@ -39,22 +39,27 @@ Search looks through the whole library, subfolders included, ignoring case and a
 
 ## Reading and editing a song
 
-Tapping a card opens the song in **view mode**: just the sheet, with the options above it.
+Tapping a card opens the song in **view mode**: just the sheet, with transposition above it and the **Appearance** button, which opens the other options.
 
-- **Transpose** – / +: changes chords and key signatures; **Fake Book** or **Clean**; **Grid** (all bars equal) or **Fill** (a song or a section can set one in the source with `{bar_width}`); **jazz symbols**; **Do Re Mi** (chords and keys with Italian note names; the source keeps the letters); **colours by section**.
+- **Transpose** – / +: changes chords and key signatures.
+- **Appearance**: **Fake Book** or **Clean**; **Grid** (all bars equal) or **Fill** (a song or a section can set one in the source with `{bar_width}`); **jazz symbols**; **Do Re Mi** (chords and keys with Italian note names; the source keeps the letters); **colours by section**.
 - **Staff / Both / Tab**: for guitar players, the notated parts also as **tablature**, under the staff or in its place (with the rhythm under the numbers). The app chooses string and fret to stay in a comfortable position; with `{capo}` frets start from the capo. Where needed, correct it in the song: `{tab_position: 5}` (the hand around the 5th fret), `~3` after a note (that string), `{tuning: drop D}` (tuning, also bass and ukulele).
-- **⛶ Full screen**: only the pages remain. To leave, use the button at the top right or the **Esc** key.
+- **Full screen** (the icon with four corners): only the pages remain. To leave, use the button at the top right or the **Esc** key.
 - Arrow keys, Page Up/Down, the space bar and **Bluetooth pedals** that send those keys turn the pages.
 
 The **pencil** opens the editor next to the sheet:
 
+- the **guided editor**: the **+ Insert** button above the text (or ⌘I / Ctrl+I) opens the list of blocks, grouped as *Structure* (section, reference, header), *Bars* (chord, repeat, notes, text) and *Directions* (key and time, signs, layout, guitar); those that cannot go where the caret is are greyed, with the reason. Each block opens a dialog with the options and shows the source that will be written; *Insert* puts it in the right place, at the caret. Where it makes sense you can ask for **example content** (chords, notes, lyrics in the song's key): it sits between two comment lines, `# ▼ EXAMPLE…` and `# ▲ end of the example`, reminding you to replace it with the real content;
 - **syntax highlighting** and **suggestions** for directives when you type `{` (Enter or Tab to choose);
 - what you changed since the last save has a **green background** (brighter on the text you wrote), which goes away when you save;
 - **Undo** and **Redo** step by step (a word at a time) with the ↶ ↷ buttons at the top or with ⌘Z / Ctrl+Z and ⌘⇧Z / Ctrl+Y;
 - the preview updates as you type; **warnings** are listed under the editor, and tapping one jumps to the line;
 - a **tab for every MusicXML file** the song cites, **read only**: the file is shown indented and coloured, and the **Convert to notes in the song** button writes its bars into the `.chs` as notes (`{start_of_notes}`), in place of the reference, which stays as a comment for the record (the MusicXML file is not touched); check the preview and save;
-- **Save** (⌘S / Ctrl+S) turns green when there is something to save; **Save as** makes a copy next to the song;
-- **Export PDF**; on iPad, iPhone and Android **Share** sends the PDF or the `.chs` source to Mail, Files, AirDrop, WhatsApp…; *Song with MusicXML (.zip)* exports the song together with its MusicXML files; the **red bin** deletes the song and its MusicXML files, after a confirmation listing the files.
+- **Save** (⌘S / Ctrl+S) turns green when there is something to save;
+- the **Export and share** menu (the share icon): **Export PDF**; on iPad, iPhone and Android **Share PDF** and **Share .chs source** send the file to Mail, Files, AirDrop, WhatsApp…; *Song with MusicXML (.zip)* exports the song together with its MusicXML files;
+- the **⋮** menu (more actions): **Save as** and, at the bottom, in red, **Delete song**, which deletes the song and its MusicXML files after a confirmation listing the files.
+
+The **open book**, in place of the pencil, closes the editor and goes back to the sheet.
 
 The app writes the `{created}` and `{modified}` dates into the file by itself.
 

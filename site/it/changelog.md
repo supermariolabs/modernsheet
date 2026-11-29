@@ -12,6 +12,37 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.55.0 — 29 novembre 2026 {#v0.55.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.55.0) · app per macOS, Windows, Linux e Android
+
+Raccoglie le versioni 0.54 e 0.55: interfaccia rivista ed editor guidato.
+
+**Editor guidato**
+
+- Il pulsante **+ Inserisci** sopra il testo (o ⌘I / Ctrl+I) apre l'elenco dei blocchi, divisi in *Struttura*
+  (sezione, richiamo, intestazione), *Battute* (accordo, ripetizione, note, testo) e *Indicazioni* (tonalità e
+  tempo, segni, impaginazione, chitarra). Quelli che non si possono mettere dove sta il cursore sono grigi, con il
+  motivo.
+- Ogni blocco apre una finestra con le sue opzioni e mostra il **codice che verrà scritto**: si impara la sintassi
+  mentre la si usa. *Inserisci* lo mette nel punto giusto (una sezione nuova dopo quella in cui sei, l'intestazione
+  aggiornata al suo posto) e si annulla con un solo passo.
+- Dove ha senso c'è un **contenuto di esempio** (accordi, note, testo nella tonalità e nel tempo del brano),
+  racchiuso fra due righe di commento che ricordano di sostituirlo con il contenuto vero.
+
+**Interfaccia**
+
+- Nuove **icone** in tutta l'app, con un solo stile, e un suggerimento su ogni pulsante a sola icona.
+- Editor: *Salva con nome* ed *Elimina* nel menu **⋮**; PDF, condivisione e .zip nel menu **Esporta e condividi**;
+  sopra lo spartito la trasposizione e il pulsante **Aspetto** con le altre opzioni.
+- Libreria: ordinamento in un solo pulsante (campo e verso), ricerca con un suggerimento più corto, card più
+  leggibili.
+- Impostazioni: pulsanti con il nome dell'azione (*Scegli…*, *Collega…*, *Scollega*…), solo quelli possibili.
+
+**Correzioni**
+
+- Una sezione chiusa sulla stessa riga dei suoi accordi (`[C] {end_of_verse}`) non blocca più la lettura del brano.
+
 ## 0.53.0 — 27 novembre 2026 {#v0.53.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.53.0) · app per macOS, Windows, Linux e Android

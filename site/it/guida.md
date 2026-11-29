@@ -19,7 +19,7 @@ Scarica l'app per macOS, Windows (anche dal Microsoft Store), Linux o Android da
 Al primo avvio la libreria contiene la cartella **examples** con i brani di esempio: sono un buon modo per vedere tutte le funzioni. I tuoi brani vanno accanto, in cartelle a piacere.
 
 - **Card** con titolo, artista, tonalità, metro, BPM, tag, nome del file e date di creazione e modifica. Con l'icona a destra si passa alla vista a **elenco**.
-- **Ordinamento** per titolo, artista, tonalità, BPM, ultima modifica o data di creazione. Per titolo e artista i brani sono **raggruppati per lettera** (A, B, C…).
+- **Ordinamento** per titolo, artista, tonalità, BPM, ultima modifica o data di creazione, crescente o decrescente, dal pulsante accanto alla ricerca. Per titolo e artista i brani sono **raggruppati per lettera** (A, B, C…).
 - **Cartelle**: *Nuova cartella* in basso a destra; il menu **⋮** di una cartella permette di **rinominarla** (i riferimenti ai MusicXML vengono aggiornati).
 - **Brani con lo stesso titolo**: il dato che li distingue (data di modifica, di creazione o nome del file) è in arancione, e il più recente viene prima.
 
@@ -39,22 +39,27 @@ La ricerca guarda in tutta la libreria, sottocartelle comprese, senza distinguer
 
 ## Leggere e modificare un brano
 
-Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con le opzioni in alto.
+Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con la trasposizione in alto e il pulsante **Aspetto**, che apre le altre opzioni.
 
-- **Trasposizione** – / +: cambia sigle e armature; **Fake Book** o **Clean**; **Griglia** (battute tutte uguali) o **Riempi** (un brano o una sezione possono fissarne una nel sorgente con `{bar_width}`); **sigle jazz**; **Do Re Mi** (accordi e tonalità con i nomi italiani; il sorgente resta con le lettere); **colori per sezione**.
+- **Trasposizione** – / +: cambia sigle e armature.
+- **Aspetto**: **Fake Book** o **Clean**; **Griglia** (battute tutte uguali) o **Riempi** (un brano o una sezione possono fissarne una nel sorgente con `{bar_width}`); **sigle jazz**; **Do Re Mi** (accordi e tonalità con i nomi italiani; il sorgente resta con le lettere); **colori per sezione**.
 - **Pentagramma / Entrambi / Tablatura**: per chi suona la chitarra, le parti in notazione anche in **tablatura**, sotto il pentagramma o al suo posto (con il ritmo sotto i numeri). Corda e tasto li sceglie l'app, per restare in una posizione comoda; con `{capo}` i tasti partono dal capotasto. Dove serve si corregge nel brano: `{tab_position: 5}` (la mano attorno al 5° tasto), `~3` dopo una nota (quella corda), `{tuning: drop D}` (accordatura, anche basso e ukulele).
-- **⛶ Schermo intero**: restano solo le pagine. Per uscire c'è il pulsante in alto a destra, oppure il tasto **Esc**.
+- **Schermo intero** (l'icona con i quattro angoli): restano solo le pagine. Per uscire c'è il pulsante in alto a destra, oppure il tasto **Esc**.
 - Le frecce, Pagina su/giù, lo spazio e le **pedaliere Bluetooth** girano le pagine.
 
 La **matita** apre l'editor accanto allo spartito:
 
+- l'**editor guidato**: il pulsante **+ Inserisci** sopra il testo (o ⌘I / Ctrl+I) apre l'elenco dei blocchi, divisi in *Struttura* (sezione, richiamo, intestazione), *Battute* (accordo, ripetizione, note, testo) e *Indicazioni* (tonalità e tempo, segni, impaginazione, chitarra); quelli che non si possono mettere dove sta il cursore sono grigi, con il motivo. Ogni blocco apre una finestra con le opzioni e mostra il codice che verrà scritto; *Inserisci* lo mette nel punto giusto, al cursore. Dove ha senso puoi chiedere un **contenuto di esempio** (accordi, note, testo nella tonalità del brano): è racchiuso fra due righe di commento, `# ▼ ESEMPIO…` e `# ▲ fine dell'esempio`, che ricordano di sostituirlo con il contenuto vero;
 - **evidenziazione** della sintassi e **suggerimenti** delle direttive quando scrivi `{` (Invio o Tab per scegliere);
 - quello che hai cambiato dall'ultimo salvataggio ha lo **sfondo verde** (più acceso sul testo scritto), che sparisce quando salvi;
 - **Annulla** e **Ripristina** passo per passo (una parola alla volta) con i pulsanti ↶ ↷ in alto o con ⌘Z / Ctrl+Z e ⌘⇧Z / Ctrl+Y;
 - l'anteprima si aggiorna mentre scrivi; i **warning** sono elencati sotto l'editor e toccandoli si va alla riga;
 - una **scheda per ogni MusicXML** citato dal brano, in **sola lettura**: il file si vede già indentato e colorato, e il pulsante **Converti in note nel brano** scrive le sue battute nel `.chs` come note (`{start_of_notes}`), al posto del riferimento, che resta come commento per traccia (il file MusicXML non viene toccato); controlla l'anteprima e salva;
-- **Salva** (⌘S / Ctrl+S) diventa verde quando c'è qualcosa da salvare; **Salva con nome** crea una copia accanto al brano;
-- **Esporta PDF**; su iPad, iPhone e Android **Condividi** manda il PDF o il sorgente `.chs` a Mail, File, AirDrop, WhatsApp…; *Brano con MusicXML (.zip)* esporta il brano insieme ai suoi MusicXML; il **cestino rosso** elimina il brano e i suoi MusicXML, dopo una conferma con l'elenco dei file.
+- **Salva** (⌘S / Ctrl+S) diventa verde quando c'è qualcosa da salvare;
+- il menu **Esporta e condividi** (l'icona della condivisione): **Esporta PDF**; su iPad, iPhone e Android **Condividi PDF** e **Condividi sorgente .chs** mandano il file a Mail, File, AirDrop, WhatsApp…; *Brano con MusicXML (.zip)* esporta il brano insieme ai suoi MusicXML;
+- il menu **⋮** (altre azioni): **Salva con nome** e, in fondo, in rosso, **Elimina brano**, che elimina il brano e i suoi MusicXML dopo una conferma con l'elenco dei file.
+
+Il **libro aperto**, al posto della matita, chiude l'editor e torna allo spartito.
 
 L'app scrive da sola nel file le date `{created}` e `{modified}`.
 

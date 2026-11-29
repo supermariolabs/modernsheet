@@ -15,18 +15,9 @@ la pubblicazione negli store in `private/PUBBLICAZIONE.md`, fuori da GitHub).
   (Condividi › Brano con MusicXML) e la libreria intera (Impostazioni › Esporta la libreria); un `.zip` con più brani
   si importa in una nuova cartella. Da aggiungere: esporta cartella (menu ⋮ della cartella), scelta di dove
   importare (cartella aperta o nuova), ripristino di un backup completo; rivedere nomi e posizione dei comandi.
-- **Revisione dell'interfaccia e icone**: passare in rassegna libreria, editor, vista e impostazioni (chiarezza,
-  coerenza, spazi, comandi poco scopribili) e sostituire le icone attuali (Material predefinite di Flet) con icone
-  graficamente più gradevoli e più intuitive, con lo stesso stile in tutta l'app; suggerimento (tooltip) su ogni
-  pulsante a sola icona.
 
 ## Macro-funzionalità (importanti e onerose)
 
-- **Editor guidato**: rendere l'editor più facile per chi non conosce la sintassi del `.chs`, con pulsanti e
-  procedure guidate (wizard) che inseriscono i blocchi nuovi: sezioni, ritornelli e volte, segni di navigazione,
-  cambi di tonalità e di metro, note, accordi con durate e segni ritmici… Il sorgente resta testo `.chs` (il wizard
-  scrive la sintassi giusta nel punto del cursore). Da progettare: quali blocchi per primi, barra dei pulsanti
-  anche su iPad e telefono, rapporto con il completamento già presente.
 - **Editing visuale della notazione**: modificare i blocchi di note (`{start_of_notes}`, SPEC §2.12b) direttamente
   sul pentagramma invece che come testo: inserire, spostare e cancellare note, cambiare durate e alterazioni, con
   il sorgente `.chs` aggiornato di conseguenza. Tutto da capire: approccio (editor dedicato a una battuta o a un

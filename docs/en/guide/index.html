@@ -51,7 +51,7 @@
 <p>On first start the library holds the <strong>examples</strong> folder with the example songs: a good way to see every feature. Your songs go next to it, in folders of your choice.</p>
 <ul>
 <li><strong>Cards</strong> with title, artist, key, time, BPM, tags, file name and creation and modification dates. The icon on the right switches to the <strong>list</strong> view.</li>
-<li><strong>Sorting</strong> by title, artist, key, BPM, last modified or date created. By title and artist the songs are <strong>grouped by letter</strong> (A, B, C…).</li>
+<li><strong>Sorting</strong> by title, artist, key, BPM, last modified or date created, ascending or descending, from the button next to the search. By title and artist the songs are <strong>grouped by letter</strong> (A, B, C…).</li>
 <li><strong>Folders</strong>: <em>New folder</em> at the bottom right; the <strong>⋮</strong> menu of a folder <strong>renames</strong> it (references to MusicXML files are updated).</li>
 <li><strong>Songs with the same title</strong>: the detail that tells them apart (modification date, creation date or file name) is in orange, and the most recent comes first.</li>
 </ul>
@@ -96,23 +96,27 @@
 </tbody>
 </table>
 <h2 id="reading-and-editing-a-song">Reading and editing a song<a class="headerlink" href="#reading-and-editing-a-song">#</a></h2>
-<p>Tapping a card opens the song in <strong>view mode</strong>: just the sheet, with the options above it.</p>
+<p>Tapping a card opens the song in <strong>view mode</strong>: just the sheet, with transposition above it and the <strong>Appearance</strong> button, which opens the other options.</p>
 <ul>
-<li><strong>Transpose</strong> – / +: changes chords and key signatures; <strong>Fake Book</strong> or <strong>Clean</strong>; <strong>Grid</strong> (all bars equal) or <strong>Fill</strong> (a song or a section can set one in the source with <code>{bar_width}</code>); <strong>jazz symbols</strong>; <strong>Do Re Mi</strong> (chords and keys with Italian note names; the source keeps the letters); <strong>colours by section</strong>.</li>
+<li><strong>Transpose</strong> – / +: changes chords and key signatures.</li>
+<li><strong>Appearance</strong>: <strong>Fake Book</strong> or <strong>Clean</strong>; <strong>Grid</strong> (all bars equal) or <strong>Fill</strong> (a song or a section can set one in the source with <code>{bar_width}</code>); <strong>jazz symbols</strong>; <strong>Do Re Mi</strong> (chords and keys with Italian note names; the source keeps the letters); <strong>colours by section</strong>.</li>
 <li><strong>Staff / Both / Tab</strong>: for guitar players, the notated parts also as <strong>tablature</strong>, under the staff or in its place (with the rhythm under the numbers). The app chooses string and fret to stay in a comfortable position; with <code>{capo}</code> frets start from the capo. Where needed, correct it in the song: <code>{tab_position: 5}</code> (the hand around the 5th fret), <code>~3</code> after a note (that string), <code>{tuning: drop D}</code> (tuning, also bass and ukulele).</li>
-<li><strong>⛶ Full screen</strong>: only the pages remain. To leave, use the button at the top right or the <strong>Esc</strong> key.</li>
+<li><strong>Full screen</strong> (the icon with four corners): only the pages remain. To leave, use the button at the top right or the <strong>Esc</strong> key.</li>
 <li>Arrow keys, Page Up/Down, the space bar and <strong>Bluetooth pedals</strong> that send those keys turn the pages.</li>
 </ul>
 <p>The <strong>pencil</strong> opens the editor next to the sheet:</p>
 <ul>
+<li>the <strong>guided editor</strong>: the <strong>+ Insert</strong> button above the text (or ⌘I / Ctrl+I) opens the list of blocks, grouped as <em>Structure</em> (section, reference, header), <em>Bars</em> (chord, repeat, notes, text) and <em>Directions</em> (key and time, signs, layout, guitar); those that cannot go where the caret is are greyed, with the reason. Each block opens a dialog with the options and shows the source that will be written; <em>Insert</em> puts it in the right place, at the caret. Where it makes sense you can ask for <strong>example content</strong> (chords, notes, lyrics in the song's key): it sits between two comment lines, <code># ▼ EXAMPLE…</code> and <code># ▲ end of the example</code>, reminding you to replace it with the real content;</li>
 <li><strong>syntax highlighting</strong> and <strong>suggestions</strong> for directives when you type <code>{</code> (Enter or Tab to choose);</li>
 <li>what you changed since the last save has a <strong>green background</strong> (brighter on the text you wrote), which goes away when you save;</li>
 <li><strong>Undo</strong> and <strong>Redo</strong> step by step (a word at a time) with the ↶ ↷ buttons at the top or with ⌘Z / Ctrl+Z and ⌘⇧Z / Ctrl+Y;</li>
 <li>the preview updates as you type; <strong>warnings</strong> are listed under the editor, and tapping one jumps to the line;</li>
 <li>a <strong>tab for every MusicXML file</strong> the song cites, <strong>read only</strong>: the file is shown indented and coloured, and the <strong>Convert to notes in the song</strong> button writes its bars into the <code>.chs</code> as notes (<code>{start_of_notes}</code>), in place of the reference, which stays as a comment for the record (the MusicXML file is not touched); check the preview and save;</li>
-<li><strong>Save</strong> (⌘S / Ctrl+S) turns green when there is something to save; <strong>Save as</strong> makes a copy next to the song;</li>
-<li><strong>Export PDF</strong>; on iPad, iPhone and Android <strong>Share</strong> sends the PDF or the <code>.chs</code> source to Mail, Files, AirDrop, WhatsApp…; <em>Song with MusicXML (.zip)</em> exports the song together with its MusicXML files; the <strong>red bin</strong> deletes the song and its MusicXML files, after a confirmation listing the files.</li>
+<li><strong>Save</strong> (⌘S / Ctrl+S) turns green when there is something to save;</li>
+<li>the <strong>Export and share</strong> menu (the share icon): <strong>Export PDF</strong>; on iPad, iPhone and Android <strong>Share PDF</strong> and <strong>Share .chs source</strong> send the file to Mail, Files, AirDrop, WhatsApp…; <em>Song with MusicXML (.zip)</em> exports the song together with its MusicXML files;</li>
+<li>the <strong>⋮</strong> menu (more actions): <strong>Save as</strong> and, at the bottom, in red, <strong>Delete song</strong>, which deletes the song and its MusicXML files after a confirmation listing the files.</li>
 </ul>
+<p>The <strong>open book</strong>, in place of the pencil, closes the editor and goes back to the sheet.</p>
 <p>The app writes the <code>{created}</code> and <code>{modified}</code> dates into the file by itself.</p>
 <h2 id="sync">Sync<a class="headerlink" href="#sync">#</a></h2>
 <p>The library is always <strong>local</strong>: the app works without a network. In <em>Settings › Sync</em> you can keep it in step with:</p>

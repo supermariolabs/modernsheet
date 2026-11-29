@@ -113,6 +113,24 @@ def library_sort_keys():
     return library.SORT_KEYS
 
 
+def test_app_icons_are_bundled_lucide_svgs():
+    """Every icon of the app is a Lucide SVG in src/assets/lucide (one style), never a Material icon."""
+    import re
+    from modernsheet import ui_icons
+    src = (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text(encoding="utf-8")
+    assert "ft.Icons." not in src and "ft.Icon(" not in src
+    used = set(re.findall(r'\bic\.(?:icon|button)\(\s*"([a-z0-9-]+)"', src))
+    for call in re.findall(r'ic\.set_icon\(([^\n]+(?:\n\s+else[^\n]+)*)', src):   # set_icon(btn, "a" if … else "b")
+        used |= set(re.findall(r'"([a-z0-9-]+)"', call))
+    for expr in re.findall(r"\{'([a-z0-9-]+)' if [^}]+ else '([a-z0-9-]+)'\}\.svg", src):   # f"…/{'a' if … else 'b'}.svg"
+        used |= set(expr)
+    assert len(used) > 30 and not (used - set(ui_icons.NAMES)), used - set(ui_icons.NAMES)
+    assert (ui_icons.ASSETS / "LICENSE").read_text().startswith("ISC License")
+    for name in ui_icons.NAMES:                       # plain Lucide files: outline, tinted by the app
+        svg = (ui_icons.ASSETS / f"{name}.svg").read_text()
+        assert svg.startswith("<svg") and 'stroke="currentColor"' in svg and 'stroke-width="2"' in svg, name
+
+
 def test_i18n_switch_language():
     from modernsheet import i18n, library
     try:
@@ -311,3 +329,146 @@ def test_history_recognises_the_fields_own_undo():
     assert h.observe("a b", "a", 1) == "undo" and h.can_redo      # the text field undid our step
     assert h.observe("a", "a b", 2) == "redo" and not h.can_redo
     assert h.observe("a b", "a bc", 3) == "edit" and h.undo() == ("a b", 3)
+
+
+# ---- guided editor: blocks written from the dialogs (modernsheet.blocks)
+from modernsheet import blocks as B  # noqa: E402
+
+GUIDED_SONG = ("{format: v1}\n{title: Prova}\n{key: KEY}\n{time: TIME}\n\n"
+               "{start_of_verse: Strofa}\n| [C] | [G] |\n{end_of_verse}\n\n"
+               "{start_of_chorus: Ritornello}\n{start_of_notes}\n| R* |\n{end_of_notes}\n| [F] |\n{end_of_chorus}\n")
+
+
+def guided_carets(text):
+    """Caret positions to try: header, inside a section (start, middle of a line, end), between
+    sections, inside a notes block, end of the file."""
+    return [text.index("{title"), text.index("| [C]"), text.index("[G]"), text.index("{end_of_verse"),
+            text.index("{start_of_chorus"), text.index("| R*"), len(text)]
+
+
+def variants(block, ctx):
+    """The defaults, then every value of every choice and every switch flipped, one at a time."""
+    base = block.defaults(ctx)
+    yield base
+    for f in block.fields:
+        if f.kind == "choice":
+            for value, _ in f.choices(ctx, base):
+                yield block.normalize({**base, f.key: value}, ctx)
+        elif f.kind == "switch":
+            yield {**base, f.key: not base.get(f.key)}
+        elif f.kind == "text":
+            yield {**base, f.key: 'Testo | con [segni] {speciali} "e" virgolette'}
+
+
+@pytest.mark.parametrize("key,time", [("C", "4/4"), ("Bb", "3/4"), ("F#m", "6/8"), ("Ebm", "12/8"), ("Db", "2/2")])
+def test_guided_blocks_always_give_a_song_without_warnings(key, time):
+    text = GUIDED_SONG.replace("KEY", key).replace("TIME", time)
+    for block in B.BLOCKS:
+        for caret in guided_carets(text):
+            ctx = B.context(text, B.target(text, caret))
+            if block.ready and not block.ready(ctx):
+                continue
+            for values in variants(block, ctx):
+                if block.blocked(values, ctx):
+                    continue                     # the dialog says why and does not insert
+                if block.id == "chord" and values.get("duration"):
+                    continue                     # a chosen duration may not fit the bar: the parser says so
+                new, a, b = B.insert(text, caret, block, values)
+                song = parse(new)
+                assert song.warnings == [], (block.id, values, caret, new, song.warnings)
+                assert new[a:b] == B.preview(block, values, text, caret) or block.placement(values) == "header"
+
+
+def test_guided_scale_and_example_chords():
+    assert B.scale("Bb") == ["Bb", "C", "D", "Eb", "F", "G", "A"]
+    assert B.scale("F#m") == ["F#", "G#", "A", "B", "C#", "D", "E"]
+    assert B.scale("C#") == ["C#", "D#", "E#", "F#", "G#", "A#", "B#"]
+    assert B.progression("G", 5) == ["G", "Em", "Am7", "D7", "G"]
+    assert B.progression("Dm", 4) == ["Dm", "Bb", "Gm", "A7"]
+
+
+def test_guided_placement():
+    text = GUIDED_SONG.replace("KEY", "C").replace("TIME", "4/4")
+    inside = text.index("[G]")
+    # a section asked for from inside another goes after its end, with blank lines around it
+    new, a, b = B.insert(text, inside, B.BY_ID["section"], {**B.SECTION_BLOCK.defaults(B.context(text, inside)),
+                                                            "kind": "bridge", "label": "Ponte"})
+    assert new.index("{end_of_verse}") < a and new[a:].startswith("{start_of_bridge: Ponte}")
+    assert new[a - 2:a] == "\n\n" and "Ponte}\n# ▼" in new
+    # bars outside any section go into a new verse
+    top = text.index("{start_of_chorus")
+    new, a, b = B.insert(text, top, B.BY_ID["repeat"], B.REPEAT_BLOCK.defaults(B.context(text, top)))
+    assert new[a:b].startswith("{start_of_verse:") and new[a:b].endswith("{end_of_verse}")
+    # a chord goes at the caret, with a space where it touches other text
+    new, a, b = B.insert("| [C]x |", 5, B.BY_ID["chord"], {**B.CHORD_BLOCK.defaults(B.context("", 0)),
+                                                           "root": "D", "quality": "m7", "duration": "2"})
+    assert new == "| [C] [Dm7:2] x |"
+    # notes asked for inside a notes block go after it
+    at = text.index("| R*")
+    new, a, b = B.insert(text, at, B.BY_ID["notes"], B.NOTES_BLOCK.defaults(B.context(text, at)))
+    assert new.index("{end_of_notes}") < a
+
+
+def test_guided_header_updated_in_place():
+    text = "{format: v1}\n{title: Vecchio}\n{artist: Qualcuno}\n# nota\n\n{start_of_verse}\n| [C] |\n{end_of_verse}\n"
+    values = {**{f.key: "" for f in B.HEADER_BLOCK.fields}, "title": "Nuovo", "key": "Eb", "tempo": "96"}
+    new, end = B.update_header(text, {k: v for k, v in values.items()})
+    assert new.startswith("{format: v1}\n{title: Nuovo}\n{key: Eb}\n{tempo: 96}\n# nota\n")
+    assert "artist" not in new and new[:end].endswith("{tempo: 96}\n")
+    assert B.header_values(new) == {"title": "Nuovo", "key": "Eb", "tempo": "96"}
+    # a {key} after the music is a change, not the song's key: never touched
+    text = "{start_of_verse}\n| [C] |\n{key: D}\n| [D] |\n{end_of_verse}\n"
+    new, _ = B.update_header(text, {"key": "G"})
+    assert new == "{key: G}\n" + text and B.context(new, len(new)).key == "D"
+
+
+def test_guided_chord_and_ref_syntax():
+    ctx = B.Context(key="C", sections=["Strofa", "Ritornello"])
+    chord = {**B.CHORD_BLOCK.defaults(ctx), "root": "B", "accidental": "b", "quality": "m7b5", "bass": "E",
+             "duration": "1.5", "optional": True, "anticipation": "<", "tie": True, "slashes": "2",
+             "fermata": True, "annotation": 'ad "lib"'}
+    assert B.CHORD_BLOCK.build(chord, ctx) == '[<(Bbm7b5/E):1.5~,, fermata "ad \\"lib\\""]'
+    ref = {**B.REF_BLOCK.defaults(ctx), "section": "Ritornello", "times": "2", "mode": "once", "volta": "2",
+           "rename": "Finale", "note": "piano"}
+    assert B.REF_BLOCK.build(ref, ctx) == "{ref: Ritornello x2 $once $volta 2 = Finale | piano}"
+    assert not B.REF_BLOCK.ready(B.Context())                 # nothing to refer to yet
+    assert B.REF_BLOCK.defaults(ctx)["section"] == "Ritornello"   # the last section before the caret
+
+
+def test_guided_labels_follow_the_language():
+    from modernsheet import i18n
+    try:
+        for lang in i18n.LANGUAGES:
+            i18n.set_language(lang)
+            for block in B.BLOCKS:
+                assert block.icon in ui_icons_names(), block.icon
+                assert f"wiz.{block.id}" in i18n.CATALOG and f"wiz.{block.id}.help" in i18n.CATALOG, block.id
+                ctx = B.Context(sections=["S"])
+                for f in block.fields:
+                    assert not B.field_label(block, f).startswith("wiz."), (block.id, f.key)
+                    for value, label in f.choices(ctx, block.defaults(ctx)) if f.kind == "choice" else []:
+                        assert label and not label.startswith("wiz."), (block.id, f.key, value, label)
+    finally:
+        i18n.set_language(i18n.DEFAULT)
+
+
+def ui_icons_names():
+    from modernsheet import ui_icons
+    return ui_icons.NAMES
+
+
+def test_guided_insert_menu_groups_and_availability():
+    """Every block is in exactly one group of the Insert menu; blocks written at the caret are greyed
+    outside a section, a reference without sections before the caret."""
+    ids = [i for _, group in B.GROUPS for i in group]
+    assert sorted(ids) == sorted(b.id for b in B.BLOCKS) and len(ids) == len(set(ids))
+    text = GUIDED_SONG.replace("KEY", "C").replace("TIME", "4/4")
+    between = B.context(text, B.target(text, text.index("{start_of_chorus")))
+    inside = B.context(text, text.index("[G]"))
+    notes = B.context(text, text.index("| R*"))
+    assert B.unavailable(B.BY_ID["chord"], between) == "wiz.need_section"
+    assert B.unavailable(B.BY_ID["chord"], inside) is None and B.unavailable(B.BY_ID["chord"], notes) is None
+    assert B.unavailable(B.BY_ID["nav"], notes) == "wiz.not_in_notes"
+    assert B.unavailable(B.BY_ID["layout"], between) is None          # its other options go anywhere
+    assert B.unavailable(B.BY_ID["ref"], B.context(text, 0)) == "wiz.ref.not_ready"
+    assert all(B.unavailable(B.BY_ID[i], between) is None for i in ("section", "header", "repeat", "notes", "text"))
