@@ -36,6 +36,10 @@
 # secret MSSTORE_CLIENT_SECRET (a Microsoft Entra application with the Manager role in Partner Center), a version tag
 # also sends the MSIX to the Store as a new submission (Microsoft Store Developer CLI, `msstore publish`), straight to
 # certification; it goes live as the submission options say (publish when certified, or by hand with "Publish now").
+#
+# Google Play (optional): with the secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (key of a Google Cloud service account with
+# the Google Play Android Developer API enabled, invited in Play Console with release permissions for the app) a
+# version tag also uploads the .aab to the track in the variable PLAY_TRACK (default "alpha", the closed test).
 name: Release
 
 on:
@@ -180,7 +184,9 @@ jobs:
         run: |
           if [ -z "$SECRET" ]; then echo "No MSSTORE_CLIENT_SECRET: upload the MSIX by hand"; exit 0; fi
           msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET"
-          msstore publish "$GITHUB_WORKSPACE" --inputFile store/ModernSheet-windows.msix --appId "$APP"
+          # the CLI wants a project it recognizes: the Flutter project flet build leaves in build/flutter;
+          # the package itself comes from --inputDirectory (store/, holding only the MSIX)
+          msstore publish build/flutter --inputDirectory "$GITHUB_WORKSPACE/store" --appId "$APP" --verbose
       - name: Remove the signing keychain
         if: always() && matrix.platform == 'macos'
         shell: bash
@@ -268,6 +274,29 @@ jobs:
         with:
           name: google-play
           path: play/ModernSheet-android.aab
+      # Version tags only, and only with the secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (a Google Cloud service account
+      # invited in Play Console with release permissions for this app): upload the .aab to Google Play, on the track
+      # named by the variable PLAY_TRACK (default "alpha", the closed test). A failure never holds back the release.
+      - name: Google Play upload (needs the service account)
+        id: play
+        if: steps.key.outputs.ok == 'true' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$JSON" ]; then echo "No GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: upload the .aab by hand"; exit 0; fi
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+      - name: Upload to Google Play
+        if: steps.play.outputs.ok == 'true'
+        continue-on-error: true
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.modernsheet
+          releaseFiles: play/ModernSheet-android.aab
+          releaseName: ${{ github.ref_name }}
+          track: ${{ vars.PLAY_TRACK || 'alpha' }}
+          status: completed
 
   ios:
     runs-on: macos-latest

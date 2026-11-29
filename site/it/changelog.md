@@ -12,6 +12,12 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.55.1 — 29 novembre 2026 {#v0.55.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.55.1) · app per macOS, Windows, Linux e Android
+
+Solo modifiche alla compilazione e alla distribuzione delle app: nessuna novità nell'app.
+
 ## 0.55.0 — 29 novembre 2026 {#v0.55.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.55.0) · app per macOS, Windows, Linux e Android
