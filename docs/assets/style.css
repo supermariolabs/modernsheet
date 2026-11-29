@@ -177,3 +177,7 @@ figcaption { color: var(--muted); font-size: 14.5px; margin-top: 8px; text-align
 /* Download page: latest version and build time (filled in by /assets/releases.js) */
 .latest { margin: 4px 0 18px; font-size: .95rem; }
 .card .build { margin: 6px 0 0; font-size: .8rem; color: var(--muted, #6b7280); }
+/* Download page: only the visitor's platform (docs/assets/download.js), until "every platform" is chosen */
+.grid.picked > .card:not(.mine) { display: none; }
+.grid.picked { grid-template-columns: minmax(0, 420px); }
+.platform-note { margin: 0 0 -6px; font-size: .95rem; }

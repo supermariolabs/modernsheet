@@ -35,15 +35,17 @@
 <p>Modern Sheet per computer, Android e, in beta, iPad e iPhone, nell'ultima versione pubblicata. Le app sono gratuite e libere (licenza GPL-3.0).</p>
 <p class="latest" data-release hidden></p>
 
-<div class="grid">
-<div class="card">
+<p class="platform-note" data-platform-note hidden></p>
+
+<div class="grid" data-platforms="data-platforms">
+<div class="card" data-platform="macos">
 <p><span class="ico">🍎</span></p>
 <h3 id="macos">macOS<a class="headerlink" href="#macos">#</a></h3>
 <p>Mac con chip Apple o Intel.</p>
 <p class="build" data-asset="ModernSheet-macos.zip" hidden="hidden"></p>
 <p><a class="btn primary" data-asset-link="ModernSheet-macos.zip" href="https://github.com/supermariolabs/modernsheet/releases/latest/download/ModernSheet-macos.zip">Scarica per macOS</a></p>
 </div>
-<div class="card">
+<div class="card" data-platform="windows">
 <p><span class="ico">💻</span></p>
 <h3 id="windows">Windows<a class="headerlink" href="#windows">#</a></h3>
 <p>Windows 10 e 11, 64 bit.</p>
@@ -51,21 +53,21 @@
 <p><a class="btn primary" href="https://apps.microsoft.com/detail/9MV80NLFDJZZ">Scarica dal Microsoft Store</a>
 <a class="btn" data-asset-link="ModernSheet-windows.zip" href="https://github.com/supermariolabs/modernsheet/releases/latest/download/ModernSheet-windows.zip">Oppure il file .zip</a></p>
 </div>
-<div class="card">
+<div class="card" data-platform="linux">
 <p><span class="ico">🐧</span></p>
 <h3 id="linux">Linux<a class="headerlink" href="#linux">#</a></h3>
 <p>x86_64, con GTK 3 (le distribuzioni desktop più diffuse).</p>
 <p class="build" data-asset="ModernSheet-linux.tar.gz" hidden="hidden"></p>
 <p><a class="btn primary" data-asset-link="ModernSheet-linux.tar.gz" href="https://github.com/supermariolabs/modernsheet/releases/latest/download/ModernSheet-linux.tar.gz">Scarica per Linux</a></p>
 </div>
-<div class="card">
+<div class="card" data-platform="android">
 <p><span class="ico">🤖</span></p>
 <h3 id="android">Android<a class="headerlink" href="#android">#</a></h3>
 <p>Telefoni e tablet a 64 bit (APK). <strong>Sperimentale</strong>: ancora poco provato.</p>
 <p class="build" data-asset="ModernSheet-android.apk" hidden="hidden"></p>
 <p><a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Scarica per Android</a></p>
 </div>
-<div class="card">
+<div class="card" data-platform="ios">
 <p><span class="ico">📱</span></p>
 <h3 id="ipad-e-iphone">iPad e iPhone<a class="headerlink" href="#ipad-e-iphone">#</a></h3>
 <p>iPadOS e iOS 16 o successivi. <strong>Beta</strong> con TestFlight, l'app di Apple per provare le app prima dell'uscita.</p>
@@ -108,6 +110,7 @@
 <h2 id="dopo-linstallazione">Dopo l'installazione<a class="headerlink" href="#dopo-linstallazione">#</a></h2>
 <p>Al primo avvio la libreria contiene la cartella <strong>examples</strong> con i brani di esempio. Per iniziare c'è la <a href="/it/guida/">guida all'app</a>; per scrivere i brani, il <a href="/it/formato/">formato .chs</a>.</p>
 <script src="/assets/releases.js" defer></script>
+<script src="/assets/download.js" defer></script>
 </main>
 <footer class="foot">
   <div class="wrap">

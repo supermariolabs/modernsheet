@@ -12,8 +12,10 @@ Modern Sheet per computer, Android e, in beta, iPad e iPhone, nell'ultima versio
 
 <p class="latest" data-release hidden></p>
 
-<div class="grid" markdown="1">
-<div class="card" markdown="1"><span class="ico">🍎</span>
+<p class="platform-note" data-platform-note hidden></p>
+
+<div class="grid" data-platforms markdown="1">
+<div class="card" data-platform="macos" markdown="1"><span class="ico">🍎</span>
 ### macOS
 Mac con chip Apple o Intel.
 
@@ -21,7 +23,7 @@ Mac con chip Apple o Intel.
 
 <a class="btn primary" data-asset-link="ModernSheet-macos.zip" href="{{repo}}/releases/latest/download/ModernSheet-macos.zip">Scarica per macOS</a>
 </div>
-<div class="card" markdown="1"><span class="ico">💻</span>
+<div class="card" data-platform="windows" markdown="1"><span class="ico">💻</span>
 ### Windows
 Windows 10 e 11, 64 bit.
 
@@ -30,7 +32,7 @@ Windows 10 e 11, 64 bit.
 <a class="btn primary" href="https://apps.microsoft.com/detail/9MV80NLFDJZZ">Scarica dal Microsoft Store</a>
 <a class="btn" data-asset-link="ModernSheet-windows.zip" href="{{repo}}/releases/latest/download/ModernSheet-windows.zip">Oppure il file .zip</a>
 </div>
-<div class="card" markdown="1"><span class="ico">🐧</span>
+<div class="card" data-platform="linux" markdown="1"><span class="ico">🐧</span>
 ### Linux
 x86_64, con GTK 3 (le distribuzioni desktop più diffuse).
 
@@ -38,7 +40,7 @@ x86_64, con GTK 3 (le distribuzioni desktop più diffuse).
 
 <a class="btn primary" data-asset-link="ModernSheet-linux.tar.gz" href="{{repo}}/releases/latest/download/ModernSheet-linux.tar.gz">Scarica per Linux</a>
 </div>
-<div class="card" markdown="1"><span class="ico">🤖</span>
+<div class="card" data-platform="android" markdown="1"><span class="ico">🤖</span>
 ### Android
 Telefoni e tablet a 64 bit (APK). **Sperimentale**: ancora poco provato.
 
@@ -46,7 +48,7 @@ Telefoni e tablet a 64 bit (APK). **Sperimentale**: ancora poco provato.
 
 <a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Scarica per Android</a>
 </div>
-<div class="card" markdown="1"><span class="ico">📱</span>
+<div class="card" data-platform="ios" markdown="1"><span class="ico">📱</span>
 ### iPad e iPhone
 iPadOS e iOS 16 o successivi. **Beta** con TestFlight, l'app di Apple per provare le app prima dell'uscita.
 
@@ -102,3 +104,4 @@ L'APK è per i dispositivi a 64 bit, cioè quasi tutti quelli degli ultimi anni.
 Al primo avvio la libreria contiene la cartella **examples** con i brani di esempio. Per iniziare c'è la [guida all'app](/it/guida/); per scrivere i brani, il [formato .chs](/it/formato/).
 
 <script src="/assets/releases.js" defer></script>
+<script src="/assets/download.js" defer></script>

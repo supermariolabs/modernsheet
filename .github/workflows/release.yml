@@ -32,6 +32,10 @@
 # Microsoft Store (optional): with the repository variables MSIX_IDENTITY_NAME, MSIX_PUBLISHER and
 # MSIX_PUBLISHER_DISPLAY_NAME (the package identity the Store assigns, public values, not secrets) the Windows job
 # also packs the app as MSIX (tools/make_msix.py), a workflow artifact to upload in Partner Center; the Store signs it.
+# With MSSTORE_APP_ID (the Store ID), MSSTORE_TENANT_ID, MSSTORE_SELLER_ID, MSSTORE_CLIENT_ID (variables) and the
+# secret MSSTORE_CLIENT_SECRET (a Microsoft Entra application with the Manager role in Partner Center), a version tag
+# also sends the MSIX to the Store as a new submission (Microsoft Store Developer CLI, `msstore publish`), straight to
+# certification; it goes live as the submission options say (publish when certified, or by hand with "Publish now").
 name: Release
 
 on:
@@ -153,6 +157,30 @@ jobs:
         with:
           name: microsoft-store
           path: store/ModernSheet-windows.msix
+      # Version tags only (not manual runs): upload the MSIX as a new Store submission and send it to certification.
+      # A failure here never holds back the release (the MSIX is still an artifact to upload by hand).
+      - name: Microsoft Store CLI
+        if: >-
+          matrix.platform == 'windows' && vars.MSIX_IDENTITY_NAME != '' && vars.MSSTORE_APP_ID != ''
+          && startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        uses: microsoft/microsoft-store-apppublisher@v1.1
+      - name: Submit to the Microsoft Store
+        if: >-
+          matrix.platform == 'windows' && vars.MSIX_IDENTITY_NAME != '' && vars.MSSTORE_APP_ID != ''
+          && startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        shell: bash
+        env:
+          TENANT: ${{ vars.MSSTORE_TENANT_ID }}
+          SELLER: ${{ vars.MSSTORE_SELLER_ID }}
+          CLIENT: ${{ vars.MSSTORE_CLIENT_ID }}
+          SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          APP: ${{ vars.MSSTORE_APP_ID }}
+        run: |
+          if [ -z "$SECRET" ]; then echo "No MSSTORE_CLIENT_SECRET: upload the MSIX by hand"; exit 0; fi
+          msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET"
+          msstore publish "$GITHUB_WORKSPACE" --inputFile store/ModernSheet-windows.msix --appId "$APP"
       - name: Remove the signing keychain
         if: always() && matrix.platform == 'macos'
         shell: bash
