@@ -68,7 +68,7 @@ nella libreria "Modern Sheet" di una nuova installazione).
   di `SPEC.md`.
 - Commit piccoli, uno per funzionalità, messaggio in italiano.
 - **`private/` non va mai su GitHub**: piano e stato della pubblicazione negli store, account, ID, materiali delle
-  schede (`private/PUBBLICAZIONE.md`, `private/store/`). Lo esclude `tools/publish_github.sh`; nulla di quanto riguarda
+  schede (`private/PUBBLICAZIONE.md`, `private/store/`) e il promemoria dei lavori decisi (`private/TODO.md`). Lo esclude `tools/publish_github.sh`; nulla di quanto riguarda
   la pubblicazione negli store va in SPEC, README, sito o altri file pubblicati.
 - **Mai pubblicare `main`** (la cronologia di sviluppo resta locale): su GitHub va solo il ramo `github`, creato da
   `tools/publish_github.sh` (un commit per pubblicazione con i file di `main`, più l'etichetta `v<versione>`) e spinto con
