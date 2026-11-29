@@ -56,3 +56,10 @@ def screen_ops(dl: DisplayList, page_index: int, scale: float, metrics):
             ratio = metrics.faces[font].baseline_ratio
             base = Y(y)
             yield ("text", x * k, base - ratio * size * k, s, font, size * k, hex_color(rgb), outline * k, base)
+
+
+def screen_hits(dl: DisplayList, page_index: int, scale: float) -> list[tuple]:
+    """The page's hit boxes (DisplayList.hits) in screen pixels: (kind, bar, stem, x, y, w, h), y = top."""
+    H = dl.page_size[1]
+    return [(kind, bar, stem, x0 * scale, (H - y1) * scale, (x1 - x0) * scale, (y1 - y0) * scale)
+            for page, kind, bar, stem, x0, y0, x1, y1 in dl.hits if page == page_index]

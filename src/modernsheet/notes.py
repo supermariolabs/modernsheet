@@ -323,10 +323,11 @@ def _name(n: Note) -> str:
     return n.step + {0: "", 1: "#", 2: "##", -1: "b", -2: "bb"}[n.alter]
 
 
-def to_notes_text(measures: list[dict], key: str = "C", per_row: int = 4) -> str:
+def to_notes_text(measures: list[dict], key: str = "C", per_row: int = 4, rows: list[int] | None = None) -> str:
     """A {start_of_notes} block for MusicXML measures (as read by musicxml.read_musicxml): chords,
     notes, rests, ties, tuplets, repeats, endings; lyrics on a `w:` line under each row of bars.
-    The reader gives back the same notes: relative octaves with ' and , and @N for bigger jumps."""
+    The reader gives back the same notes: relative octaves with ' and , and @N for bigger jumps.
+    `rows`: bars per row (the note editor keeps the rows of the source); otherwise `per_row`."""
     sig = key_signature(key)
     altered = {s: bool(sig > 0 and s in "FCGDAEB"[:sig] or sig < 0 and s in "BEADGCF"[:-sig]) for s in STEPS}
     prev, fig_dots = B4, (4, 0)
@@ -394,8 +395,16 @@ def to_notes_text(measures: list[dict], key: str = "C", per_row: int = 4) -> str
         parts += [f"[{ch}]" for _, ch in harm]
         return " ".join(parts), syl
 
-    for r in range(0, len(measures), per_row):
-        row = measures[r:r + per_row]
+    bounds, r = [], 0
+    for size in (rows or [per_row] * (len(measures) // per_row + 1)):
+        if r >= len(measures):
+            break
+        bounds.append((r, r + size))
+        r += size
+    if r < len(measures):
+        bounds.append((r, len(measures)))
+    for a, b in bounds:
+        row = measures[a:b]
         tokens, lyr, any_lyric = [], [], False
         for k, ms in enumerate(row):
             if ms.get("repeat_start"):

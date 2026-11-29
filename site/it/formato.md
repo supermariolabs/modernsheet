@@ -296,7 +296,7 @@ Ordine dentro una nota: nome, alterazione, ottava, durata, punto, legatura, cord
 - Le travature si fanno da sole (per movimento; in 4/4 quattro crome sulla stessa metà di battuta stanno sotto una sola travatura). Le alterazioni nello spartito sono ricalcolate rispetto all'armatura: `Bb` in Fa non disegna nessun bemolle.
 - Avvisi utili quando si copia da uno spartito: battuta più lunga o più corta del metro, nota senza alterazione che l'armatura altererebbe (in Fa: `B` invece di `Bb`), legatura fra note diverse, gruppo irregolare non chiuso, sillabe in più.
 
-Nell'app un riferimento `{musicxml: …}` si può convertire in note scritte così con un pulsante (vedi [Note da MusicXML](#note-da-musicxml)).
+Nell'app un riferimento `{musicxml: …}` si può convertire in note scritte così con un pulsante (vedi [Note da MusicXML](#note-da-musicxml)), e un blocco di note si può modificare **sul pentagramma** con l'editor delle note (pulsante *Note*, vedi la [guida all'app](/it/guida/)): l'app riscrive il blocco in questa sintassi.
 
 ## Tablatura per chitarra
 

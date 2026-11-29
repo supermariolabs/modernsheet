@@ -295,7 +295,7 @@ jobs:
           packageName: app.modernsheet
           releaseFiles: play/ModernSheet-android.aab
           releaseName: ${{ github.ref_name }}
-          track: ${{ vars.PLAY_TRACK || 'alpha' }}
+          tracks: ${{ vars.PLAY_TRACK || 'alpha' }}
           status: completed
 
   ios:

@@ -573,3 +573,21 @@ def test_section_directive_after_chords_on_the_same_line():
                        ("{start_of_verse}\n| [C] | [D] {end_of_verse} {start_of_chorus} [E] |\n{end_of_chorus}\n", [2, 1])]:
         song = parse(text)
         assert song.warnings == [] and [len(s.bars) for s in song.sections] == bars, text
+
+
+def test_layout_records_where_notes_and_bars_are():
+    """DisplayList.hits: a box per bar and per stem (note, notes on one stem, rest), for the note editor."""
+    from modernsheet import parse
+    from modernsheet.layout import FragmentLayout
+    from modernsheet.screen import screen_hits
+    song = parse("{start_of_verse}\n{start_of_notes}\n| C D <E G> R | [F] |\n{end_of_notes}\n{end_of_verse}\n")
+    dl = FragmentLayout(song, width=400).run()
+    assert len(dl.pages) == 1
+    bars = [h for h in dl.hits if h[1] == "bar"]
+    notes = [h for h in dl.hits if h[1] == "note"]
+    assert [h[2] for h in bars] == [0, 1]
+    assert [(h[2], h[3]) for h in notes] == [(0, 0), (0, 1), (0, 2), (0, 3)]
+    xs = [h[4] for h in notes]
+    assert xs == sorted(xs) and bars[0][4] < xs[0] and notes[-1][6] < bars[1][4]
+    _, _, _, x, y, w, h = screen_hits(dl, 0, 2.0)[0]
+    assert w > 0 and h > 0 and y >= 0

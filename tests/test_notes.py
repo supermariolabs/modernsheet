@@ -136,3 +136,140 @@ def test_notes_editor_support():
     head = "{start_of_verse}\n{start_of_notes}\n| C1 |\n{"
     assert syntax.suggestions(head, len(head))[0].name == "end_of_notes"
     assert syntax.open_section(head, len(head)) == "verse"
+
+
+# ---- visual note editor: the block model and its operations (notes_edit.py, SPEC §2.12c)
+from modernsheet import notes_edit as ne  # noqa: E402
+
+
+def _signature(song):
+    """What a notes block means: bars, chords, notes (pitch, rhythm, ties, tuplets, lyrics, strings)."""
+    return [(b.num, b.den, b.repeat_start, b.repeat_end, b.volta, b.double_after,
+             [(e.chord, e.start, e.dur) for e in b.events],
+             [(n.step, n.alter, n.octave, n.start, n.dur, n.type, n.dots, n.chord, n.tie_start, n.tie_stop,
+               n.lyric, n.tuplet, n.measure_rest, n.tab_string) for n in (b.notation.notes if b.notation else [])])
+            for b in song.bars]
+
+
+def _rewrite_blocks(src):
+    lines = src.splitlines(keepends=True)
+    out, i, count = list(lines), 0, 0
+    while i < len(lines):
+        if lines[i].strip() == "{start_of_notes}":
+            f = ne.find_block(src, i)
+            block = ne.Block.read("".join(lines[f.start:f.end + 1]), f.key, f.num, f.den)
+            out[f.start:f.end + 1] = [block.write()] + [""] * (f.end - f.start)
+            count, i = count + 1, f.end + 1
+        else:
+            i += 1
+    return "".join(out), count
+
+
+@pytest.mark.parametrize("name", ["note_nel_chs.chs", "riff_drop_d.chs", "riff_per_chitarra.chs"])
+def test_note_editor_roundtrip_examples(name):
+    src = (EX / name).read_text(encoding="utf-8")
+    new, count = _rewrite_blocks(src)
+    assert count > 0
+    assert _signature(parse(new, base_dir=EX)) == _signature(parse(src, base_dir=EX))
+
+
+def test_note_editor_roundtrip_details():
+    body = ("|: [Gm7 fermata] G8 Bb D F [C7] A G E C | {volta: 1} [Am7] C E G Bn [D7] C# A 3(F E D) :|\n"
+            "| {volta: 2} [Gm7] D4. C8 E Eb D C || [F7] F2- F4 R4 |\n"
+            "w: la la la la | do re mi _\n"
+            "| R* | <C E G>2 A~3 [Bb] | | [C7] |")
+    src = ("{key: F}\n{time: 4/4}\n{start_of_intro}\n  {start_of_notes}\n" + body + "\n  {end_of_notes}\n"
+           "{end_of_intro}\n")
+    new, _ = _rewrite_blocks(src)
+    assert _signature(parse(new)) == _signature(parse(src))
+    assert "  {start_of_notes}" in new and "[Gm7 fermata]" in new           # indentation and chord text kept
+    assert [ln for ln in new.splitlines() if ln.lstrip().startswith("|")][0].count("|") >= 2
+    block = ne.Block.read(body, "F")
+    assert block.rows == [2, 2, 4]                                         # rows of the source kept
+
+
+@pytest.mark.parametrize("body,what", [
+    ("| C D E F |\n# a comment", "comment"),
+    ("| C D E F |\n{time: 3/4}\n| C D E |", "time"),
+    ("| {segno} C D E F |", "segno"),
+    ("| [C] [F] C D E F |", "C"),
+])
+def test_note_editor_refuses_what_it_would_lose(body, what):
+    with pytest.raises(ne.Unsupported) as e:
+        ne.Block.read(body)
+    assert what in str(e.value)
+
+
+def _edit(body="| |", key="F", num=4, den=4):
+    return ne.Editor(ne.Block.read("{start_of_notes}\n" + body + "\n{end_of_notes}", key, num, den))
+
+
+def _text(ed):
+    return [ln for ln in ed.block.write().splitlines() if ln.startswith(("|", "w:"))]
+
+
+def test_note_editor_typing_notes():
+    ed = _edit()
+    for s in "FGAB":                         # B in F is Bb, octaves follow the previous note
+        ed.note(s)
+    assert _text(ed) == ["| F G A Bb |"]
+    assert ed.block.fill(0) == 0
+    ed.duration(8)
+    assert _text(ed) == ["| F G A Bb8 |"] and ed.block.fill(0) == -1
+    ed.note("C")
+    ed.dot()
+    assert _text(ed) == ["| F G A Bb8 C8. |"] and ed.block.fill(0) == 1
+    ed.undo()
+    assert _text(ed) == ["| F G A Bb8 C |"]
+
+
+def test_note_editor_changes():
+    ed = _edit("| C D E F |", key="C")
+    ed.left()                                # current: E
+    ed.step(1)
+    assert _text(ed) == ["| C D F F |"]
+    ed.accidental(1)
+    assert _text(ed) == ["| C D F# F |"]
+    ed.accidental(1)                         # again: back to the key's (natural)
+    assert _text(ed) == ["| C D F F |"]
+    ed.step(7)                               # an octave up
+    assert _text(ed) == ["| C D F' F, |"]
+    ed.toggle_tie()
+    assert ed.current().tie
+    ed.to_rest()
+    assert _text(ed) == ["| C D R F |"]
+    ed.set_chord("Dm7 fermata")
+    assert _text(ed) == ["| C D [Dm7 fermata] R F |"]
+    ed.backspace()
+    assert _text(ed) == ["| C D F |"] and ed.block.fill(0) == -1
+
+
+def test_note_editor_heads_ties_and_bars():
+    ed = _edit("| C D F2- |", key="C")
+    ed.add_bar()
+    ed.duration(2)
+    ed.note("F")
+    ed.note("E")
+    assert _text(ed) == ["| C D F2- | F E |"]
+    assert parse("{start_of_verse}\n" + ed.block.write() + "{end_of_verse}\n").warnings == []
+    ed.left()
+    ed.add_head("A")
+    assert _text(ed) == ["| C D F2- | <F A> E |"]
+    ed.right()
+    ed.delete_bar()
+    assert len(ed.block.measures) == 1 and ed.cur.bar == 0
+    ed.home()
+    ed.left()                                # at the start of the first bar: stays
+    assert (ed.cur.bar, ed.cur.index) == (0, 0) and ed.current() is None
+
+
+def test_note_editor_keeps_lyrics_and_finds_block():
+    src = ("{key: Bb}\n{start_of_verse}\n{time: 3/4}\n{start_of_notes}\n| [Bb] F4 G A | Bb2. |\n"
+           "w: lu- ne- dì blues\n{end_of_notes}\n{end_of_verse}\n")
+    f = ne.find_block(src, 5)
+    assert (f.start, f.end, f.key, f.num, f.den) == (3, 6, "Bb", 3, 4)
+    assert ne.find_block(src, 1) is None
+    ed = ne.Editor(ne.Block.read("\n".join(src.splitlines()[3:7]), f.key, f.num, f.den))
+    ed.select(0, 1)
+    ed.set_lyric("so")
+    assert _text(ed) == ["| [Bb] F G A | Bb2. |", "w: lu- so dì | blues"]

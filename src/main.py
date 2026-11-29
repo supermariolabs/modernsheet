@@ -29,7 +29,7 @@ import flet.canvas as cv
 
 from dataclasses import dataclass, field
 
-from modernsheet import blocks, edits, formats, gdrive, layout, library, parse, sync, syntax, xml_syntax
+from modernsheet import blocks, edits, formats, gdrive, layout, library, notes_edit, parse, sync, syntax, xml_syntax
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
@@ -37,6 +37,7 @@ from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
 from modernsheet.settings import Settings, env
 from modernsheet.theory import pretty_chord
+from note_editor import NoteDialog, experimental_badge
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"                 # bundled examples: the default library folder
@@ -1494,10 +1495,19 @@ class App:
                     ft.Text(tr("wiz.menu"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
                     ic.icon("chevron-down", 14, "#AEB6C6")])))
         self._insert_state: tuple | None = None
+        # visual note editor (note_editor.py): shown while the caret is inside a {start_of_notes} block
+        self.notes_btn = ft.Container(
+            visible=False, tooltip=tr("ned.button_tip"), ink=True, on_click=lambda e: self.run(self.edit_notes()),
+            padding=ft.Padding.only(left=10, right=10, top=6, bottom=6), border_radius=6, bgcolor="#2F3340",
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("music", ic.SMALL, "#D8DEE9"),
+                ft.Text(tr("ned.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
+                experimental_badge(10)]))
+        self.note_dialog: NoteDialog | None = None
         self.wiz_bar = ft.Container(
             bgcolor="#23252C", padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             border=ft.Border.only(bottom=ft.BorderSide(1, "#3A3F4B")),
-            content=ft.Row(spacing=8, controls=[self.insert_menu]))
+            content=ft.Row(spacing=8, controls=[self.insert_menu, self.notes_btn]))
         self.editor_panel = ft.Container(
             expand=1, bgcolor=EDITOR_BG,
             content=ft.Column(expand=True, spacing=0, controls=[
@@ -1838,6 +1848,10 @@ class App:
         caret = e.selection.extent_offset
         if self.doc.kind == "chs":
             self.refresh_insert_menu()
+            in_block = self.notes_block() is not None
+            if in_block != self.notes_btn.visible:
+                self.notes_btn.visible = in_block
+                self.page.update()
         if e.cause is None:                   # set by the app (completion accepted, popup navigation)
             return
         await asyncio.sleep(0.05)             # the text change of the same keystroke may come later
@@ -2069,6 +2083,58 @@ class App:
         self.editor.selection = ft.TextSelection(base_offset=b, extent_offset=b)
         self.page.update()
         self.toast(tr("wiz.inserted", block=tr(f"wiz.{block.id}")))
+        await self.render()
+
+    # ---- visual note editor
+    def notes_block(self) -> notes_edit.Found | None:
+        """The {start_of_notes} block around the caret of the song source, if any."""
+        if self.doc_index != 0 or self.doc.kind != "chs":
+            return None
+        caret = self.insert_caret()
+        return notes_edit.find_block(self.text, self.text.count("\n", 0, caret))
+
+    async def edit_notes(self):
+        """Open the note editor on the block at the caret; Apply rewrites the block (one undo step)."""
+        if not self.show_editor or self.note_dialog:
+            return
+        found = self.notes_block()
+        if not found:
+            self.toast(tr("ned.no_block"))
+            return
+        lines = self.text.splitlines(keepends=True)
+        try:
+            block = notes_edit.Block.read("".join(lines[found.start:found.end + 1]), found.key, found.num, found.den)
+        except notes_edit.Unsupported as err:
+            self.toast(tr("ned.unsupported", what=str(err)))
+            return
+        self.note_dialog = NoteDialog(self.page, block, dict(self.opts))
+        try:
+            new_block = await self.note_dialog.run()
+        finally:
+            self.note_dialog = None
+        if new_block is None:
+            return
+        text = self.text                     # the source may have changed behind the dialog: find the block again
+        lines = text.splitlines(keepends=True)
+        if found.end >= len(lines) or lines[found.start].strip() != notes_edit.START \
+                or lines[found.end].strip() != notes_edit.END:
+            return
+        tail = "" if lines[found.end].endswith("\n") else None
+        if tail is None:
+            new_block = new_block.rstrip("\n")
+        new = "".join(lines[:found.start]) + new_block + "".join(lines[found.end + 1:])
+        if new == text:
+            return
+        self.docs[0].history.record(text, new, time.monotonic(), group=False)
+        self.text = new
+        self.show_doc()
+        self.update_chrome()
+        self.page.update()
+        await self.editor.focus()
+        at = len("".join(lines[:found.start]))
+        self.editor.selection = ft.TextSelection(base_offset=at, extent_offset=at)
+        self.page.update()
+        self.toast(tr("ned.applied"))
         await self.render()
 
     # ---- undo / redo of the song source
@@ -2534,6 +2600,10 @@ class App:
 
     # ---- keyboard: ⌘S / Ctrl+S, page turning (keyboard and Bluetooth pedals send arrow / page keys)
     async def on_key(self, e: ft.KeyboardEvent):
+        if self.note_dialog and self.note_dialog.key(e):
+            return
+        if self.note_dialog:
+            return                         # the note editor is open: nothing reaches the song behind it
         if self.screen != "editor":
             return
         if await self.completion_key(e.key):
@@ -2543,6 +2613,9 @@ class App:
             return
         if e.key.upper() == "I" and (e.meta or e.ctrl) and self.screen == "editor":
             await self.insert_palette()
+            return
+        if e.key.upper() == "N" and (e.meta or e.ctrl) and e.shift and self.screen == "editor":
+            await self.edit_notes()
             return
         if e.key.upper() == "S" and (e.meta or e.ctrl):
             await self.save()

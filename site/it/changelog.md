@@ -12,6 +12,22 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.56.0 — 29 novembre 2026 {#v0.56.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.56.0) · app per macOS, Windows, Linux e Android
+
+**Editor delle note (sperimentale)**
+
+- Con il cursore dentro un blocco di note (`{start_of_notes}`) compare il pulsante **Note** (o ⌘⇧N / Ctrl+Shift+N):
+  apre il blocco **sul pentagramma**, in grande, con l'etichetta *sperimentale*.
+- Clicchi una nota e la cambi con i pulsanti o con la tastiera, come in un editor di partiture: `A`–`G` nota (con
+  l'alterazione dell'armatura), `1 2 4 8 6 3` durata, `.` punto, `L` legatura, `R` pausa, `+ - 0` alterazioni,
+  `↑ ↓` un grado (⇧ un'ottava), `⌫` cancella, Invio aggiunge una battuta; accordo e sillaba nei due campi in basso.
+- Le battute incomplete o troppo lunghe si colorano di arancio; le note non passano mai da sole alla battuta dopo.
+- *Applica* riscrive il blocco nel testo, e si annulla con un passo. I blocchi con commenti o direttive al loro
+  interno restano da modificare come testo: l'app lo dice.
+- È una funzione nuova: se qualcosa non torna, controlla il testo del blocco dopo averlo applicato e segnalacelo.
+
 ## 0.55.1 — 29 novembre 2026 {#v0.55.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.55.1) · app per macOS, Windows, Linux e Android

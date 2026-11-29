@@ -174,6 +174,7 @@ class Layout:
             self.assign_tab()
         self.page_w, self.page_h = PAGE_SIZES.get(paper.lower(), PAGE_SIZES["a4"])
         self.c = Surface((self.page_w, self.page_h), self.metrics)
+        self.bar_index = {id(b): i for i, b in enumerate(song.bars)}
         self.c.setTitle(song.meta.get("title", "Chord sheet"))
         self.c.setAuthor(song.meta.get("artist", ""))
         self.page = 1
@@ -936,8 +937,15 @@ class Layout:
             # ---- draw: ledger lines, heads, accidentals, dots
             c.setStrokeColorRGB(*th.staff_ink)
             c.setLineWidth(th.staff_line_width + 0.2)
-            for s in stems:
+            for k, s in enumerate(stems):
                 n, x = s["n"], s["x"]
+                if n.step is None:
+                    full = n.measure_rest or (n.type == "whole" and len(stems) == 1)
+                    rx = (ax + right) / 2 - 5 if full else x
+                    self.hit("note", b, k, rx - 2, bottom, rx + hw + 2, top)
+                else:
+                    ys = s["ys"]
+                    self.hit("note", b, k, x - 2, min(min(ys) - sp, bottom), x + hw + 2, max(max(ys) + sp, top))
                 if n.step is None:
                     # a whole-bar rest is centred in the bar (in any time signature, as printed music
                     # does), hanging from the 4th line; other rests sit in their column
@@ -1602,6 +1610,11 @@ class Layout:
         if mark_room:
             self.draw_marks(row, spans, top + 8 if self.marks_low(row) else row_top - mark_room + 5)
 
+    def hit(self, kind, b: Bar, stem, x0, y0, x1, y1):
+        """Remember where a bar or a note was drawn (DisplayList.hits), for the app's note editor."""
+        if id(b) in self.bar_index:
+            self.c.dl.hits.append((len(self.c.dl.pages) - 1, kind, self.bar_index[id(b)], stem, x0, y0, x1, y1))
+
     def draw_bar(self, b: Bar, bx0, bx1, top, first_in_row):
         """Draw one bar between bx0 and bx1: repeat start, a key or time change inside the row, then
         either its notes (draw_notation) or its chord symbols placed by beat, with rhythm slashes,
@@ -1617,6 +1630,7 @@ class Layout:
         if not first_in_row and b.time_change:
             ax += self.time_signature(ax - 2, top, b.num, b.den) + 2
         right = bx1 - (12 if b.repeat_end else 3)
+        self.hit("bar", b, -1, bx0, top - self.STAFF_H, bx1, top)
         if b.notation:
             self.draw_notation(b, ax, right, top)
             return
@@ -1669,3 +1683,29 @@ class Layout:
                 self.text(ex, top + 6, self.fit(e.lyric, th.text, th.lyric_size, room),
                           th.text, th.lyric_size, th.lyric_ink)
 
+
+
+class FragmentLayout(Layout):
+    """A piece of a song on its own (the app's note editor): no page header or footer, no section box,
+    a page `width` points wide and tall enough for everything to stay on one page."""
+
+    def __init__(self, song: Song, width: float = 560, **opts):
+        opts.setdefault("style", Style(margin=14))
+        super().__init__(song, **opts)
+        self.page_w, self.page_h = width, 4000
+        self.c = Surface((self.page_w, self.page_h), self.metrics)
+        self.y = self.page_h - 6
+
+    def header(self):
+        pass
+
+    def footer(self):
+        pass
+
+    def section_header(self, sec: Section):
+        pass
+
+    def run(self) -> DisplayList:
+        dl = super().run()
+        self.used = self.page_h - self.y + 8          # height actually drawn, in points
+        return dl

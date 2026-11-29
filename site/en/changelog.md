@@ -12,6 +12,22 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.56.0 — 29 November 2026 {#v0.56.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.56.0) · apps for macOS, Windows, Linux and Android
+
+**Note editor (experimental)**
+
+- With the caret inside a notes block (`{start_of_notes}`) the **Notes** button appears (or ⌘⇧N / Ctrl+Shift+N):
+  it opens the block **on the staff**, in large, labelled *experimental*.
+- Click a note and change it with the buttons or the keyboard, as in notation software: `A`–`G` note (with the key
+  signature's accidental), `1 2 4 8 6 3` duration, `.` dot, `L` tie, `R` rest, `+ - 0` accidentals, `↑ ↓` one step
+  (⇧ an octave), `⌫` delete, Enter adds a bar; chord and syllable in the two fields at the bottom.
+- Bars that are short or too long turn orange; notes never move to the next bar by themselves.
+- *Apply* writes the block back into the text, as one undo step. Blocks with comments or directives inside them are
+  still edited as text: the app tells you so.
+- It is a new feature: if something looks wrong, check the text of the block after applying and let us know.
+
 ## 0.55.1 — 29 November 2026 {#v0.55.1}
 
 [GitHub release]({{repo}}/releases/tag/v0.55.1) · apps for macOS, Windows, Linux and Android

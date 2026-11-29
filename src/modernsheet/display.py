@@ -29,6 +29,10 @@ class DisplayList:
     author: str = ""
     fonts: dict[str, str] = field(default_factory=dict)       # font name → file path
     warnings: list[str] = field(default_factory=list)
+    # where bars and notes landed, for the note editor's clicks and highlights (not drawn by backends):
+    # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1) or "note"; bar = index in
+    # song.bars, stem = index of the stem (a note, notes on one stem, or a rest) in the bar
+    hits: list[tuple] = field(default_factory=list)
 
 
 class _Path:

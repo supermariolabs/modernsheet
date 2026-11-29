@@ -296,7 +296,7 @@ Order inside a note: name, accidental, octave, duration, dot, tie, string (`F#'8
 - Beams are automatic (per beat; in 4/4 four eighths in the same half bar share one beam). Accidentals on the sheet are recomputed against the key signature: `Bb` in F draws no flat.
 - Useful warnings when copying from a score: a bar longer or shorter than the time signature, a note without an accidental that the key signature would alter (in F: `B` instead of `Bb`), a tie between different notes, an unclosed tuplet, extra syllables.
 
-In the app a `{musicxml: …}` reference can be turned into notes written like this with one button (see [Notes from MusicXML](#notes-from-musicxml)).
+In the app a `{musicxml: …}` reference can be turned into notes written like this with one button (see [Notes from MusicXML](#notes-from-musicxml)), and a notes block can be edited **on the staff** with the note editor (*Notes* button, see the [app guide](/en/guide/)): the app writes the block back in this syntax.
 
 ## Guitar tablature
 
