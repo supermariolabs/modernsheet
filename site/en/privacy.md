@@ -7,9 +7,9 @@ description: Privacy policy of Modern Sheet and the modernsheet.app website.
 
 # Privacy policy
 
-*Last updated: 26 November 2026*
+*Last updated: 30 November 2026*
 
-Modern Sheet is an application that runs on your device. **We have no servers**, we collect no personal data, and we use no advertising, analytics or tracking.
+Modern Sheet is an application that runs on your device. **We have no servers**; the app collects no personal data and uses no advertising, analytics or tracking. The website uses visit statistics only if you accept them (see [Site statistics](#site-statistics)).
 
 ## Data on your device
 
@@ -38,7 +38,11 @@ The app **does not connect to chordsheet.com**. The [command-line tool](https://
 
 ## The modernsheet.app website
 
-The website is hosted by GitHub Pages and uses no cookies or analytics. The Download page asks GitHub (api.github.com) for the details of the latest published version, to show its number and date. GitHub may record technical data about visits (for example the IP address) to run and protect the service: see [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+The website is hosted by GitHub Pages. The Download page asks GitHub (api.github.com) for the details of the latest published version, to show its number and date. GitHub may record technical data about visits (for example the IP address) to run and protect the service: see [GitHub's privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+
+### Site statistics
+
+To know how many people visit the site and which pages they read, the site uses **Google Analytics 4** (Google Ireland Ltd.), **only if you accept it** in the box shown on your first visit: before you choose nothing is loaded from Google and no cookie is written. If you accept, Google Analytics uses its cookies (`_ga`, `_ga_…`, lasting up to 2 years) and receives technical data about the visit (pages viewed, referrer, device and browser type, country, IP address, which Google Analytics 4 does not store); advertising signals and ad personalisation are off. We use them only in aggregate. Legal basis: your consent, which you can change at any time with the **Cookies** link at the bottom of every page (if you withdraw it, the Google Analytics cookies are deleted). Your choice is kept in your browser. Details: [Google's privacy policy](https://policies.google.com/privacy), [how Google uses data from sites](https://policies.google.com/technologies/partner-sites). **The Modern Sheet app does not use Google Analytics** or any other analytics.
 
 ## Deleting data
 

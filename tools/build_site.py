@@ -26,6 +26,7 @@ sitemap.xml.
 from __future__ import annotations
 
 import html
+import os
 import re
 import sys
 from pathlib import Path
@@ -45,13 +46,16 @@ SRC = ROOT / "site"
 OUT = ROOT / "docs"
 DOMAIN = "modernsheet.app"
 REPO = "https://github.com/supermariolabs/modernsheet"
+# Google Analytics 4 measurement ID ("G-…"): with it every page loads docs/assets/consent.js, which asks for consent
+# and loads Google's script only after "Accept" (SPEC §8.3c); empty: no analytics, no banner
+GA_ID = os.environ.get("SITE_GA_ID", "G-KSWSE22ER4")   # property "modernsheet.app"; SITE_GA_ID="" builds without it
 LANGS = {"it": "Italiano", "en": "English"}
 UI = {
     "it": {"repo": "Codice su GitHub", "lang": "English", "menu": "Menu", "license": "Software libero, licenza GPL-3.0",
-           "privacy": "Privacy", "skip": "Vai al contenuto", "beta": "Software in versione beta: può contenere errori", "notfound": "Pagina non trovata", "home": "Torna alla home",
+           "privacy": "Privacy", "cookies": "Cookie", "skip": "Vai al contenuto", "beta": "Software in versione beta: può contenere errori", "notfound": "Pagina non trovata", "home": "Torna alla home",
            "render": "Lo spartito disegnato da Modern Sheet per questo esempio"},
     "en": {"repo": "Code on GitHub", "lang": "Italiano", "menu": "Menu", "license": "Free software, GPL-3.0 license",
-           "privacy": "Privacy", "skip": "Skip to content", "beta": "Beta software: it may contain bugs", "notfound": "Page not found", "home": "Back to home",
+           "privacy": "Privacy", "cookies": "Cookies", "skip": "Skip to content", "beta": "Beta software: it may contain bugs", "notfound": "Page not found", "home": "Back to home",
            "render": "The sheet Modern Sheet draws for this example"},
 }
 
@@ -192,6 +196,8 @@ def render(template: str, lang: str, meta: dict, body: str, nav: list[tuple[str,
         "ui_repo": UI[lang]["repo"], "ui_license": UI[lang]["license"], "ui_menu": UI[lang]["menu"],
         "ui_skip": UI[lang]["skip"], "ui_beta": UI[lang]["beta"], "privacy": url(lang, "privacy"), "ui_privacy": UI[lang]["privacy"],
         "canonical": f"https://{DOMAIN}{url(lang, slug)}", "page_class": "home" if not slug else "doc",
+        "analytics": f'<script src="/assets/consent.js" data-ga="{html.escape(GA_ID)}" defer></script>' if GA_ID else "",
+        "cookie_link": f' · <a href="#" data-cookie-settings>{UI[lang]["cookies"]}</a>' if GA_ID else "",
     }
     return re.sub(r"\{\{(\w+)\}\}", lambda m: str(values[m.group(1)]), template)
 

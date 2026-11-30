@@ -181,3 +181,13 @@ figcaption { color: var(--muted); font-size: 14.5px; margin-top: 8px; text-align
 .grid.picked > .card:not(.mine) { display: none; }
 .grid.picked { grid-template-columns: minmax(0, 420px); }
 .platform-note { margin: 0 0 -6px; font-size: .95rem; }
+
+/* Google Analytics consent (docs/assets/consent.js): a bar at the bottom, Accept and Reject with the same weight */
+.consent { position: fixed; left: 16px; right: 16px; bottom: 16px; z-index: 50; max-width: 760px; margin: 0 auto;
+  display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between;
+  padding: 14px 18px; background: var(--card); color: var(--ink); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); font-size: .92rem; }
+.consent p { margin: 0; flex: 1 1 360px; }
+.consent-buttons { display: flex; gap: 10px; }
+.consent-buttons button { font: inherit; font-weight: 600; padding: 8px 18px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--blue); background: var(--blue); color: #fff; }
