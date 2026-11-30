@@ -3,7 +3,7 @@ title: Download
 slug: download
 nav: 2
 other: download
-description: Download Modern Sheet for macOS, Windows (Microsoft Store), Linux and Android; the iPad and iPhone beta on TestFlight.
+description: Download Modern Sheet for macOS, Windows (Microsoft Store), Linux and Android (APK or Google Play beta); the iPad and iPhone beta on TestFlight.
 ---
 
 # Download
@@ -42,11 +42,12 @@ x86_64, with GTK 3 (the most common desktop distributions).
 </div>
 <div class="card" data-platform="android" markdown="1"><span class="ico">🤖</span>
 ### Android
-64-bit phones and tablets (APK). **Experimental**: not much tested yet.
+64-bit phones and tablets: download the APK, or join the **beta on Google Play**, which installs and updates the app from the store.
 
 <p class="build" data-asset="ModernSheet-android.apk" hidden></p>
 
-<a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Download for Android</a>
+<a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Download the APK</a>
+<a class="btn" href="#beta-on-google-play">Join the beta</a>
 </div>
 <div class="card" data-platform="ios" markdown="1"><span class="ico">📱</span>
 ### iPad and iPhone
@@ -91,7 +92,15 @@ mkdir -p ~/modernsheet && tar -xzf ModernSheet-linux.tar.gz -C ~/modernsheet
 
 New beta versions arrive in TestFlight; each one can be used for 90 days.
 
-### Android
+### Android: beta on Google Play { #beta-on-google-play }
+
+1. With the Google account you use on the phone, join the testers' group: open [modernsheet-testers](https://groups.google.com/g/modernsheet-testers) and press **Join group**.
+2. On the phone, with the same account, open the [beta page](https://play.google.com/apps/testing/app.modernsheet) and press **Become a tester**.
+3. Install Modern Sheet from the [Play Store](https://play.google.com/store/apps/details?id=app.modernsheet): updates arrive by themselves. It may take a few minutes after joining.
+
+The beta app does not show up in Play Store searches: it is found only through these links.
+
+### Android: APK
 
 1. Download the APK on the device: the button opens Google Drive, then tap **Download**.
 2. Open the downloaded file. The first time, Android asks to allow *Install unknown apps* for the app you open it from (Drive, Files, Chrome…): allow it and go back.

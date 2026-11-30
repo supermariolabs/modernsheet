@@ -436,7 +436,7 @@ jobs:
               ModernSheet-macos.zip) echo "**macOS** (Apple Silicon e Intel)" ;;
               ModernSheet-windows.zip) echo "**Windows** (64 bit)" ;;
               ModernSheet-linux.tar.gz) echo "**Linux** (x86_64)" ;;
-              ModernSheet-android.apk) echo "**Android** (64 bit, sperimentale · experimental)" ;;
+              ModernSheet-android.apk) echo "**Android** (64 bit)" ;;
             esac
           }
           all="ModernSheet-macos.zip ModernSheet-windows.zip ModernSheet-linux.tar.gz ModernSheet-android.apk"

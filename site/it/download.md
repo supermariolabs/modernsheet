@@ -3,7 +3,7 @@ title: Download
 slug: download
 nav: 2
 other: download
-description: Scarica Modern Sheet per macOS, Windows (Microsoft Store), Linux e Android; la beta per iPad e iPhone su TestFlight.
+description: Scarica Modern Sheet per macOS, Windows (Microsoft Store), Linux e Android (APK o beta su Google Play); la beta per iPad e iPhone su TestFlight.
 ---
 
 # Download
@@ -42,11 +42,12 @@ x86_64, con GTK 3 (le distribuzioni desktop più diffuse).
 </div>
 <div class="card" data-platform="android" markdown="1"><span class="ico">🤖</span>
 ### Android
-Telefoni e tablet a 64 bit (APK). **Sperimentale**: ancora poco provato.
+Telefoni e tablet a 64 bit: scarica l'APK, oppure partecipa alla **beta su Google Play**, che installa e aggiorna l'app dallo store.
 
 <p class="build" data-asset="ModernSheet-android.apk" hidden></p>
 
-<a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Scarica per Android</a>
+<a class="btn primary" data-asset-link="ModernSheet-android.apk" href="https://drive.google.com/file/d/1vwZ0EVc03DHRL17h8emCMKTPHOiS09Ye/view?usp=sharing">Scarica l'APK</a>
+<a class="btn" href="#beta-su-google-play">Partecipa alla beta</a>
 </div>
 <div class="card" data-platform="ios" markdown="1"><span class="ico">📱</span>
 ### iPad e iPhone
@@ -91,7 +92,15 @@ mkdir -p ~/modernsheet && tar -xzf ModernSheet-linux.tar.gz -C ~/modernsheet
 
 Le nuove versioni beta arrivano in TestFlight; ognuna resta utilizzabile per 90 giorni.
 
-### Android
+### Android: beta su Google Play { #beta-su-google-play }
+
+1. Con l'account Google che usi sul telefono, entra nel gruppo dei tester: apri [modernsheet-testers](https://groups.google.com/g/modernsheet-testers) e premi **Partecipa al gruppo**.
+2. Dal telefono, con lo stesso account, apri la [pagina della beta](https://play.google.com/apps/testing/app.modernsheet) e premi **Diventa un tester**.
+3. Installa Modern Sheet dal [Play Store](https://play.google.com/store/apps/details?id=app.modernsheet): gli aggiornamenti arrivano da soli. Possono servire alcuni minuti dopo l'iscrizione.
+
+L'app in beta non compare nelle ricerche del Play Store: si trova solo con questi link.
+
+### Android: APK
 
 1. Scarica l'APK dal dispositivo: il pulsante apre Google Drive, da lì **Scarica**.
 2. Apri il file scaricato. La prima volta Android chiede di consentire *Installa app sconosciute* all'app da cui lo apri (Drive, File, Chrome…): consenti e torna indietro.
