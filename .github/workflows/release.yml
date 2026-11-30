@@ -36,6 +36,7 @@
 # secret MSSTORE_CLIENT_SECRET (a Microsoft Entra application with the Manager role in Partner Center), a version tag
 # also sends the MSIX to the Store as a new submission (Microsoft Store Developer CLI, `msstore publish`), straight to
 # certification; it goes live as the submission options say (publish when certified, or by hand with "Publish now").
+# The Store takes one submission at a time: while one is in certification the version is left to msstore-retry.yml.
 #
 # Google Play (optional): with the secret GOOGLE_PLAY_SERVICE_ACCOUNT_JSON (key of a Google Cloud service account with
 # the Google Play Android Developer API enabled, invited in Play Console with release permissions for the app) a
@@ -160,7 +161,10 @@ jobs:
         if: matrix.platform == 'windows' && vars.MSIX_IDENTITY_NAME != ''
         with:
           name: microsoft-store
-          path: store/ModernSheet-windows.msix
+          # the pubspec lets msstore-retry.yml give the Store CLI the project it recognizes (tools/msstore_submit.sh)
+          path: |
+            store/ModernSheet-windows.msix
+            build/flutter/pubspec.yaml
       # Version tags only (not manual runs): upload the MSIX as a new Store submission and send it to certification.
       # A failure here never holds back the release (the MSIX is still an artifact to upload by hand).
       - name: Microsoft Store CLI
@@ -181,12 +185,9 @@ jobs:
           CLIENT: ${{ vars.MSSTORE_CLIENT_ID }}
           SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
           APP: ${{ vars.MSSTORE_APP_ID }}
-        run: |
-          if [ -z "$SECRET" ]; then echo "No MSSTORE_CLIENT_SECRET: upload the MSIX by hand"; exit 0; fi
-          msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET"
-          # the CLI wants a project it recognizes: the Flutter project flet build leaves in build/flutter;
-          # the package itself comes from --inputDirectory (store/, holding only the MSIX)
-          msstore publish build/flutter --inputDirectory "$GITHUB_WORKSPACE/store" --appId "$APP" --verbose
+        # one submission at a time: if the previous one is still in certification nothing is sent here,
+        # and msstore-retry.yml sends this version later (tools/msstore_submit.sh)
+        run: bash tools/msstore_submit.sh build/flutter "$GITHUB_WORKSPACE/store" "${GITHUB_REF_NAME#v}.0"
       - name: Remove the signing keychain
         if: always() && matrix.platform == 'macos'
         shell: bash

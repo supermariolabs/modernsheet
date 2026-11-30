@@ -1,17 +1,15 @@
 # Microsoft Store: send the MSIX of the latest release when the release run could not (SPEC §8.3c).
 # The Store takes one submission at a time: a version tagged while the previous submission is still in
-# certification gets "Conflict" and is left for this workflow, which runs every few hours (and by hand),
-# finds the latest release, and submits its MSIX (the release run's `microsoft-store` artifact) once no
-# other submission is in progress and the Store does not have that version yet.
+# certification is not sent by release.yml. This workflow runs every few hours (and by hand): it takes the
+# latest release, the `microsoft-store` artifact of its run, and calls tools/msstore_submit.sh, which sends the
+# MSIX only when no other submission is in progress and the Store does not have that version (or a later one)
+# yet. Most runs therefore do nothing in a few seconds.
 name: Microsoft Store (retry)
 
 on:
+  schedule:
+    - cron: "17 */4 * * *"
   workflow_dispatch:
-    inputs:
-      probe:
-        description: "Only print what the Store says (no submission)"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -19,13 +17,35 @@ permissions:
 
 jobs:
   submit:
-    if: vars.MSSTORE_APP_ID != ''
+    if: vars.MSSTORE_APP_ID != '' && vars.MSIX_IDENTITY_NAME != ''
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Latest release and its MSIX
+        id: rel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName -q .tagName)
+          run=$(gh run list --workflow release.yml --event push --limit 50 --json databaseId,headBranch \
+                -q "[.[] | select(.headBranch == \"$tag\")][0].databaseId")
+          echo "release $tag, run $run"
+          if [ -z "$run" ] || ! gh run download "$run" -n microsoft-store -D art; then
+            echo "No microsoft-store artifact for $tag (expired after 90 days, or the MSIX was not built)"
+            exit 0
+          fi
+          # releases before 0.57.1 did not keep the pubspec: the CLI only needs to recognize a Flutter project
+          if [ ! -f art/build/flutter/pubspec.yaml ]; then
+            mkdir -p art/build/flutter && printf 'name: modern_sheet\nversion: %s\n' "${tag#v}" > art/build/flutter/pubspec.yaml
+          fi
+          mkdir -p art/store && mv art/*.msix art/store/ 2>/dev/null || true
+          ls -R art
+          echo "version=${tag#v}.0" >> "$GITHUB_OUTPUT"
       - uses: microsoft/microsoft-store-apppublisher@v1.1
-      - name: Store state
-        id: state
+        if: steps.rel.outputs.version != ''
+      - name: Submit to the Microsoft Store
+        if: steps.rel.outputs.version != ''
         shell: bash
         env:
           TENANT: ${{ vars.MSSTORE_TENANT_ID }}
@@ -33,9 +53,4 @@ jobs:
           CLIENT: ${{ vars.MSSTORE_CLIENT_ID }}
           SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
           APP: ${{ vars.MSSTORE_APP_ID }}
-        run: |
-          if [ -z "$SECRET" ]; then echo "No MSSTORE_CLIENT_SECRET"; exit 0; fi
-          msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET" > /dev/null
-          echo "== msstore submission --help"; msstore submission --help || true
-          echo "== msstore submission status"; msstore submission status "$APP" || true
-          echo "== msstore submission get"; msstore submission get "$APP" || true
+        run: bash tools/msstore_submit.sh art/build/flutter "$GITHUB_WORKSPACE/art/store" "${{ steps.rel.outputs.version }}"
