@@ -8,7 +8,7 @@ renderli come lead sheet in stile Fake Book (PDF e schermo). Possibile futuro pr
 - **`SPEC.md`** descrive formato, regole di rendering, architettura e app. Il codice e la spec devono
   coincidere: ogni cambio di comportamento aggiorna **entrambi** (più esempi e test, vedi sotto).
 - Se una richiesta è in conflitto con la spec, segnalalo prima di procedere.
-- Lingua: spec, README e messaggi all'utente in **italiano**; nomi nel codice, docstring e commenti in **inglese**.
+- Lingua: spec e messaggi all'utente in **italiano**; il README di GitHub è in due lingue, `README.md` in **inglese** (la pagina del repository) e `README.it.md` in italiano, da tenere allineati; nomi nel codice, docstring e commenti in **inglese**.
   L'interfaccia dell'app è in italiano e inglese: ogni testo nuovo va nel catalogo `src/modernsheet/i18n.py` con
   entrambe le lingue e si usa con `tr("chiave")` (mai stringhe fisse in `main.py`).
 

@@ -2,86 +2,87 @@
   <img src="docs/assets/img/logo.png" alt="Modern Sheet" width="96">
 </p>
 
+<p align="center"><b>English</b> · <a href="README.it.md">Italiano</a></p>
+
 <h1 align="center">Modern Sheet</h1>
 
 <p align="center">
-  <b>Lead sheet in stile Fake Book, da un semplice file di testo.</b><br>
-  Libreria di brani · editor con anteprima dal vivo · PDF · sincronizzazione con Google Drive
+  <b>Fake Book style lead sheets, from a plain text file.</b><br>
+  Song library · editor with live preview · PDF · Google Drive sync
 </p>
 
 <p align="center">
-  <a href="https://modernsheet.app">modernsheet.app</a> ·
-  <a href="https://modernsheet.app/it/guida/">Guida</a> ·
-  <a href="https://modernsheet.app/it/formato/">Il formato .chs</a> ·
-  <a href="https://modernsheet.app/en/">English</a>
+  <a href="https://modernsheet.app/en/">modernsheet.app</a> ·
+  <a href="https://modernsheet.app/en/guide/">Guide</a> ·
+  <a href="https://modernsheet.app/en/format/">The .chs format</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/supermariolabs/modernsheet/actions/workflows/tests.yml"><img src="https://github.com/supermariolabs/modernsheet/actions/workflows/tests.yml/badge.svg" alt="Test"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licenza-GPL--3.0-blue" alt="Licenza GPL-3.0"></a>
+  <a href="https://github.com/supermariolabs/modernsheet/actions/workflows/tests.yml"><img src="https://github.com/supermariolabs/modernsheet/actions/workflows/tests.yml/badge.svg" alt="Tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue" alt="License GPL-3.0"></a>
   <img src="https://img.shields.io/badge/python-3.10%2B-blue" alt="Python 3.10+">
 </p>
 
 <p align="center">
-  <img src="docs/assets/img/app-editor.jpg" alt="L'editor di Modern Sheet: sorgente a sinistra, spartito aggiornato dal vivo a destra" width="860">
+  <img src="docs/assets/img/app-editor.jpg" alt="The Modern Sheet editor: source on the left, sheet updated live on the right" width="860">
 </p>
 
-Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li impagina come in un Fake Book: pentagramma, sigle con le estensioni in apice, box colorati per le sezioni, ritornelli, case di volta, segni, testo cantato. Sullo schermo, mentre scrivi, e in PDF.
+Write chords in a readable text format (`.chs`) and Modern Sheet lays them out like a Fake Book: staff, chord symbols with superscript extensions, coloured section boxes, repeats, endings, signs, lyrics. On screen, as you type, and as PDF.
 
-> *English*: Modern Sheet turns chord charts written in a plain text format into Fake Book style lead sheets, on screen and as PDF. See the [English website](https://modernsheet.app/en/).
+## Features
 
-## Funzionalità
+**The `.chs` format**
+- Plain text: chords in square brackets, bar lines, sections, lyrics; write it with any editor.
+- Durations in beats, bars with or without bar lines, continuations (`%`), stops.
+- Repeats (`x3`), 1st/2nd/3rd endings, Segno, Coda, To Coda, D.C./D.S. al Fine, references to sections already written with **automatic transposition**.
+- Key changes (with courtesy naturals and the new key's name) and time changes, also in the middle of a row.
+- Rhythm marks (pushes, ties, rhythm slashes, fermata, diamond), optional chords, annotations, text lines.
+- **Guitar tablature** for the notated parts, under the staff or instead of it, with string and fret chosen by the app.
+- **Real notes** for intros, riffs and heads, on the same page as the chord symbols: **written right in the `.chs`** (`| [Gm7] G8 Bb D F [C7] A G E C |`) or from MusicXML.
+- Versioned format (`{format: v1}`): today's files will stay readable.
 
-**Il formato `.chs`**
-- Testo semplice: accordi tra parentesi quadre, stanghette, sezioni, testo cantato; si scrive con qualunque editor.
-- Durate in movimenti, battute con o senza stanghette, continuazioni (`%`), stop.
-- Ritornelli (`x3`), case di volta 1/2/3, Segno, Coda, To Coda, D.C./D.S. al Fine, richiami di sezioni già scritte con **trasposizione automatica**.
-- Cambi di tonalità (con bequadri di cortesia e nome della nuova tonalità) e di metro, anche a metà riga.
-- Segni ritmici (anticipi, legature, barre ritmiche, corona, rombo), accordi opzionali, annotazioni, righe di testo.
-- **Tablatura per chitarra** delle parti notate, sotto il pentagramma o al suo posto, con corda e tasto scelti dall'app.
-- **Note vere** per intro, riff e temi, nella stessa pagina delle sigle: **scritte direttamente nel `.chs`** (`| [Gm7] G8 Bb D F [C7] A G E C |`) oppure da MusicXML.
-- Formato versionato (`{format: v1}`): i file di oggi resteranno leggibili.
+**The layout**
+- **Fake Book** theme (handwritten Petaluma font) or **Clean**; uniform bar grid, no overlaps.
+- Transposition, standard or jazz chord symbols (Δ, –, ø, °), colours by section type.
+- Adjustable sizes of staff, chords, lyrics and annotations, for every song or for one song.
+- The same engine draws the app's screen and the PDF: what you see is what you print.
 
-**L'impaginazione**
-- Tema **Fake Book** (font Petaluma scritto a mano) o **Clean**; griglia uniforme delle battute, senza sovrapposizioni.
-- Trasposizione, sigle standard o jazz (Δ, –, ø, °), colori per tipo di sezione.
-- Lo stesso motore produce lo schermo dell'app e il PDF: quello che vedi è quello che stampi.
-
-**L'app** (Flet: macOS, Windows, Linux; iPad e Android in prova)
-- Libreria con card, gruppi A–Z, ordinamenti, cartelle (con rinomina), ricerca con `A*`, `*testo*`, `#tag`, `&`, `|`.
-- Modalità vista, schermo intero per il palco, pagine girate con tastiera o pedaliera.
-- Editor scuro con evidenziazione, parti modificate in verde fino al salvataggio, annulla/ripristina, suggerimenti delle direttive, schede per i MusicXML in sola lettura (con conversione in note nel `.chs`), anteprima dal vivo.
-- Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
-- Importazione di singoli file `.chs`; i brani di **chordsheet.com** si convertono con lo strumento a riga di comando `chordsheet_cli.py`.
-- Interfaccia in italiano e inglese.
+**The app** (Flet: macOS, Windows, Linux; iPad and Android in testing)
+- Library with cards, A–Z groups, sorting, folders (with renaming), search with `A*`, `*text*`, `#tag`, `&`, `|`.
+- View mode, full screen for the stage, page turning with keyboard or pedal.
+- Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
+- Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**.
+- **Local-first** sync with Google Drive or a folder (iCloud, Dropbox…): works offline, loses nothing.
+- Import of single `.chs` files; songs from **chordsheet.com** are converted with the command line tool `chordsheet_cli.py`.
+- Interface in English and Italian.
 
 <p align="center">
-  <img src="docs/assets/img/sheet-blues-con-melodia.png" alt="Un blues con l'intro in notazione da MusicXML" width="420">
-  <img src="docs/assets/img/app-library.jpg" alt="La libreria con le card dei brani" width="420">
+  <img src="docs/assets/img/sheet-blues-con-melodia.png" alt="A blues with its intro in notation from MusicXML" width="420">
+  <img src="docs/assets/img/app-library.jpg" alt="The library with the song cards" width="420">
 </p>
 
-## Un esempio
+## An example
 
 ```
 {format: v1}
-{title: Il mio brano}
+{title: My song}
 {key: G}
 {time: 4/4}
 
-{start_of_verse: Strofa}
-| [G]Prima riga | [Em7]del testo | [C]e degli [D7]accordi | [G] |
+{start_of_verse: Verse}
+| [G]First line | [Em7]of the lyrics | [C]and the [D7]chords | [G] |
 {end_of_verse}
 
-{start_of_chorus: Ritornello}
+{start_of_chorus: Chorus}
 |: [C] | [D] | [Bm7] | [Em7] :|
 {end_of_chorus}
 ```
 
-Il riferimento completo è su [modernsheet.app/it/formato](https://modernsheet.app/it/formato/); gli esempi in [`src/examples/`](src/examples/) mostrano tutte le funzioni, con i PDF in [`examples-pdf/`](examples-pdf/).
+The full reference is at [modernsheet.app/en/format](https://modernsheet.app/en/format/); the examples in [`src/examples/`](src/examples/) show every feature, with their PDFs in [`examples-pdf/`](examples-pdf/).
 
-## Avvio rapido
+## Quick start
 
-Serve **Python 3.10** o successivo.
+You need **Python 3.10** or later.
 
 ```
 git clone https://github.com/supermariolabs/modernsheet.git
@@ -89,70 +90,70 @@ cd modernsheet
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-flet run                           # l'app desktop
+flet run                           # the desktop app
 ```
 
-Oppure scarica l'app già pronta per macOS, Windows o Linux dalla pagina **[Download](https://modernsheet.app/it/download/)**.
+Or download the ready-made app for macOS, Windows or Linux from the **[Download](https://modernsheet.app/en/download/)** page.
 
-Dalla riga di comando:
+From the command line:
 
 ```
-python modernsheet_cli.py src/examples/demo.chs -o out/          # PDF di un brano
-python modernsheet_cli.py src/examples/*.chs --theme clean -t 3  # tema Clean, trasposto di 3 semitoni
-python modernsheet_cli.py --check src/examples/*.chs             # solo controllo
-python chordsheet_cli.py convert --pdf brano.txt                 # da un testo di chordsheet.com
-python chordsheet_cli.py account EMAIL -o cartella/              # dal tuo account chordsheet.com
+python modernsheet_cli.py src/examples/demo.chs -o out/          # PDF of a song
+python modernsheet_cli.py src/examples/*.chs --theme clean -t 3  # Clean theme, transposed by 3 semitones
+python modernsheet_cli.py --check src/examples/*.chs             # check only
+python chordsheet_cli.py convert --pdf song.txt                  # from a chordsheet.com text
+python chordsheet_cli.py account EMAIL -o folder/                # from your chordsheet.com account
 python modernsheet_cli.py --help
 ```
 
-App compilate (`flet build`):
+Built apps (`flet build`):
 
 ```
-flet build macos      # serve Xcode completo e CocoaPods (brew install cocoapods)
-flet build windows    # serve Visual Studio con gli strumenti C++
+flet build macos      # needs full Xcode and CocoaPods (brew install cocoapods)
+flet build windows    # needs Visual Studio with the C++ tools
 flet build linux
-flet build ipa        # iPad/iPhone: Mac con Xcode e account Apple Developer
+flet build ipa        # iPad/iPhone: a Mac with Xcode and an Apple Developer account
 flet build apk        # Android
-flet run --ios        # anteprima su iPad con l'app "Flet" dallo store (stessa rete Wi-Fi)
+flet run --ios        # preview on iPad with the "Flet" app from the store (same Wi-Fi network)
 ```
 
-## Documentazione
+## Documentation
 
 | | |
 |---|---|
-| [Guida all'app](https://modernsheet.app/it/guida/) · [App guide](https://modernsheet.app/en/guide/) | installazione, libreria, editor, sincronizzazione |
-| [Il formato .chs](https://modernsheet.app/it/formato/) · [The .chs format](https://modernsheet.app/en/format/) | riferimento della sintassi |
-| [`tools/chordsheet_import/`](tools/chordsheet_import/README.md) | importare i brani di Chord Sheet Maker (chordsheet.com), strumento a riga di comando |
-| [`SPEC.md`](SPEC.md) | specifica completa: formato, regole di impaginazione, architettura, app (in italiano) |
+| [App guide](https://modernsheet.app/en/guide/) · [Guida all'app](https://modernsheet.app/it/guida/) | installation, library, editor, sync |
+| [The .chs format](https://modernsheet.app/en/format/) · [Il formato .chs](https://modernsheet.app/it/formato/) | syntax reference |
+| [`tools/chordsheet_import/`](tools/chordsheet_import/README.md) | importing songs from Chord Sheet Maker (chordsheet.com), command line tool |
+| [`SPEC.md`](SPEC.md) | full specification: format, layout rules, architecture, app (in Italian) |
 
-## Struttura del progetto
-
-```
-src/modernsheet/      motore: parser → impaginazione (DisplayList) → backend PDF / Flet / SVG
-src/main.py           app Flet: libreria, editor con anteprima, impostazioni
-src/assets/           font (Petaluma, DejaVu, FreeSerif), icone dell'app, icone dell'interfaccia (lucide/)
-src/examples/         brani di esempio (.chs + MusicXML)
-examples-pdf/         PDF generati dagli esempi
-modernsheet_cli.py    riga di comando
-tests/                test di regressione (pytest)
-tools/                make_icons.py (icone dell'app), build_site.py (sito)
-site/  docs/          sorgenti del sito (Markdown, it/en) e sito generato per GitHub Pages
-```
-
-## Sviluppo
+## Project structure
 
 ```
-pytest                                   # test di regressione: devono passare sempre
-python tools/build_site.py               # rigenera il sito in docs/ da site/
-python tools/make_icons.py               # rigenera le icone da "MS icon.jpeg"
-tools/publish_github.sh                  # prepara la pubblicazione sul ramo github
-MODERNSHEET_LIBRARY=/una/cartella flet run   # app su una cartella di brani a scelta
+src/modernsheet/      engine: parser → layout (DisplayList) → PDF / Flet / SVG backends
+src/main.py           Flet app: library, editor with preview, settings
+src/assets/           fonts (Petaluma, DejaVu, FreeSerif), app icons, interface icons (lucide/)
+src/examples/         example songs (.chs + MusicXML)
+examples-pdf/         PDFs generated from the examples
+modernsheet_cli.py    command line
+tests/                regression tests (pytest)
+tools/                make_icons.py (app icons), build_site.py (website)
+site/  docs/          website sources (Markdown, it/en) and the generated site for GitHub Pages
 ```
 
-In VS Code: *Python: Select Interpreter* → `.venv`; le configurazioni di avvio sono in `.vscode/launch.json`, i test nel pannello *Testing*. Le regole del progetto (spec e codice allineati, esempi, test, PDF rigenerati) sono in [`CLAUDE.md`](CLAUDE.md).
+## Development
 
-## Licenza
+```
+pytest                                   # regression tests: they must always pass
+python tools/build_site.py               # rebuilds the website in docs/ from site/
+python tools/make_icons.py               # rebuilds the icons from "MS icon.jpeg"
+tools/publish_github.sh                  # prepares a publication on the github branch
+MODERNSHEET_LIBRARY=/some/folder flet run    # the app on a songs folder of your choice
+```
 
-Modern Sheet è software libero, distribuito con la licenza **GNU General Public License v3.0 o successiva**: vedi [`LICENSE`](LICENSE).
+In VS Code: *Python: Select Interpreter* → `.venv`; launch configurations are in `.vscode/launch.json`, tests in the *Testing* panel. The project rules (spec and code kept in step, examples, tests, regenerated PDFs) are in [`CLAUDE.md`](CLAUDE.md) (in Italian).
 
-I font inclusi hanno le loro licenze, in [`src/assets/fonts/`](src/assets/fonts/): Petaluma e Petaluma Script (SIL Open Font License), DejaVu (licenza Bitstream Vera/DejaVu), FreeSerif (GNU FreeFont, GPL con eccezione per i font). Le icone dell'interfaccia sono di [Lucide](https://lucide.dev) (licenza ISC, in [`src/assets/lucide/`](src/assets/lucide/)). Gli esempi sono brani originali o di pubblico dominio.
+## License
+
+Modern Sheet is free software, released under the **GNU General Public License v3.0 or later**: see [`LICENSE`](LICENSE).
+
+The bundled fonts have their own licenses, in [`src/assets/fonts/`](src/assets/fonts/): Petaluma and Petaluma Script (SIL Open Font License), DejaVu (Bitstream Vera/DejaVu license), FreeSerif (GNU FreeFont, GPL with font exception). The interface icons are from [Lucide](https://lucide.dev) (ISC license, in [`src/assets/lucide/`](src/assets/lucide/)). The examples are original songs or in the public domain.
