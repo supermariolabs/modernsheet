@@ -1690,15 +1690,22 @@ class Layout:
 
 
 class FragmentLayout(Layout):
-    """A piece of a song on its own (the app's note editor): no page header or footer, no section box,
-    a page `width` points wide and tall enough for everything to stay on one page."""
+    """A piece of a song on its own (the app's note and chord editors): no page header or footer, no section
+    box, a page `width` points wide and tall enough for everything to stay on one page.
+    `rows=(first, count)`: draw only those rows (the editors' pages); the others are drawn on a scratch
+    surface, so ties, endings and carried chords stay right, and take no room. After run(): `row_count`
+    (rows of the whole piece) and `bar_rows` (index in song.bars → row)."""
 
-    def __init__(self, song: Song, width: float = 560, **opts):
+    def __init__(self, song: Song, width: float = 560, rows: tuple[int, int] | None = None, **opts):
         opts.setdefault("style", Style(margin=14))
         super().__init__(song, **opts)
         self.page_w, self.page_h = width, 4000
         self.c = Surface((self.page_w, self.page_h), self.metrics)
         self.y = self.page_h - 6
+        self.window = rows
+        self.row_count = 0
+        self.bar_rows: dict[int, int] = {}
+        self.row_heights: list[float] = []   # every row's height (with its {text} lines), shown or not
 
     def header(self):
         pass
@@ -1710,6 +1717,40 @@ class FragmentLayout(Layout):
         pass
 
     def run(self) -> DisplayList:
-        dl = super().run()
+        self.plan()
+        first_row = True
+        last_bar = self.song.bars[-1] if self.song.bars else None
+        real, scratch = self.c, Surface((self.page_w, self.page_h), self.metrics)
+        k = 0
+        for sec, rows, bpl in self.layout:
+            self.bar_width = self.section_mode(sec)
+            self.notation_mode = self.section_notation(sec)
+            for row in rows:
+                for b in row:
+                    if id(b) in self.bar_index:
+                        self.bar_rows[self.bar_index[id(b)]] = k
+                shown = self.window is None or self.window[0] <= k < self.window[0] + self.window[1]
+                self.c = real if shown else scratch
+                h = self.row_height(row)
+                self.row_heights.append(h + (self.texts_height(row[0].text_before) if row[0].text_before else 0))
+                if row[0].text_before and shown:
+                    self.draw_texts(row[0].text_before)
+                y = self.y
+                self.draw_row(row, bpl, first_row, row[-1] is last_bar)
+                first_row = False
+                self.y = y - h if shown else y
+                k += 1
+            self.c = real
+            if self.window is None:
+                self.draw_texts(sec.text_after)
+        self.c = real
+        self.row_count = k
+        self.c.save()
         self.used = self.page_h - self.y + 8          # height actually drawn, in points
+        n = self.window[1] if self.window else max(self.row_count, 1)
+        # the tallest page of `n` rows: the editors keep the sheet this tall, so it does not jump between pages
+        self.max_used = 14 + max((sum(self.row_heights[i:i + n]) for i in range(0, max(self.row_count, 1), n)),
+                                 default=0)
+        dl = self.c.dl
+        dl.warnings = list(self.song.warnings)
         return dl

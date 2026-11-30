@@ -50,8 +50,7 @@ Tapping a card opens the song in **view mode**: just the sheet, with transpositi
 The **pencil** opens the editor next to the sheet:
 
 - the **guided editor**: the **+ Insert** button above the text (or ⌘I / Ctrl+I) opens the list of blocks, grouped as *Structure* (section, reference, header), *Bars* (chord, repeat, notes, text) and *Directions* (key and time, signs, layout, guitar); those that cannot go where the caret is are greyed, with the reason. Each block opens a dialog with the options and shows the source that will be written; *Insert* puts it in the right place, at the caret. Where it makes sense you can ask for **example content** (chords, notes, lyrics in the song's key): it sits between two comment lines, `# ▼ EXAMPLE…` and `# ▲ end of the example`, reminding you to replace it with the real content;
-- the **chord editor** (*experimental*: it is new and may have bugs; only the rows you change are rewritten, with *Apply*, and it can be undone with ⌘Z / Ctrl+Z): with the caret inside a section (outside notes blocks) the **Chords** button appears (or ⌘⇧A / Ctrl+Shift+A), which opens the section **on the sheet**, in large. Click a chord (or a bar) and use the buttons or the keyboard: `A`–`G` adds a chord (then type the rest of the name, e.g. `m7` or `/E`, and Enter), `1`–`9` the duration in beats (`0` automatic), the quality buttons change `m`, `7`, `maj7`… keeping root and bass; there are also ♯/♭, stop `/`, `%`, the marks (optional, push, tie, slashes, fermata, diamond), *+ Bar*, *Duplicate*, *− Bar*, `|:` `:|` `||`, and fields for name, annotation and lyrics. Deleting a chord keeps its lyrics in the bar. Grey bars (notes, MusicXML, special rows) are edited as text; a row without bar lines, if you change it, is written again with bar lines;
-- the **note editor** (*experimental*: it is new and may have bugs; the block is rewritten only with *Apply* and can be undone with ⌘Z / Ctrl+Z): with the caret inside a notes block (`{start_of_notes}`) the **Notes** button appears (or ⌘⇧N / Ctrl+Shift+N), which opens the block **on the staff**, in large. Click a note to pick it and change it with the buttons or the keyboard, as in notation software: `A`–`G` adds a note (with the key signature's accidental), `1 2 4 8 6 3` the duration (6 = 1/16, 3 = 1/32), `.` the dot, `L` the tie, `R` a rest, `+ - 0` sharp, flat and natural, `↑ ↓` one step (with ⇧ an octave), `← →` moves, `⌫` deletes, Enter adds a bar; the note's chord and syllable go in the two fields at the bottom. Bars that are short or too long turn orange, but notes never move to the next bar by themselves. *Apply* writes the block back into the text (one undo step). A block with comments or directives inside it is edited as text: the app tells you so;
+- the **chord editor** and the **note editor**, to change chords and notes right on the sheet: see [Editing on the sheet](#editing-on-the-sheet-experimental);
 - **syntax highlighting** and **suggestions** for directives when you type `{` (Enter or Tab to choose);
 - what you changed since the last save has a **green background** (brighter on the text you wrote), which goes away when you save;
 - **Undo** and **Redo** step by step (a word at a time) with the ↶ ↷ buttons at the top or with ⌘Z / Ctrl+Z and ⌘⇧Z / Ctrl+Y;
@@ -64,6 +63,45 @@ The **pencil** opens the editor next to the sheet:
 The **open book**, in place of the pencil, closes the editor and goes back to the sheet.
 
 The app writes the `{created}` and `{modified}` dates into the file by itself.
+
+## Editing on the sheet (experimental)
+
+Chords and notes can also be changed **right on the sheet**, with mouse, touch and keyboard, without writing the syntax. Both dialogs are labelled *experimental*: they are new and may still have bugs or change. What you do in the dialog becomes text in the song only when you press **Apply**, and it is undone in one step (⌘Z / Ctrl+Z); **Cancel** closes without touching anything and, if you had changed something, asks first.
+
+In both:
+
+- the sheet is large, in **pages of 8 bars** (2 rows of 4), with *‹ Page 1 of 3 ›* under it (or Page Up / Page Down); the page follows the cursor;
+- at the top right **Undo** and **Redo** ↶ ↷ (also ⌘Z and ⌘⇧Z / Ctrl+Y) for the changes made in the dialog;
+- the cursor is a blue bar between one item and the next; the chosen item (the one right before the cursor) is highlighted. Tap a chord or a note to pick it, or a bar to put the cursor there;
+- the fields at the bottom have an **X** to clear them, like the library search; each button's key is in its tooltip.
+
+### Chords
+
+With the caret inside a section the **Chords** button appears above the text (or ⌘⇧A / Ctrl+Shift+A): it opens the section, lyrics included.
+
+![The chord editor: the verse of the demo song, with the Dm7 chord picked and the palette below](/assets/img/app-chords-editor-en.jpg){ .shot }
+
+- `A`–`G` (or the note buttons) adds a chord after the cursor; type the rest of the name in the *Chord* field (`m7`, `7b9`, `/E`) and press Enter;
+- the **quality** buttons (`m`, `7`, `maj7`, `m7b5`, `sus4`…) change the chosen chord keeping root and bass; ♯ and ♭ alter the root; `/` is the stop, `%` "no new chord";
+- **duration** in beats: *Auto* (the bar is shared evenly), ½, 1, 1½, 2, 3, 4, or the keys `1`–`9` (`0` = auto);
+- the **marks**: optional, push, tie, rhythm slashes, fermata, diamond; in the fields the **annotation** and the **lyrics**;
+- **+ Bar**, **Duplicate**, **− Bar**, and `|:` `:|` `||` on the cursor's bar; Enter adds a bar;
+- deleting a chord keeps its lyrics in the bar. Only the rows you change are rewritten: comments, directives and the rest of the section stay as they were. Grey bars (notes, MusicXML, special rows) are edited as text.
+
+### Notes
+
+With the caret inside a notes block (`{start_of_notes}`) the **Notes** button appears instead (or ⌘⇧N / Ctrl+Shift+N).
+
+![The note editor: a riff on the staff, with an irregular group being written (three notes tinted purple, "3" above)](/assets/img/app-notes-editor-en.jpg){ .shot }
+
+- `A`–`G` adds a note (with the key signature's accidental: in F, `B` is B flat), in the octave nearest to the previous one; with ⇧ it adds it above the chosen note, on the same stem;
+- **duration** `1 2 4 8 6 3` (6 = 1/16, 3 = 1/32), `.` the dot, `L` the tie, `R` the rest (⇧R a whole-bar rest);
+- `+ - 0` sharp, flat and natural; `↑ ↓` one step (with ⇧ an octave); `←` `→` move, `⌫` deletes, Enter adds a bar;
+- **Group** (key `T`) for **irregular groups**, like caps lock: switch it on, insert the notes (they turn purple on the sheet, with their count above), switch it off and they become a triplet, quintuplet, sextuplet… depending on how many. *Ungroup* makes them plain again;
+- in the fields the **chord** over the note and the lyrics **syllable**;
+- bars that are short or too long turn orange and the status line says how many beats they hold; notes never move to the next bar by themselves.
+
+A block with comments or directives inside it is edited as text: the app tells you so.
 
 ## Sync
 

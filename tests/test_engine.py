@@ -603,3 +603,23 @@ def test_layout_records_where_chords_are():
     assert chords == [(0, 0), (0, 1), (2, 0), (2, 1)]
     boxes = [h for h in dl.hits if h[1] == "chord"]
     assert boxes[0][4] < boxes[1][4] and boxes[0][6] > boxes[0][4]
+
+
+def test_fragment_layout_draws_a_window_of_rows():
+    """The editors' pages: only the rows asked for are drawn (and take room); all rows are counted."""
+    from modernsheet import parse
+    from modernsheet.layout import FragmentLayout
+    song = parse("{start_of_verse}\n" + "| [C] | [F] | [G] | [C] |\n" * 5 + "{end_of_verse}\n")
+    whole = FragmentLayout(song, width=500, bars_per_line=4).run()
+    lay = FragmentLayout(song, width=500, bars_per_line=4, rows=(2, 2))
+    dl = lay.run()
+    assert lay.row_count == 5 and lay.bar_rows[0] == 0 and lay.bar_rows[19] == 4
+    assert sorted({h[2] for h in dl.hits if h[1] == "bar"}) == list(range(8, 16))
+    assert len(dl.pages[0]) < len(whole.pages[0])
+    heights = set()
+    for first in (0, 2, 4):                          # every page knows the tallest page: the editors keep it
+        lay = FragmentLayout(song, width=500, bars_per_line=4, rows=(first, 2))
+        lay.run()
+        assert lay.used <= lay.max_used
+        heights.add(round(lay.max_used, 3))
+    assert len(heights) == 1

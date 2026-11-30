@@ -12,6 +12,27 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.58.0 — 30 novembre 2026 {#v0.58.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.58.0) · app per macOS, Windows, Linux e Android
+
+**Dove stai scrivendo, nell'anteprima**
+
+- Il blocco in cui sta il cursore è **incorniciato** nell'anteprima, con un riquadro trasparente colorato secondo
+  il tipo: viola un blocco di note, verde acqua un MusicXML, blu gli accordi della sezione, arancio le battute di
+  un `{ref}`. Se è più in basso nel brano, l'anteprima scorre fino a mostrarlo.
+
+**Editor degli accordi e delle note (sperimentali)**
+
+- **Palette rinnovata**: pulsanti raggruppati (Inserisci, Durata, Altezza, Modifica; Accordo, Qualità, Segni,
+  Battute) con icone e i veri simboli musicali (figure, pause, alterazioni, corona…).
+- **Gruppi irregolari** nell'editor delle note: il pulsante *Gruppo* (tasto `T`) funziona come il blocco delle
+  maiuscole: lo accendi, inserisci le note, lo spegni e diventano una terzina, quintina, sestina…
+- Lo spartito è a **pagine di 8 battute** (‹ › o Pag↑/Pag↓), sempre della stessa altezza: la palette non si sposta.
+- La **X** nei campi cancella accordo, annotazione, testo o sillaba; *Annulla* chiede conferma se hai cambiato
+  qualcosa.
+- Nella guida, la nuova sezione *Modificare sullo spartito* con le schermate.
+
 ## 0.57.1 — 30 novembre 2026 {#v0.57.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.57.1) · app per macOS, Windows, Linux e Android

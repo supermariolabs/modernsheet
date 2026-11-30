@@ -273,3 +273,30 @@ def test_note_editor_keeps_lyrics_and_finds_block():
     ed.select(0, 1)
     ed.set_lyric("so")
     assert _text(ed) == ["| [Bb] F G A | Bb2. |", "w: lu- so dì | blues"]
+
+
+def test_note_editor_irregular_groups():
+    ed = _edit("| |", key="C")
+    ed.note("C")
+    ed.fig = 8                                       # the duration for the next notes (as chosen in the palette)
+    ed.toggle_group()                                # on: the next notes are collected
+    for s in "DEF":
+        ed.note(s)
+    assert ed.group_notes() == [(0, 1), (0, 2), (0, 3)]
+    assert ed.toggle_group() == 3                    # off: a triplet (3 in the time of 2)
+    ed.fig = 4
+    ed.note("G")
+    ed.note("A")
+    assert _text(ed) == ["| C 3(D8 E F) G4 A |"] and ed.block.fill(0) == 0
+    assert parse("{start_of_verse}\n" + ed.block.write() + "{end_of_verse}\n").warnings == []
+    ed.fig = 16
+    ed.toggle_group()
+    for s in "CDEFGA":
+        ed.note(s)
+    assert ed.toggle_group() == 6                    # a sextuplet: 6 in the time of 4
+    assert "6:4(" in ed.block.write() or "6(" in ed.block.write()
+    ed.select(0, 1)
+    assert ed.ungroup() and "3(" not in ed.block.write()
+    ed.toggle_group()                                # a single note is not a group
+    ed.note("B")
+    assert ed.toggle_group() == 0

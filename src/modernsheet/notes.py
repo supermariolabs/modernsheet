@@ -393,7 +393,9 @@ def to_notes_text(measures: list[dict], key: str = "C", per_row: int = 4, rows: 
         if tuplet_open:
             parts.append(")")
         parts += [f"[{ch}]" for _, ch in harm]
-        return " ".join(parts), syl
+        # a tuplet's parentheses hug its notes: 3(F8 E D), not 3( F8 E D )
+        text = re.sub(r" \)(?= |$)", ")", re.sub(r"(?:^| )(\d+(?::\d+)?\() ", lambda m: m.group(0)[:-1], " ".join(parts)))
+        return text, syl
 
     bounds, r = [], 0
     for size in (rows or [per_row] * (len(measures) // per_row + 1)):

@@ -20,7 +20,8 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 
 from .musicxml import STEPS, Note
-from .notes import (B4, FIGURES, NoteReader, assign_lyrics, figure_quarters, to_notes_text, tokenize)
+from .notes import (B4, FIGURES, NoteReader, assign_lyrics, default_normal, figure_quarters, to_notes_text,
+                    tokenize)
 from .theory import key_signature
 
 START, END = "{start_of_notes}", "{end_of_notes}"
@@ -307,6 +308,8 @@ class Editor:
             block.rows = [1]
         self.cur = Cursor(0, len(block.measures[0].events))
         self.fig, self.dots = 4, 0
+        self.group_on = False                   # "Group" switched on: the notes inserted make an irregular group
+        self.group_evs: list[Ev] = []
         self.history: list[tuple[Block, Cursor]] = []
         self.future: list = []                  # undone changes, for redo
         self.dropped: list = []
@@ -386,6 +389,8 @@ class Editor:
 
     # -- inserting --------------------------------------------------------------
     def insert(self, ev: Ev) -> None:
+        if self.group_on:
+            self.group_evs.append(ev)
         self.snapshot()
         self.measure.events.insert(self.cur.index, ev)
         self.cur.index += 1
@@ -419,6 +424,56 @@ class Editor:
         if (step, self.block.sig()[step], octave) not in ev.heads:
             ev.heads.append((step, self.block.sig()[step], octave))
             ev.strings.append(None)
+
+    # -- irregular groups (tuplets) ----------------------------------------------
+    def group_notes(self) -> list[tuple[int, int]]:
+        """(bar, index) of the notes inserted since "Group" was switched on that are still there, in the bar
+        of the first one and next to each other (what switching it off will group)."""
+        pos = []
+        for e in self.group_evs:
+            for b, m in enumerate(self.block.measures):
+                for i, x in enumerate(m.events):
+                    if x is e:
+                        pos.append((b, i))
+        if not pos:
+            return []
+        pos.sort()
+        run = [pos[0]]
+        for b, i in pos[1:]:
+            if b == run[-1][0] and i == run[-1][1] + 1:
+                run.append((b, i))
+        return run
+
+    def toggle_group(self) -> int:
+        """Switch "Group" on (the next notes inserted are collected) or off: the collected notes become one
+        irregular group, N notes in the time of the usual M (3 in 2, 5 in 4, 6 in 4…). Returns N (0 if
+        nothing was grouped: fewer than 2 notes, or the notes already in a group)."""
+        if not self.group_on:
+            self.group_on, self.group_evs = True, []
+            return 0
+        run = self.group_notes()
+        self.group_on, self.group_evs = False, []
+        evs = [self.block.measures[b].events[i] for b, i in run]
+        if len(evs) < 2 or any(e.tuplet or e.bar_rest for e in evs):
+            return 0
+        self.snapshot()
+        gid = 1 + max((e.group for m in self.block.measures for e in m.events), default=0)
+        n = len(evs)
+        for e in evs:
+            e.tuplet, e.group = (n, default_normal(n)), gid
+        return n
+
+    def ungroup(self) -> bool:
+        """Undo the irregular group of the current note: its notes go back to their plain durations."""
+        ev = self.current()
+        if ev is None or not ev.group:
+            return False
+        self.snapshot()
+        gid = ev.group
+        for e in self.measure.events:
+            if e.group == gid:
+                e.tuplet, e.group = None, 0
+        return True
 
     # -- deleting ---------------------------------------------------------------
     def backspace(self) -> None:

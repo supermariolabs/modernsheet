@@ -50,8 +50,7 @@ Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con
 La **matita** apre l'editor accanto allo spartito:
 
 - l'**editor guidato**: il pulsante **+ Inserisci** sopra il testo (o ⌘I / Ctrl+I) apre l'elenco dei blocchi, divisi in *Struttura* (sezione, richiamo, intestazione), *Battute* (accordo, ripetizione, note, testo) e *Indicazioni* (tonalità e tempo, segni, impaginazione, chitarra); quelli che non si possono mettere dove sta il cursore sono grigi, con il motivo. Ogni blocco apre una finestra con le opzioni e mostra il codice che verrà scritto; *Inserisci* lo mette nel punto giusto, al cursore. Dove ha senso puoi chiedere un **contenuto di esempio** (accordi, note, testo nella tonalità del brano): è racchiuso fra due righe di commento, `# ▼ ESEMPIO…` e `# ▲ fine dell'esempio`, che ricordano di sostituirlo con il contenuto vero;
-- l'**editor degli accordi** (*sperimentale*: è nuovo e può avere errori; si riscrivono solo le righe che modifichi, con *Applica*, e si annulla con ⌘Z / Ctrl+Z): con il cursore dentro una sezione (fuori dai blocchi di note) compare il pulsante **Accordi** (o ⌘⇧A / Ctrl+Shift+A), che apre la sezione **sullo spartito**, in grande. Clicca un accordo (o una battuta) e usa i pulsanti o la tastiera: `A`–`G` aggiunge un accordo (poi scrivi il resto del nome, per esempio `m7` o `/E`, e Invio), `1`–`9` la durata in movimenti (`0` automatica), i pulsanti delle qualità cambiano `m`, `7`, `maj7`… lasciando radice e basso; ci sono anche ♯/♭, stop `/`, `%`, i segni (opzionale, anticipo, legatura, barre, corona, rombo), *+ Battuta*, *Duplica*, *− Battuta*, `|:` `:|` `||`, e i campi per nome, annotazione e testo cantato. Cancellando un accordo il suo testo resta nella battuta. Le battute grigie (note, MusicXML, righe speciali) si modificano come testo; una riga senza stanghette, se la modifichi, viene riscritta con le stanghette;
-- l'**editor delle note** (*sperimentale*: è nuovo e può avere errori; il blocco si riscrive solo con *Applica* e si annulla con ⌘Z / Ctrl+Z): con il cursore dentro un blocco di note (`{start_of_notes}`) compare il pulsante **Note** (o ⌘⇧N / Ctrl+Shift+N), che apre il blocco **sul pentagramma**, in grande. Clicca una nota per sceglierla e cambiala con i pulsanti o con la tastiera, come in un editor di partiture: `A`–`G` aggiunge una nota (con l'alterazione dell'armatura), `1 2 4 8 6 3` la durata (6 = 1/16, 3 = 1/32), `.` il punto, `L` la legatura, `R` una pausa, `+ - 0` diesis, bemolle e bequadro, `↑ ↓` un grado (con ⇧ un'ottava), `← →` sposta, `⌫` cancella, Invio aggiunge una battuta; accordo e sillaba della nota si scrivono nei due campi in basso. Le battute incomplete o troppo lunghe si colorano di arancio, ma le note non passano mai da sole alla battuta dopo. *Applica* riscrive il blocco nel testo (si annulla con un passo). Un blocco con commenti o con direttive al suo interno si modifica come testo: l'app te lo dice;
+- l'**editor degli accordi** e l'**editor delle note**, per modificare accordi e note direttamente sullo spartito: vedi [Modificare sullo spartito](#modificare-sullo-spartito-sperimentale);
 - **evidenziazione** della sintassi e **suggerimenti** delle direttive quando scrivi `{` (Invio o Tab per scegliere);
 - quello che hai cambiato dall'ultimo salvataggio ha lo **sfondo verde** (più acceso sul testo scritto), che sparisce quando salvi;
 - **Annulla** e **Ripristina** passo per passo (una parola alla volta) con i pulsanti ↶ ↷ in alto o con ⌘Z / Ctrl+Z e ⌘⇧Z / Ctrl+Y;
@@ -64,6 +63,45 @@ La **matita** apre l'editor accanto allo spartito:
 Il **libro aperto**, al posto della matita, chiude l'editor e torna allo spartito.
 
 L'app scrive da sola nel file le date `{created}` e `{modified}`.
+
+## Modificare sullo spartito (sperimentale)
+
+Accordi e note si possono modificare anche **direttamente sullo spartito**, con il mouse, il touch e la tastiera, senza scrivere la sintassi. Le due finestre hanno l'etichetta *sperimentale*: sono nuove e possono ancora avere errori o cambiare. Quello che fai nella finestra diventa testo nel brano solo quando premi **Applica**, e si annulla con un passo (⌘Z / Ctrl+Z); **Annulla** chiude senza toccare niente e, se avevi cambiato qualcosa, prima chiede conferma.
+
+In tutte e due:
+
+- lo spartito è in grande, a **pagine di 8 battute** (2 righe da 4), con *‹ Pagina 1 di 3 ›* sotto (o Pag↑ / Pag↓); la pagina segue il cursore;
+- in alto a destra **Annulla** e **Ripristina** ↶ ↷ (anche ⌘Z e ⌘⇧Z / Ctrl+Y) per le modifiche fatte nella finestra;
+- il cursore è una barra blu fra un elemento e l'altro; l'elemento scelto (quello subito prima del cursore) è evidenziato. Tocca un accordo o una nota per sceglierlo, o una battuta per metterci il cursore;
+- i campi in basso hanno la **X** per cancellare, come la ricerca della libreria; i tasti di ogni pulsante sono nel suo suggerimento.
+
+### Accordi
+
+Con il cursore dentro una sezione compare il pulsante **Accordi** sopra il testo (o ⌘⇧A / Ctrl+Shift+A): si apre la sezione, con il testo cantato.
+
+![L'editor degli accordi: la strofa del brano demo, con l'accordo Dm7 scelto e la palette sotto](/assets/img/app-chords-editor-it.jpg){ .shot }
+
+- `A`–`G` (o i pulsanti delle note) aggiunge un accordo dopo il cursore; scrivi il resto del nome nel campo *Accordo* (`m7`, `7b9`, `/E`) e premi Invio;
+- i pulsanti delle **qualità** (`m`, `7`, `maj7`, `m7b5`, `sus4`…) cambiano l'accordo scelto lasciando radice e basso; ♯ e ♭ alterano la radice; `/` è lo stop, `%` "nessun accordo nuovo";
+- **durata** in movimenti: *Auto* (la battuta si divide in parti uguali), ½, 1, 1½, 2, 3, 4, o i tasti `1`–`9` (`0` = auto);
+- i **segni**: opzionale, anticipo, legatura, barre ritmiche, corona, rombo; nei campi l'**annotazione** e il **testo** cantato;
+- **+ Battuta**, **Duplica**, **− Battuta**, e `|:` `:|` `||` sulla battuta del cursore; Invio aggiunge una battuta;
+- cancellando un accordo il suo testo resta nella battuta. Si riscrivono solo le righe che modifichi: commenti, direttive e il resto della sezione restano com'erano. Le battute grigie (note, MusicXML, righe speciali) si modificano come testo.
+
+### Note
+
+Con il cursore dentro un blocco di note (`{start_of_notes}`) compare invece il pulsante **Note** (o ⌘⇧N / Ctrl+Shift+N).
+
+![L'editor delle note: un riff sul pentagramma, con un gruppo irregolare in corso (tre note tinte di viola, «3» sopra)](/assets/img/app-notes-editor-it.jpg){ .shot }
+
+- `A`–`G` aggiunge una nota (con l'alterazione dell'armatura: in Fa, `B` è si bemolle), nell'ottava più vicina alla precedente; con ⇧ la aggiunge sopra la nota scelta, sullo stesso gambo;
+- **durata** `1 2 4 8 6 3` (6 = 1/16, 3 = 1/32), `.` il punto, `L` la legatura, `R` la pausa (⇧R di battuta intera);
+- `+ - 0` diesis, bemolle e bequadro; `↑ ↓` un grado (con ⇧ un'ottava); `←` `→` sposta, `⌫` cancella, Invio aggiunge una battuta;
+- **Gruppo** (tasto `T`) per i **gruppi irregolari**, come il blocco delle maiuscole: lo accendi, inserisci le note (sullo spartito diventano viola, con il loro numero sopra), lo spegni e diventano una terzina, quintina, sestina… secondo quante sono. *Sciogli gruppo* le riporta normali;
+- nei campi l'**accordo** sopra la nota e la **sillaba** del testo;
+- le battute incomplete o troppo lunghe si colorano di arancio e la riga di stato dice quanti movimenti contengono; le note non passano mai da sole alla battuta dopo.
+
+Un blocco con commenti o direttive al suo interno si modifica come testo: l'app te lo dice.
 
 ## Sincronizzazione
 

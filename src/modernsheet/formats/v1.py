@@ -470,7 +470,7 @@ class Parser:
                 self.warn(f"ref: section '{src.label}' has no ending {volta}: copied whole")
                 bars = src.bars
         semis = semitones_between(src.key, self.key)
-        sec = Section(kind=src.kind, label=shown or src.label, key=self.key, note=note, is_ref=True,
+        sec = Section(kind=src.kind, label=shown or src.label, key=self.key, note=note, is_ref=True, ref_line=self.lineno,
                       ref_label=src.label,
                       times=times, bars_per_line=src.bars_per_line or self.bpl, bar_width=src.bar_width,
                       notation=src.notation)

@@ -12,6 +12,27 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.58.0 — 30 November 2026 {#v0.58.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.58.0) · apps for macOS, Windows, Linux and Android
+
+**Where you are writing, in the preview**
+
+- The block the caret is in is **framed** in the preview, with a see-through box coloured by kind: purple a notes
+  block, teal a MusicXML, blue the chords of the section, orange the bars of a `{ref}`. If it is further down the
+  song, the preview scrolls to show it.
+
+**Chord and note editors (experimental)**
+
+- **New palette**: buttons in groups (Insert, Duration, Pitch, Edit; Chord, Quality, Marks, Bars) with icons and
+  real music symbols (note values, rests, accidentals, fermata…).
+- **Irregular groups** in the note editor: the *Group* button (key `T`) works like caps lock: switch it on, insert
+  the notes, switch it off and they become a triplet, quintuplet, sextuplet…
+- The sheet comes in **pages of 8 bars** (‹ › or Page Up/Down), always the same height: the palette never moves.
+- The **X** in the fields clears chord, annotation, lyrics or syllable; *Cancel* asks first if you changed
+  something.
+- In the guide, the new section *Editing on the sheet* with screenshots.
+
 ## 0.57.1 — 30 November 2026 {#v0.57.1}
 
 [GitHub release]({{repo}}/releases/tag/v0.57.1) · apps for macOS, Windows, Linux and Android

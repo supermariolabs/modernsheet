@@ -16,14 +16,11 @@ from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
 from modernsheet.fonts import registry
 from modernsheet.i18n import tr
-from modernsheet.layout import FragmentLayout
 from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
-from note_editor import experimental_badge
+from note_editor import (GLYPHS, PAGE_ROWS, SCALE, Pager, editor_actions, experimental_badge, paged_layout,
+                         palette_layout, show_clear, text_field, tool, tool_group)
 
-SCALE = 1.35
-MIN_SCALE = 0.9
-RESERVED = 450                   # px of the dialog that are not the sheet (title, palette, fields, buttons)
 SELECT = "#1E6FD9"
 QUALITIES = ["", "m", "7", "maj7", "m7", "m7b5", "dim", "dim7", "aug", "sus4", "6", "m6", "9", "7b9", "13"]
 DURATIONS = [None, "0.5", "1", "1.5", "2", "3", "4"]
@@ -58,17 +55,17 @@ class ChordDialog:
             content=ft.Column(scroll=ft.ScrollMode.AUTO, spacing=0, controls=[
                 ft.GestureDetector(on_tap_down=self.tap, mouse_cursor=ft.MouseCursor.CLICK,
                                    content=ft.Stack([self.sheet, self.overlay]))]))
-        self.status = ft.Text("", size=12)
+        self.status = ft.Text("", size=12, expand=True)
+        self.first, self.rows, self.bar_rows = 0, 0, {}          # page shown: its first row (paged_layout)
+        self.pager = Pager(self.turn)
         self.undo_btn = ic.button("undo-2", tr("ned.k_undo"), lambda e: self.do(self.ed.undo))
         self.redo_btn = ic.button("redo-2", tr("ned.k_redo"), lambda e: self.do(self.ed.redo))
 
-        def field(label, width, on_submit):
-            return ft.TextField(label=label, dense=True, width=width, autocorrect=False, smart_quotes_type=False,
-                                smart_dashes_type=False, on_focus=self.focus_in, on_blur=self.focus_out,
-                                on_submit=on_submit)
-        self.name = field(tr("ced.name"), 150, lambda e: self.do(lambda: self.ed.set_name(e.control.value)))
-        self.note = field(tr("ced.note"), 150, lambda e: self.do(lambda: self.ed.set_note(e.control.value)))
-        self.lyric = field(tr("ced.lyric"), 220, lambda e: self.do(lambda: self.ed.set_lyric(e.control.value)))
+        # the X of the name deletes the chord; those of annotation and lyrics clear them
+        self.name = text_field(self, tr("ced.name"), 150,
+                               lambda v: self.ed.set_name(v) if v.strip() else self.ed.backspace())
+        self.note = text_field(self, tr("ced.note"), 150, lambda v: self.ed.set_note(v))
+        self.lyric = text_field(self, tr("ced.lyric"), 220, lambda v: self.ed.set_lyric(v))
         self.dur_buttons: dict[str | None, ft.Control] = {}
         self.mark_buttons: dict[str, ft.Control] = {}
 
@@ -81,25 +78,17 @@ class ChordDialog:
     # ---- drawing
     def draw(self):
         sec = self.ed.sec
-        avail = max(150.0, (self.page.height or 800) - RESERVED)
         scale = SCALE
-        for _ in range(3):                      # smaller until the sheet fits without scrolling (not below MIN_SCALE)
-            wpt = self.width / scale
-            lay = FragmentLayout(sec.song, width=wpt, theme=self.opts.get("theme", "realbook"),
-                                 chord_symbols=self.opts.get("chord_symbols", "text"), note_names=self.names,
-                                 bars_per_line=self.opts.get("bars_per_line", 4), bar_width=self.opts.get("bar_width", "uniform"),
-                                 notation="staff", notation_force=True)
-            dl = lay.run()
-            if lay.used * scale <= avail or scale <= MIN_SCALE:
-                break
-            scale = max(MIN_SCALE, scale * avail / (lay.used * scale) * 0.98)
-        h = max(80.0, lay.used * scale)
+        lay, dl, self.first = paged_layout(sec.song, self.width, self.opts, self.first, self.ed.cur.bar)
+        self.rows, self.bar_rows = lay.row_count, lay.bar_rows
+        self.pager.update(self.first, self.rows)
+        h = max(80.0, max(lay.used, lay.max_used) * scale)    # the same on every page: the palette never moves
         metrics = registry(self.opts.get("theme", "realbook"))
         self.sheet.shapes = page_shapes(dl, 0, metrics, scale)
         self.hits = screen_hits(dl, 0, scale)
         for c in (self.sheet, self.overlay):
             c.height = h
-        self.sheet_box.height = min(h + 2, avail)        # scrolls only if even MIN_SCALE does not fit
+        self.sheet_box.height = h + 2
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
         for b, (x, y, w, hh) in bars.items():
@@ -141,12 +130,24 @@ class ChordDialog:
         self.lyric.value = it.text.strip() if it else ""
         for f in (self.name, self.note, self.lyric):
             f.disabled = c is None
+        show_clear(self.name, self.note, self.lyric)
         for d, btn in self.dur_buttons.items():
             on = (c.dur if c else self.ed.dur) == d
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else None
+            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else ft.Colors.SURFACE
         for m, btn in self.mark_buttons.items():
             v = getattr(c, m) if c else False
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if v else None
+            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if v else ft.Colors.SURFACE
+
+    def turn(self, step: int):
+        """Previous / next page of the sheet: the cursor goes to the start of its first bar."""
+        first = self.first + step * PAGE_ROWS
+        if not 0 <= first < max(self.rows, 1):
+            return
+        bars = sorted(k for k, r in self.bar_rows.items() if r == first)
+        if bars:
+            self.ed.cur = type(self.ed.cur)(bars[0], 0)
+        self.first = first
+        self.refresh()
 
     def history_buttons(self):
         """Undo / redo in the title, enabled when there is something to undo / redo."""
@@ -231,7 +232,8 @@ class ChordDialog:
             self.new_chord(up)
             return True
         acts = {"Arrow Left": ed.left, "Arrow Right": ed.right, "Home": ed.home, "End": ed.end,
-                "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar,
+                "Page Up": lambda: self.turn(-1), "Page Down": lambda: self.turn(1),
+            "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar,
                 "0": lambda: ed.set_duration(None)}
         if up in "123456789" and len(up) == 1:
             self.do(lambda: ed.set_duration(up))
@@ -244,54 +246,55 @@ class ChordDialog:
     # ---- the dialog
     def palette(self) -> ft.Control:
         ed = self.ed
-
-        def btn(label, tip, action, width=None, size=14, store=None, key=None):
-            b = ft.Container(
-                content=ft.Text(label, size=size, weight=ft.FontWeight.W_500, text_align=ft.TextAlign.CENTER),
-                width=width, height=34, border_radius=6, alignment=ft.Alignment.CENTER if width else None,
-                padding=ft.Padding.symmetric(horizontal=0 if width else 10, vertical=0 if width else 6),
-                border=ft.Border.all(1, ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE)),
-                tooltip=tip, ink=True, on_click=lambda e: self.do(action))
-            if store is not None:
-                store[key] = b
-            return b
-
-        roots = [ft.Container(
-            content=ft.Text(note_name(s, self.names), size=14, weight=ft.FontWeight.W_600, text_align=ft.TextAlign.CENTER),
-            width=44 if self.names == "letters" else 50, height=34, border_radius=6, alignment=ft.Alignment.CENTER,
-            border=ft.Border.all(1, ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE)),
-            tooltip=tr("ced.k_root", k=s), ink=True, on_click=lambda e, s=s: self.new_chord(s)) for s in "CDEFGAB"]
-        quals = [btn(q or tr("ced.major"), tr("ced.k_quality"), (lambda q=q: self.with_quality(q))) for q in QUALITIES]
-        durs = [btn(tr("ced.auto") if d is None else d.replace("0.5", "½").replace(".5", "½"),
-                    tr("ced.k_auto") if d is None else tr("ced.k_dur", k=d),
-                    (lambda d=d: ed.set_duration(d)), width=None if d is None else 46, store=self.dur_buttons, key=d)
-                for d in DURATIONS]
-        marks = [btn(tr(f"ced.{m}"), tr(f"ced.{m}_tip"), (lambda m=m: ed.toggle(m)), store=self.mark_buttons, key=m)
-                 for m in ("optional", "push", "tie", "strokes", "fermata", "diamond")]
-        return ft.Column(tight=True, spacing=8, controls=[
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=roots + [
-                btn("♯", tr("ced.sharp"), lambda: self.accidental("#"), width=40, size=20),
-                btn("♭", tr("ced.flat"), lambda: self.accidental("b"), width=40, size=20),
-                btn("/", tr("ced.stop"), lambda: ed.insert("/"), width=40),
-                btn("%", tr("ced.repeat_chord"), lambda: ed.insert("%"), width=40)]),
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=quals),
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=[
-                ft.Text(tr("ced.duration"), size=12, color=ft.Colors.BLUE_GREY_600)] + durs + marks),
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=[
-                btn("←", tr("ned.k_left"), ed.left, width=40),
-                btn("→", tr("ned.k_right"), ed.right, width=40),
-                btn("⌫", tr("ced.k_delete"), ed.backspace, width=40),
-                btn(tr("ned.add_bar"), tr("ned.k_add_bar"), ed.add_bar),
-                btn(tr("ced.copy_bar"), tr("ced.copy_bar_tip"), lambda: ed.add_bar(copy_current=True)),
-                btn(tr("ned.del_bar"), tr("ned.del_bar_tip"), ed.delete_bar),
-                btn("|:", tr("ced.repeat_start"), ed.repeat_start, width=44),
-                btn(":|", tr("ced.repeat_end"), ed.repeat_end, width=44),
-                btn("||", tr("ced.double_bar"), ed.double_bar, width=44),
-                ]),
-            ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
-                self.name, self.note, self.lyric,
-                ft.Text(tr("ced.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, width=260)]),
-        ])
+        do = lambda action: (lambda e: self.do(action))           # noqa: E731
+        wide = 48 if self.names == "italian" else 40
+        roots = [tool(tr("ced.k_root", k=n), lambda e, n=n: self.new_chord(n), text=note_name(n, self.names),
+                      width=wide, bold=True) for n in "CDEFGAB"]
+        quals = [tool(tr("ced.k_quality"), do(lambda q=q: self.with_quality(q)), text=q or tr("ced.major"))
+                 for q in QUALITIES]
+        durs = []
+        for d in DURATIONS:
+            if d is None:
+                b = tool(tr("ced.k_auto"), do(lambda: ed.set_duration(None)), icon="metronome", label=tr("ced.auto"))
+            else:
+                b = tool(tr("ced.k_dur", k=d), do(lambda d=d: ed.set_duration(d)), width=44,
+                         text=d.replace("0.5", "½").replace(".5", "½"))
+            self.dur_buttons[d] = b
+            durs.append(b)
+        mark_look = {"optional": dict(text="( )"), "push": dict(text="‹", text_size=22), "tie": dict(text="⌒", text_size=18),
+                     "strokes": dict(glyph="\uE101"), "fermata": dict(glyph=GLYPHS["fermata"]),
+                     "diamond": dict(glyph="\uE0DD")}
+        marks = []
+        for m, look in mark_look.items():
+            # symbol only (the name is in the tooltip): the marks and the bars share one row
+            b = tool(tr(f"ced.{m}") + " · " + tr(f"ced.{m}_tip"), do(lambda m=m: ed.toggle(m)), width=44, **look)
+            self.mark_buttons[m] = b
+            marks.append(b)
+        groups = [
+            tool_group(tr("ced.g_chord"), roots + [
+                tool(tr("ced.sharp"), do(lambda: self.accidental("#")), glyph=GLYPHS["sharp"], width=40),
+                tool(tr("ced.flat"), do(lambda: self.accidental("b")), glyph=GLYPHS["flat"], width=40),
+                tool(tr("ced.stop"), do(lambda: ed.insert("/")), text="/", bold=True, width=40),
+                tool(tr("ced.repeat_chord"), do(lambda: ed.insert("%")), glyph="\uE500", width=40)]),
+            tool_group(tr("ced.g_duration"), durs),
+            tool_group(tr("ced.g_quality"), quals),
+            tool_group(tr("ced.g_marks"), marks),
+            tool_group(tr("ced.g_bars"), [
+                tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40),
+                tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40),
+                tool(tr("ced.k_delete"), do(ed.backspace), icon="delete", width=40),
+                tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar")),
+                tool(tr("ced.copy_bar_tip"), do(lambda: ed.add_bar(copy_current=True)), icon="copy-plus",
+                     label=tr("ced.copy_bar")),
+                tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")),
+                tool(tr("ced.repeat_start"), do(ed.repeat_start), text="|:", bold=True, width=40),
+                tool(tr("ced.repeat_end"), do(ed.repeat_end), text=":|", bold=True, width=40),
+                tool(tr("ced.double_bar"), do(ed.double_bar), glyph=GLYPHS["double_bar"], width=40)]),
+        ]
+        fields = ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
+            self.name, self.note, self.lyric,
+            ft.Text(tr("ced.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, width=260)])
+        return palette_layout(groups, fields)
 
     async def run(self) -> str | None:
         self.fut = asyncio.get_running_loop().create_future()
@@ -305,16 +308,19 @@ class ChordDialog:
         self.original = self.ed.sec.text()
         self.draw()
         self.history_buttons()
-        self.page.show_dialog(ft.AlertDialog(
+        dialog = ft.AlertDialog(
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", 22, ft.Colors.PRIMARY), ft.Text(tr("ced.title", label=self.ed.sec.label)),
                 experimental_badge(), ft.Container(expand=True), self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
-                    self.sheet_box, self.status, palette])),
-            actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)),
-                     ft.FilledButton(tr("ned.apply"), on_click=lambda e: done(True))]))
+                    self.sheet_box,
+                    ft.Row([self.status, self.pager.row], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    palette])),
+            actions_alignment=ft.MainAxisAlignment.END)
+        editor_actions(dialog, self.page, done, lambda: self.ed.sec.text() != self.original)
+        self.page.show_dialog(dialog)
         self.page.update()
         ok = await self.fut
         new = self.ed.sec.text()

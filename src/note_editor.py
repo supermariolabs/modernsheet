@@ -6,6 +6,7 @@ modernsheet/notes_edit.py (no UI there); this module is only the dialog.
 from __future__ import annotations
 
 import asyncio
+import functools
 
 import flet as ft
 import flet.canvas as cv
@@ -21,9 +22,8 @@ from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
 
 SCALE = 1.45                     # pixels per point: the notes drawn larger than in the preview
-MIN_SCALE = 0.9
-RESERVED = 400                   # px of the dialog that are not the sheet (title, palette, fields, buttons)
 SELECT = "#1E6FD9"
+GROUP = "#8E44AD"                # the notes of an irregular group being written
 FIGS = [(1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "6"), (32, "3")]   # figure, key
 DIGIT_FIG = {k: f for f, k in FIGS}
 
@@ -35,6 +35,165 @@ def experimental_badge(size: int = 11) -> ft.Control:
         content=ft.Text(tr("ned.experimental"), size=size, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600))
 
 
+PAGE_ROWS = 2                  # rows of bars on one page of the editors (2 rows of 4 bars: 8 bars)
+
+
+def paged_layout(song, width: float, opts: dict, first: int, cur_bar: int):
+    """The editors' sheet: rows of 4 bars (2 on a narrow window), PAGE_ROWS of them from row `first`, moved
+    to the page holding bar `cur_bar` if that is elsewhere. Returns (layout, display list, first row)."""
+    wpt = width / SCALE
+    bpl = 4 if wpt >= 420 else 2
+
+    def make(start):
+        lay = FragmentLayout(song, width=wpt, bars_per_line=bpl, rows=(start, PAGE_ROWS),
+                             theme=opts.get("theme", "realbook"), chord_symbols=opts.get("chord_symbols", "text"),
+                             note_names=opts.get("note_names", "letters"), notation="staff", notation_force=True)
+        return lay, lay.run()
+    lay, dl = make(first)
+    row = lay.bar_rows.get(cur_bar)
+    if row is not None and not first <= row < first + PAGE_ROWS:
+        first = row - row % PAGE_ROWS
+        lay, dl = make(first)
+    elif first >= lay.row_count > 0:
+        first = (lay.row_count - 1) - (lay.row_count - 1) % PAGE_ROWS
+        lay, dl = make(first)
+    return lay, dl, first
+
+
+def text_field(owner, label: str, width: float, apply) -> ft.TextField:
+    """A field of the editors (chord, syllable, annotation): Enter applies it; the X at its right, shown
+    while it has text, clears it (as the library's search). `owner`: the dialog (do, focus_in/out)."""
+    f = ft.TextField(label=label, dense=True, width=width, autocorrect=False, smart_quotes_type=False,
+                     smart_dashes_type=False, on_focus=owner.focus_in, on_blur=owner.focus_out,
+                     on_submit=lambda e: owner.do(lambda: apply(e.control.value)))
+    f.data = ic.button("x", tr("ed.clear_field"), lambda e: owner.do(lambda: apply("")), size=ic.SMALL + 2)
+    return f
+
+
+def show_clear(*fields: ft.TextField):
+    for f in fields:
+        f.suffix_icon = f.data if f.value and not f.disabled else None
+
+
+# SMuFL glyphs of the music font (Petaluma, the app's own): the palettes show real music symbols
+GLYPHS = {1: "\uE1D2", 2: "\uE1D3", 4: "\uE1D5", 8: "\uE1D7", 16: "\uE1D9", 32: "\uE1DB",
+          "rest": "\uE4E5", "bar_rest": "\uE4E3", "sharp": "\uE262", "flat": "\uE260", "natural": "\uE261",
+          "dot": "\uE1E7", "fermata": "\uE4C0", "repeat_start": "\uE040", "repeat_end": "\uE041",
+          "double_bar": "\uE031", "tuplet": "\uE883"}
+TOOL_H = 38
+
+
+@functools.cache
+def glyph_extent(ch: str) -> tuple[float, float]:
+    """Bottom and top of a glyph of the music font, in em from the baseline (from its outline)."""
+    from fontTools.ttLib import TTFont
+    face = registry("realbook").faces["Petaluma"]
+    f = TTFont(str(face.path), lazy=True)
+    g = f["glyf"][f.getBestCmap()[ord(ch)]]
+    upm = f["head"].unitsPerEm
+    lo, hi = (g.yMin / upm, g.yMax / upm) if hasattr(g, "yMin") else (0.0, 1.0)
+    f.close()
+    return lo, hi
+
+
+def music_glyph(ch: str, size: float, height: float, width: float) -> ft.Control:
+    """A music glyph centred in a height × width box: placed from its own outline (SMuFL glyphs sit on the
+    staff's baseline, far from the middle of a text line)."""
+    lo, hi = glyph_extent(ch)
+    size = min(size, (height - 8) / max(hi - lo, 0.05))
+    ratio = registry("realbook").faces["Petaluma"].baseline_ratio
+    top = (height - (hi - lo) * size) / 2 - ratio * size + hi * size
+    return ft.Stack(width=width, height=height, controls=[
+        ft.Text(ch, font_family="Petaluma", size=size, color=ft.Colors.ON_SURFACE, top=top, left=0, right=0,
+                text_align=ft.TextAlign.CENTER, style=ft.TextStyle(height=1.0))])
+TOOL_BORDER = ft.Colors.with_opacity(0.18, ft.Colors.ON_SURFACE)
+
+
+def tool(tip: str, on_click, *, text: str | None = None, icon: str | None = None, glyph: str | None = None,
+         label: str | None = None, width: float | None = None, glyph_size: float = 26, glyph_dy: float = 0,
+         bold: bool = False, text_size: float = 14) -> ft.Container:
+    """A palette button: a Lucide icon, a music glyph or a short text, with an optional label after it."""
+    parts: list[ft.Control] = []
+    if icon:
+        parts.append(ic.icon(icon, 18, ft.Colors.ON_SURFACE_VARIANT))
+    if glyph:
+        parts.append(music_glyph(glyph, glyph_size, TOOL_H - 2, (width or 30) - 2))
+    if text:
+        parts.append(ft.Text(text, size=text_size, weight=ft.FontWeight.W_700 if bold else ft.FontWeight.W_500))
+    if label:
+        parts.append(ft.Text(label, size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+    return ft.Container(
+        content=ft.Row(parts, spacing=6, tight=True, alignment=ft.MainAxisAlignment.CENTER,
+                       vertical_alignment=ft.CrossAxisAlignment.CENTER),
+        width=width, height=TOOL_H, border_radius=8, bgcolor=ft.Colors.SURFACE,
+        alignment=ft.Alignment.CENTER if width else None, clip_behavior=ft.ClipBehavior.HARD_EDGE,
+        padding=ft.Padding.symmetric(horizontal=0 if width else 10, vertical=0 if width or glyph else 8),
+        border=ft.Border.all(1, TOOL_BORDER), tooltip=tip, ink=True, on_click=on_click)
+
+
+def tool_group(title: str, controls: list[ft.Control]) -> ft.Container:
+    """A titled box of related buttons in a palette."""
+    return ft.Container(
+        bgcolor=ft.Colors.with_opacity(0.045, ft.Colors.ON_SURFACE), border_radius=12,
+        padding=ft.Padding.only(left=10, right=10, top=6, bottom=10),
+        content=ft.Column(tight=True, spacing=6, controls=[
+            ft.Text(title.upper(), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_500),
+            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=controls)]))
+
+
+def palette_layout(groups: list[ft.Control], fields: ft.Control) -> ft.Control:
+    return ft.Column(tight=True, spacing=10, controls=[
+        ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START, controls=groups),
+        fields])
+
+
+def tuplet_name(n: int) -> str:
+    """terzina, quintina, sestina… (gruppo di N beyond the named ones)."""
+    return tr(f"ned.tuplet.{n}") if 2 <= n <= 7 else tr("ned.tuplet.n", n=n)
+
+
+def editor_actions(dialog: ft.AlertDialog, page: ft.Page, done, changed):
+    """Cancel / Apply at the bottom of an editor. Cancel with changes asks first, in place of the buttons:
+    the changes would be lost (Keep editing / Discard changes)."""
+    def normal(e=None):
+        dialog.actions = [ft.TextButton(tr("cancel"), on_click=ask),
+                          ft.FilledButton(tr("ned.apply"), on_click=lambda e: done(True))]
+        if e is not None:
+            page.update()
+
+    def ask(e):
+        if not changed():
+            done(False)
+            return
+        dialog.actions = [
+            ft.Text(tr("ed.discard_ask"), size=13, color=ft.Colors.ORANGE_900),
+            ft.TextButton(tr("ed.keep_editing"), on_click=normal),
+            ft.FilledButton(tr("ed.discard"), bgcolor=ft.Colors.RED_700, color=ft.Colors.WHITE,
+                            on_click=lambda e: done(False))]
+        page.update()
+    normal()
+
+
+class Pager:
+    """◀ page n of m ▶ under the editors' sheet (shown only when there is more than one page)."""
+
+    def __init__(self, on_page):
+        self.on_page = on_page
+        self.text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
+        self.prev = ic.button("chevron-left", tr("ed.page_prev"), lambda e: self.on_page(-1), size=18)
+        self.next = ic.button("chevron-right", tr("ed.page_next"), lambda e: self.on_page(1), size=18)
+        self.row = ft.Row(spacing=0, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                          controls=[self.prev, self.text, self.next])
+
+    def update(self, first: int, rows: int):
+        pages = max(1, -(-rows // PAGE_ROWS))
+        page = first // PAGE_ROWS + 1
+        self.row.visible = pages > 1
+        self.text.value = tr("ed.page_of", page=page, pages=pages)
+        ic.set_enabled(self.prev, page > 1)
+        ic.set_enabled(self.next, page < pages)
+
+
 class NoteDialog:
     """One editing session of a notes block. `await run()` returns the new block text, or None."""
 
@@ -44,6 +203,7 @@ class NoteDialog:
         self.opts = opts
         self.names = opts.get("note_names", "letters")
         self.typing = False                       # a text field of the dialog has the focus
+        self.message = ""                         # shown once on the status line (e.g. "Triplet created")
         self.changed = False
         self.fut: asyncio.Future | None = None
         self.hits: list[tuple] = []
@@ -56,17 +216,13 @@ class NoteDialog:
             content=ft.Column(scroll=ft.ScrollMode.AUTO, spacing=0, controls=[
                 ft.GestureDetector(on_tap_down=self.tap, mouse_cursor=ft.MouseCursor.CLICK,
                                    content=ft.Stack([self.sheet, self.overlay]))]))
-        self.status = ft.Text("", size=12)
+        self.status = ft.Text("", size=12, expand=True)
+        self.first, self.rows, self.bar_rows = 0, 0, {}          # page shown: its first row (paged_layout)
+        self.pager = Pager(self.turn)
         self.undo_btn = ic.button("undo-2", tr("ned.k_undo"), lambda e: self.do(self.ed.undo))
         self.redo_btn = ic.button("redo-2", tr("ned.k_redo"), lambda e: self.do(self.ed.redo))
-        self.chord = ft.TextField(label=tr("ned.chord"), dense=True, width=150, autocorrect=False,
-                                  smart_quotes_type=False, smart_dashes_type=False,
-                                  on_focus=self.focus_in, on_blur=self.focus_out,
-                                  on_submit=lambda e: self.do(lambda: self.ed.set_chord(e.control.value)))
-        self.lyric = ft.TextField(label=tr("ned.lyric"), dense=True, width=150, autocorrect=False,
-                                  smart_quotes_type=False, smart_dashes_type=False,
-                                  on_focus=self.focus_in, on_blur=self.focus_out,
-                                  on_submit=lambda e: self.do(lambda: self.ed.set_lyric(e.control.value)))
+        self.chord = text_field(self, tr("ned.chord"), 150, lambda v: self.ed.set_chord(v))
+        self.lyric = text_field(self, tr("ned.lyric"), 150, lambda v: self.ed.set_lyric(v))
         self.fig_buttons: dict[int, ft.Control] = {}
 
     # ---- text fields take the keys while they have the focus
@@ -82,26 +238,17 @@ class NoteDialog:
         fill their time signature."""
         block = self.ed.block
         song = parse(block.preview_source())
-        wpt = self.width / SCALE
-        bpl = max(1, min(4, int(wpt // 150)))
-        avail = max(150.0, (self.page.height or 800) - RESERVED)
         scale = SCALE
-        for _ in range(3):                      # smaller until the sheet fits without scrolling (not below MIN_SCALE)
-            wpt = self.width / scale
-            lay = FragmentLayout(song, width=wpt, bars_per_line=bpl, theme=self.opts.get("theme", "realbook"),
-                                 chord_symbols=self.opts.get("chord_symbols", "text"), note_names=self.names,
-                                 notation="staff", notation_force=True)
-            dl = lay.run()
-            if lay.used * scale <= avail or scale <= MIN_SCALE:
-                break
-            scale = max(MIN_SCALE, scale * avail / (lay.used * scale) * 0.98)
-        h = max(80.0, lay.used * scale)
+        lay, dl, self.first = paged_layout(song, self.width, self.opts, self.first, self.ed.cur.bar)
+        self.rows, self.bar_rows = lay.row_count, lay.bar_rows
+        self.pager.update(self.first, self.rows)
+        h = max(80.0, max(lay.used, lay.max_used) * scale)    # the same on every page: the palette never moves
         metrics = registry(self.opts.get("theme", "realbook"))
         self.sheet.shapes = page_shapes(dl, 0, metrics, scale)
         self.hits = screen_hits(dl, 0, scale)
         for c in (self.sheet, self.overlay):
             c.height = h
-        self.sheet_box.height = min(h + 2, avail)        # scrolls only if even MIN_SCALE does not fit
+        self.sheet_box.height = h + 2
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
         for b, (x, y, w, hh) in bars.items():
@@ -122,22 +269,59 @@ class NoteDialog:
                 cx = bx + 9
             shapes.append(cv.Line(cx, by - 4, cx, by + bh + 4, paint=ft.Paint(
                 color=SELECT, stroke_width=2, style=ft.PaintingStyle.STROKE)))
+        if self.ed.group_on:                    # the notes going into the group: tinted, with their count above
+            boxes = [(x, y, w, hh) for kind, b, i, x, y, w, hh in self.hits
+                     if kind == "note" and (b, i) in set(self.ed.group_notes())]
+            if boxes:
+                x0 = min(x for x, *_ in boxes) - 2
+                x1 = max(x + w for x, _, w, _ in boxes) + 2
+                top = min(y for _, y, *_ in boxes) - 6
+                bottom = max(y + hh for _, y, _, hh in boxes) + 4
+                shapes.append(cv.Rect(x0, top, x1 - x0, bottom - top, border_radius=5, paint=ft.Paint(
+                    color=ft.Colors.with_opacity(0.14, GROUP), style=ft.PaintingStyle.FILL)))
+                pen = ft.Paint(color=GROUP, stroke_width=1.5, style=ft.PaintingStyle.STROKE)
+                shapes += [cv.Line(x0, top + 5, x0, top, paint=pen), cv.Line(x0, top, x1, top, paint=pen),
+                           cv.Line(x1, top, x1, top + 5, paint=pen),
+                           cv.Text((x0 + x1) / 2 - 4, top - 16, str(len(boxes)),
+                                   style=ft.TextStyle(size=12, weight=ft.FontWeight.W_700, color=GROUP))]
         self.overlay.shapes = shapes
         # the status line: where the cursor is, how full its bar is
         m = self.ed.cur.bar
         beats, need = block.beats_of(m), block.bar_beats
-        q = lambda x: f"{float(x) * block.den / 4:g}"            # in the unit of the time signature
+        q = lambda x: f"{float(x) * block.den / 4:.2f}".rstrip("0").rstrip(".")   # in units of the time signature
         fill = block.fill(m)
         self.status.value = tr("ned.status", bar=m + 1, bars=len(block.measures), beats=q(beats), need=q(need),
                                den=block.den) + ("" if not fill else "  ·  " + tr("ned.short" if fill < 0 else "ned.long"))
         self.status.color = ft.Colors.ORANGE_900 if fill else ft.Colors.BLUE_GREY_700
+        if self.ed.group_on:
+            n = len(self.ed.group_notes())
+            self.status.value = tr("ned.group_status", n=n) + (f" ({tuplet_name(n)})" if n >= 2 else "")
+            self.status.color = GROUP
+        elif self.message:
+            self.status.value += "  ·  " + self.message
+        self.message = ""
+        self.group_btn.bgcolor = ft.Colors.with_opacity(0.18, GROUP) if self.ed.group_on else ft.Colors.SURFACE
+        self.group_btn.border = ft.Border.all(1.5 if self.ed.group_on else 1, GROUP if self.ed.group_on else TOOL_BORDER)
         ev = self.ed.current()
+        self.ungroup_btn.visible = bool(ev and ev.group and not self.ed.group_on)
         self.chord.value = (ev.chord or "") if ev else ""
         self.lyric.value = (ev.lyric or "") if ev else ""
         self.chord.disabled = self.lyric.disabled = ev is None
+        show_clear(self.chord, self.lyric)
         for f, btn in self.fig_buttons.items():
             on = (ev.fig if ev and not ev.bar_rest else self.ed.fig) == f
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else None
+            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else ft.Colors.SURFACE
+
+    def turn(self, step: int):
+        """Previous / next page of the sheet: the cursor goes to the start of its first bar."""
+        first = self.first + step * PAGE_ROWS
+        if not 0 <= first < max(self.rows, 1):
+            return
+        bars = sorted(k for k, r in self.bar_rows.items() if r == first)
+        if bars:
+            self.ed.cur = type(self.ed.cur)(bars[0], 0)
+        self.first = first
+        self.refresh()
 
     def history_buttons(self):
         """Undo / redo in the title, enabled when there is something to undo / redo."""
@@ -148,6 +332,13 @@ class NoteDialog:
         self.draw()
         self.history_buttons()
         self.page.update()
+
+    def toggle_group(self):
+        """The Group switch: on collects the notes inserted next, off makes them an irregular group."""
+        was = self.ed.group_on
+        n = self.ed.toggle_group()
+        if was:
+            self.message = tr("ned.group_made", name=tuplet_name(n)) if n else tr("ned.group_none")
 
     def do(self, action):
         action()
@@ -189,13 +380,14 @@ class NoteDialog:
             return False
         acts = {
             "Arrow Left": ed.left, "Arrow Right": ed.right, "Home": ed.home, "End": ed.end,
+            "Page Up": lambda: self.turn(-1), "Page Down": lambda: self.turn(1),
             "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar,
             "Arrow Up": lambda: ed.step(7 if e.shift else 1), "Arrow Down": lambda: ed.step(-7 if e.shift else -1),
             ".": ed.dot, "Period": ed.dot, "L": ed.toggle_tie,
             "+": lambda: ed.accidental(1), "=": lambda: ed.accidental(1), "#": lambda: ed.accidental(1),
             "-": lambda: ed.accidental(-1), "Minus": lambda: ed.accidental(-1),
             "0": lambda: ed.accidental(0), "N": lambda: ed.accidental(0),
-            "R": lambda: ed.rest(bar=e.shift),
+            "R": lambda: ed.rest(bar=e.shift), "T": self.toggle_group,
         }
         if up in "ABCDEFG" and len(up) == 1:
             self.do(lambda: ed.add_head(up) if e.shift else ed.note(up))
@@ -214,48 +406,46 @@ class NoteDialog:
     # ---- the dialog
     def palette(self) -> ft.Control:
         ed = self.ed
-
-        def btn(label, tip, action, width=None, size=14):
-            return ft.Container(
-                content=ft.Text(label, size=size, weight=ft.FontWeight.W_500, text_align=ft.TextAlign.CENTER),
-                width=width, height=34, border_radius=6, alignment=ft.Alignment.CENTER if width else None,
-                padding=ft.Padding.symmetric(horizontal=0 if width else 12, vertical=0 if width else 6),
-                border=ft.Border.all(1, ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE)),
-                tooltip=tip, ink=True, on_click=lambda e: self.do(action))
-
-        notes = [btn(note_name(s, self.names), tr("ned.k_note", k=s), (lambda s=s: ed.note(s)), width=44 if
-                     self.names == "letters" else 50) for s in "CDEFGAB"]
+        do = lambda action: (lambda e: self.do(action))           # noqa: E731
+        wide = 48 if self.names == "italian" else 40
+        notes = [tool(tr("ned.k_note", k=n), do(lambda n=n: ed.note(n)), text=note_name(n, self.names), width=wide,
+                      bold=True) for n in "CDEFGAB"]
+        rests = [tool(tr("ned.k_rest"), do(lambda: ed.rest()), glyph=GLYPHS["rest"], width=40, glyph_dy=-6),
+                 tool(tr("ned.k_bar_rest"), do(lambda: ed.rest(bar=True)), glyph=GLYPHS["bar_rest"], width=40,
+                      glyph_dy=-4)]
         figs = []
         for f, k in FIGS:
-            b = btn(f"1/{f}" if f > 1 else "1", tr("ned.k_fig", k=k), (lambda f=f: ed.duration(f)), width=54)
+            b = tool(tr("ned.k_fig", k=k), do(lambda f=f: ed.duration(f)), glyph=GLYPHS[f], width=40, glyph_dy=-12)
             self.fig_buttons[f] = b
             figs.append(b)
-        rows = [
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=notes + [
-                btn(tr("ned.rest"), tr("ned.k_rest"), lambda: ed.rest()),
-                btn(tr("ned.bar_rest"), tr("ned.k_bar_rest"), lambda: ed.rest(bar=True))]),
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=figs + [
-                btn("·", tr("ned.k_dot"), ed.dot, width=40),
-                btn(tr("ned.tie"), tr("ned.k_tie"), ed.toggle_tie)]),
-            ft.Row(wrap=True, spacing=6, run_spacing=6, controls=[
-                btn("♯", tr("ned.k_sharp"), lambda: ed.accidental(1), width=40, size=20),
-                btn("♭", tr("ned.k_flat"), lambda: ed.accidental(-1), width=40, size=20),
-                btn("♮", tr("ned.k_natural"), lambda: ed.accidental(0), width=40, size=20),
-                btn("↑", tr("ned.k_up"), lambda: ed.step(1), width=40),
-                btn("↓", tr("ned.k_down"), lambda: ed.step(-1), width=40),
-                btn("8va ↑", tr("ned.k_oct_up"), lambda: ed.step(7)),
-                btn("8va ↓", tr("ned.k_oct_down"), lambda: ed.step(-7)),
-                btn("←", tr("ned.k_left"), ed.left, width=40),
-                btn("→", tr("ned.k_right"), ed.right, width=40),
-                btn("⌫", tr("ned.k_delete"), ed.backspace, width=40),
-                btn(tr("ned.add_bar"), tr("ned.k_add_bar"), ed.add_bar),
-                btn(tr("ned.del_bar"), tr("ned.del_bar_tip"), ed.delete_bar),
-                ]),
-            ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
-                self.chord, self.lyric,
-                ft.Text(tr("ned.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, expand=True)]),
+        self.group_btn = tool(tr("ned.k_group"), lambda e: self.do(self.toggle_group), text="⌈3⌉", bold=True,
+                              label=tr("ned.group"))
+        self.ungroup_btn = tool(tr("ned.k_ungroup"), do(ed.ungroup), icon="x", label=tr("ned.ungroup"))
+        groups = [
+            tool_group(tr("ned.g_insert"), notes + rests),
+            tool_group(tr("ned.g_duration"), figs + [
+                tool(tr("ned.k_dot"), do(ed.dot), glyph=GLYPHS["dot"], width=40, glyph_dy=-10),
+                tool(tr("ned.k_tie"), do(ed.toggle_tie), text="⌒", text_size=18, label=tr("ned.tie")),
+                self.group_btn, self.ungroup_btn]),
+            tool_group(tr("ned.g_pitch"), [
+                tool(tr("ned.k_sharp"), do(lambda: ed.accidental(1)), glyph=GLYPHS["sharp"], width=40, glyph_dy=-6),
+                tool(tr("ned.k_flat"), do(lambda: ed.accidental(-1)), glyph=GLYPHS["flat"], width=40, glyph_dy=-6),
+                tool(tr("ned.k_natural"), do(lambda: ed.accidental(0)), glyph=GLYPHS["natural"], width=40, glyph_dy=-6),
+                tool(tr("ned.k_up"), do(lambda: ed.step(1)), icon="arrow-up", width=40),
+                tool(tr("ned.k_down"), do(lambda: ed.step(-1)), icon="arrow-down", width=40),
+                tool(tr("ned.k_oct_up"), do(lambda: ed.step(7)), icon="chevrons-up", label="8va"),
+                tool(tr("ned.k_oct_down"), do(lambda: ed.step(-7)), icon="chevrons-down", label="8va")]),
+            tool_group(tr("ned.g_edit"), [
+                tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40),
+                tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40),
+                tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40),
+                tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar")),
+                tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar"))]),
         ]
-        return ft.Column(tight=True, spacing=8, controls=rows)
+        fields = ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
+            self.chord, self.lyric,
+            ft.Text(tr("ned.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, expand=True)])
+        return palette_layout(groups, fields)
 
     async def run(self) -> str | None:
         self.fut = asyncio.get_running_loop().create_future()
@@ -269,15 +459,18 @@ class NoteDialog:
         self.original = self.ed.block.write()
         self.draw()
         self.history_buttons()
-        self.page.show_dialog(ft.AlertDialog(
+        dialog = ft.AlertDialog(
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), experimental_badge(), ft.Container(expand=True), self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
-                    self.sheet_box, self.status, palette])),
-            actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)),
-                     ft.FilledButton(tr("ned.apply"), on_click=lambda e: done(True))]))
+                    self.sheet_box,
+                    ft.Row([self.status, self.pager.row], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    palette])),
+            actions_alignment=ft.MainAxisAlignment.END)
+        editor_actions(dialog, self.page, done, lambda: self.ed.block.write() != self.original)
+        self.page.show_dialog(dialog)
         self.page.update()
         ok = await self.fut
         new = self.ed.block.write()

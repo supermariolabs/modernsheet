@@ -100,7 +100,8 @@ def test_i18n_catalog_is_complete():
 def test_i18n_every_key_used_by_the_app_exists():
     import re
     from modernsheet import i18n
-    src = (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text(encoding="utf-8")
+    src = "".join((Path(__file__).resolve().parents[1] / "src" / f).read_text(encoding="utf-8")
+                  for f in ("main.py", "note_editor.py", "chord_editor.py"))
     used = set(re.findall(r'\btr\(\s*"([^"{]+)"', src)) | {f"{k}.{n}" for k in re.findall(r'tr_count\([^,]+,\s*"([^"]+)"', src)
                                                             for n in ("one", "many")}
     used |= {f"sort.{k}" for k in library_sort_keys()} | {f"hint.{c.name}" for c in syntax.directives()
@@ -117,7 +118,8 @@ def test_app_icons_are_bundled_lucide_svgs():
     """Every icon of the app is a Lucide SVG in src/assets/lucide (one style), never a Material icon."""
     import re
     from modernsheet import ui_icons
-    src = (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text(encoding="utf-8")
+    src = "".join((Path(__file__).resolve().parents[1] / "src" / f).read_text(encoding="utf-8")
+                  for f in ("main.py", "note_editor.py", "chord_editor.py"))
     assert "ft.Icons." not in src and "ft.Icon(" not in src
     used = set(re.findall(r'\bic\.(?:icon|button)\(\s*"([a-z0-9-]+)"', src))
     for call in re.findall(r'ic\.set_icon\(([^\n]+(?:\n\s+else[^\n]+)*)', src):   # set_icon(btn, "a" if … else "b")
@@ -638,3 +640,24 @@ def test_visual_editors_redo():
         ced.insert("C")
     ced.undo()
     assert ced.redo()
+
+
+def test_visual_editors_ask_before_discarding_changes():
+    import flet as ft
+    from note_editor import editor_actions
+
+    class Page:
+        def update(self):
+            pass
+    dialog, results, changed = ft.AlertDialog(), [], [False]
+    editor_actions(dialog, Page(), results.append, lambda: changed[0])
+    dialog.actions[0].on_click(None)                 # Cancel without changes: closes at once
+    assert results == [False]
+    changed[0] = True
+    dialog.actions[0].on_click(None)                 # with changes: asks, in place of the buttons
+    assert len(results) == 1 and len(dialog.actions) == 3
+    dialog.actions[1].on_click(None)                 # Keep editing: the buttons come back
+    assert dialog.actions[1].content == "Applica" or len(dialog.actions) == 2
+    dialog.actions[0].on_click(None)
+    dialog.actions[2].on_click(None)                 # Discard changes
+    assert results == [False, False]

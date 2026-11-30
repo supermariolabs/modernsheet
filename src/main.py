@@ -19,6 +19,7 @@ import asyncio
 import math
 import os
 import platform
+import re
 import shutil
 import time
 from datetime import datetime
@@ -1531,7 +1532,9 @@ class App:
                 ft.Container(ft.Row([ft.Container(self.status, expand=True), self.upgrade_btn],
                                     vertical_alignment=ft.CrossAxisAlignment.CENTER),
                              padding=ft.Padding.symmetric(horizontal=12, vertical=4))]))
-        self.pages = ft.ListView(expand=True, spacing=PAGE_GAP, padding=ft.Padding.all(16))
+        self.pages = ft.ListView(expand=True, spacing=PAGE_GAP, padding=ft.Padding.all(16),
+                                 on_scroll=self.on_preview_scroll)
+        self.preview_view = (0.0, 0.0)        # visible part of the preview: scroll offset and height
         self.error_box = ft.Container(visible=False, bgcolor=ft.Colors.RED_50,
                                       padding=ft.Padding.symmetric(horizontal=12, vertical=6))
         # always visible: transposition and the button that opens the display options (closed at first:
@@ -1863,9 +1866,10 @@ class App:
         caret = e.selection.extent_offset
         if self.doc.kind == "chs":
             self.refresh_insert_menu()
+            framed = self.update_frames(redraw=False)
             in_block = self.notes_block() is not None
             in_section = not in_block and self.chord_section() is not None   # in a notes block: only "Notes"
-            if in_block != self.notes_btn.visible or in_section != self.chords_btn.visible:
+            if in_block != self.notes_btn.visible or in_section != self.chords_btn.visible or framed:
                 self.notes_btn.visible, self.chords_btn.visible = in_block, in_section
                 self.page.update()
         if e.cause is None:                   # set by the app (completion accepted, popup navigation)
@@ -2264,13 +2268,14 @@ class App:
         On an engine error the last good preview stays and the error is shown above it."""
         text, semis, opts, base = self.text, self.transpose, dict(self.opts), self.base_dir
         try:
-            dl, title, song_notation = await asyncio.to_thread(self.build, text, semis, opts, base)
+            dl, title, song_notation, bar_lines = await asyncio.to_thread(self.build, text, semis, opts, base)
         except Exception as err:          # keep typing even if the engine chokes on a half-written line
             self.error = f"{type(err).__name__}: {err}"
         else:
             if text != self.text or semis != self.transpose or opts != self.opts:
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
+            self.bar_lines = bar_lines
             if not opts.get("notation_force"):      # until the reader switches: show the song's own choice
                 self.notation_seg.selected = [song_notation or opts["notation"]]
         self.draw()
@@ -2278,7 +2283,13 @@ class App:
     @staticmethod
     def build(text, transpose, opts, base_dir):
         song = parse(text, transpose=transpose, base_dir=base_dir)
-        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation")
+        # the source line of every bar (None for the copies made by {ref}): the preview frames the block
+        # at the caret with them (block_frames)
+        # a bar repeated by {ref} counts as a bar of the {ref} line (third value True), not of its original
+        ref = {id(b): sec.ref_line for sec in song.sections if sec.is_ref for b in sec.bars}
+        bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
+                     for b in song.bars]
+        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), bar_lines
 
     def draw(self):
         """Redraw the preview from the last DisplayList: one canvas per page, scaled to the panel
@@ -2306,10 +2317,104 @@ class App:
                         key=ft.ScrollKey(f"p{i}"),
                         width=pw * self.scale, height=ph * self.scale, bgcolor=ft.Colors.WHITE,
                         shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.25, ft.Colors.BLACK)),
-                        content=cv.Canvas(shapes=page_shapes(self.dl, i, metrics, self.scale),
-                                          width=pw * self.scale, height=ph * self.scale))])
+                        content=ft.Stack([
+                            cv.Canvas(shapes=page_shapes(self.dl, i, metrics, self.scale),
+                                      width=pw * self.scale, height=ph * self.scale),
+                            self.frame_canvas(i, pw * self.scale, ph * self.scale)]))])
                 for i in range(len(self.dl.pages))]
+            self._frame_key = None
+            self.update_frames(redraw=False, scroll=False)
         self.page.update()
+
+    def on_preview_scroll(self, e: ft.OnScrollEvent):
+        self.preview_view = (e.pixels, e.viewport_dimension)
+
+    # ---- the block at the caret, framed in the preview
+    FRAME_COLORS = {"chords": "#1E6FD9", "notes": "#8E44AD", "xml": "#00897B", "ref": "#E67E22"}
+
+    def frame_canvas(self, page: int, w: float, h: float) -> cv.Canvas:
+        if page == 0:
+            self.frame_canvases = []
+        c = cv.Canvas(width=w, height=h)
+        self.frame_canvases.append(c)
+        return c
+
+    def caret_block(self) -> tuple[str, set[int]] | None:
+        """The block the caret is in, as (kind, source lines 1-based): a notes block, a {musicxml} line, or
+        the rows of chords of a section."""
+        if not self.show_editor or self.doc_index != 0 or self.doc.kind != "chs" or self.last_selection is None:
+            return None
+        text = self.text
+        line = text.count("\n", 0, self.insert_caret())
+        nb = notes_edit.find_block(text, line)
+        if nb:
+            return "notes", set(range(nb.start + 1, nb.end + 2))
+        lines = text.splitlines()
+        if line < len(lines) and re.match(r"\s*\{\s*musicxml\s*:", lines[line]):
+            return "xml", {line + 1}
+        if line < len(lines) and re.match(r"\s*\{\s*ref\s*:", lines[line]):
+            return "ref", {line + 1}
+        sec = chords_edit.find_section(text, line)
+        if sec:
+            return "chords", set(range(sec.start + 1, sec.end + 2))
+        return None
+
+    def update_frames(self, redraw: bool = True, scroll: bool = True):
+        """Frame the bars of the block at the caret in the preview: a rounded, see-through box in the colour
+        of the kind of block (one per row of bars), so it is clear where the editing happens."""
+        if not self.dl or not getattr(self, "frame_canvases", None):
+            return False
+        block = self.caret_block()
+        key = (block[0], min(block[1]), max(block[1])) if block else None
+        if key == self._frame_key:
+            return False
+        self._frame_key = key
+        info = getattr(self, "bar_lines", [])
+        bars = set()
+        if block:
+            kind, lines = block
+            for k, it in enumerate(info):
+                if it and it[0] in lines and it[2] == (kind == "ref") and (kind != "chords" or not it[1]):
+                    bars.add(k)
+        rows: dict[tuple[int, float], list[float]] = {}
+        for page, kind, b, _, x0, y0, x1, y1 in self.dl.hits:
+            if kind == "bar" and b in bars:
+                # a row with notes has its chord symbols higher up (over the notes) and more room under it
+                up, down = (32, 14) if info[b][1] else (22, 16)
+                r = rows.setdefault((page, round(y1, 1)), [x0, x1, y0 - down, y1 + up])
+                r[0], r[1] = min(r[0], x0), max(r[1], x1)
+                r[2], r[3] = min(r[2], y0 - down), max(r[3], y1 + up)
+        color = self.FRAME_COLORS.get(block[0], "#1E6FD9") if block else None
+        H, k = self.dl.page_size[1], self.scale
+        for i, c in enumerate(self.frame_canvases):
+            c.shapes = [cv.Rect((x0 - 4) * k, (H - y1) * k, (x1 - x0 + 8) * k, (y1 - y0) * k,
+                                border_radius=8 * k, paint=ft.Paint(color=ft.Colors.with_opacity(0.08, color),
+                                                                     style=ft.PaintingStyle.FILL))
+                        for (page, _), (x0, x1, y0, y1) in rows.items() if page == i] + \
+                       [cv.Rect((x0 - 4) * k, (H - y1) * k, (x1 - x0 + 8) * k, (y1 - y0) * k,
+                                border_radius=8 * k, paint=ft.Paint(color=ft.Colors.with_opacity(0.55, color),
+                                                                     stroke_width=1.5, style=ft.PaintingStyle.STROKE))
+                        for (page, _), (x0, x1, y0, y1) in rows.items() if page == i]
+        if scroll and rows:
+            self.reveal_frames(rows)
+        if redraw:
+            self.page.update()
+        return True
+
+    def reveal_frames(self, rows: dict):
+        """Scroll the preview to the framed block if it is out of sight (a section further down the song)."""
+        H, k = self.dl.page_size[1], self.scale
+        ph = H * k + PAGE_GAP
+        tops = [16 + page * ph + (H - r[3]) * k for (page, _), r in rows.items()]
+        bottoms = [16 + page * ph + (H - r[2]) * k for (page, _), r in rows.items()]
+        top, bottom = min(tops), max(bottoms)
+        at, height = self.preview_view
+        if not height:
+            height = (self.page.height or 800) - 120
+        if top >= at and bottom <= at + height:
+            return
+        target = max(0.0, top - 40)
+        self.run(self.pages.scroll_to(offset=target, duration=250))
 
     def draw_warnings(self):
         items = [ft.Text(f"ℹ {n}", size=12, color=ft.Colors.BLUE_GREY_700) for n in self.notes]
