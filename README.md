@@ -145,38 +145,11 @@ site/  docs/          sorgenti del sito (Markdown, it/en) e sito generato per Gi
 pytest                                   # test di regressione: devono passare sempre
 python tools/build_site.py               # rigenera il sito in docs/ da site/
 python tools/make_icons.py               # rigenera le icone da "MS icon.jpeg"
-tools/publish_github.sh                  # prepara la pubblicazione (vedi sotto)
+tools/publish_github.sh                  # prepara la pubblicazione sul ramo github
 MODERNSHEET_LIBRARY=/una/cartella flet run   # app su una cartella di brani a scelta
 ```
 
 In VS Code: *Python: Select Interpreter* → `.venv`; le configurazioni di avvio sono in `.vscode/launch.json`, i test nel pannello *Testing*. Le regole del progetto (spec e codice allineati, esempi, test, PDF rigenerati) sono in [`CLAUDE.md`](CLAUDE.md).
-
-### Pubblicazione su GitHub
-
-Lo sviluppo avviene sul ramo locale `main`, che non viene pubblicato. Su GitHub va il ramo `github`: ogni pubblicazione è un solo commit con i file di `main` in quel momento.
-
-```
-tools/publish_github.sh "Modern Sheet 0.36.0"    # nuovo commit su github con i file di main + etichetta v0.36.0
-git push origin github:main v0.36.0               # pubblica; l'etichetta fa partire le build desktop
-```
-
-Un'etichetta `v…` fa partire `.github/workflows/release.yml`: GitHub compila l'app per macOS (universale), Windows e Linux e la allega a una *Release*; la pagina [Download](https://modernsheet.app/it/download/) del sito punta sempre all'ultima. Per avere Google Drive nelle app compilate, copia il contenuto di `src/google_client.json` nel secret del repository **`GOOGLE_CLIENT_JSON`** (*Settings › Secrets and variables › Actions*).
-
-### Google Drive: configurazione (una volta sola)
-
-L'app usa un client OAuth del **tuo** progetto Google Cloud. Il file con le credenziali non va in git (`src/google_client.json` è in `.gitignore`, ma viene incluso nei pacchetti di `flet build`).
-
-1. Su <https://console.cloud.google.com> crea un progetto (es. "Modern Sheet").
-2. *API e servizi › Libreria*: abilita **Google Drive API**.
-3. **Schermata di consenso** (*Google Auth Platform*, <https://console.cloud.google.com/auth/overview>):
-   - *Inizia*: nome dell'app, e-mail di supporto, pubblico **Esterno**, e-mail di contatto;
-   - *Accesso ai dati › Aggiungi o rimuovi ambiti*: `.../auth/drive.file`;
-   - *Branding*: home page `https://modernsheet.app`, informativa sulla privacy `https://modernsheet.app/it/privacy/` (necessarie anche per mostrare il logo);
-   - *Pubblico › Pubblica app*: **In produzione** (in "Test" i token scadono dopo 7 giorni). `drive.file` non è un ambito sensibile.
-4. *Client › Crea client*: tipo **TV e dispositivi con input limitato**; salva il JSON come `src/google_client.json` (oppure imposta `MODERNSHEET_GOOGLE_CLIENT_ID` e `MODERNSHEET_GOOGLE_CLIENT_SECRET`).
-5. Nell'app: *Impostazioni › Sincronizzazione › Google Drive › Collega*.
-
-L'app crea nel Drive la cartella **Modern Sheet** (il nome si cambia nelle impostazioni) e vede solo i file che crea lei.
 
 ## Licenza
 
