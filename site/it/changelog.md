@@ -12,6 +12,16 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.57.1 — 30 novembre 2026 {#v0.57.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.57.1) · app per macOS, Windows, Linux e Android
+
+- Editor degli accordi e delle note: **Annulla** e **Ripristina** in alto a destra (anche ⌘Z e ⌘⇧Z / Ctrl+Y); niente
+  più testi sopra lo spartito, che usa lo spazio guadagnato e si adatta all'altezza della finestra per stare tutto
+  senza scorrere. Restano sperimentali.
+- Libreria: nelle schede delle cartelle il menu ⋮ sta nell'angolo, così il numero dei brani non tocca più il bordo
+  in basso sul telefono.
+
 ## 0.57.0 — 30 novembre 2026 {#v0.57.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.57.0) · app per macOS, Windows, Linux e Android

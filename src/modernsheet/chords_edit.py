@@ -377,17 +377,30 @@ class Editor:
         self.sec = section
         self.cur = Cursor(min(bar, max(len(section.bars) - 1, 0)), 0)
         self.history: list[tuple[Section, Cursor]] = []
+        self.future: list = []                  # undone changes, for redo
+        self.dropped: list = []
         self.dur: str | None = None             # duration for new chords (None = auto)
 
     # -- helpers ----------------------------------------------------------------
     def snapshot(self) -> None:
+        """Remember the state before a change (for undo); a new change drops what could be redone."""
         self.history.append((copy.deepcopy(self.sec), Cursor(self.cur.bar, self.cur.index)))
         del self.history[:-100]
+        self.dropped, self.future = self.future, []
 
     def undo(self) -> bool:
         if not self.history:
             return False
+        self.future.append((self.sec, self.cur))
         self.sec, self.cur = self.history.pop()
+        return True
+
+    def redo(self) -> bool:
+        """Do again the change undone last."""
+        if not self.future:
+            return False
+        self.history.append((self.sec, self.cur))
+        self.sec, self.cur = self.future.pop()
         return True
 
     def rbar(self, k: int | None = None, write: bool = False) -> RBar | None:
@@ -454,6 +467,7 @@ class Editor:
             fn(rb)
         except Locked:
             self.history.pop()
+            self.future = self.dropped          # nothing changed: what could be redone still can
             raise
         self.sec.refresh()
         self.cur.bar = min(self.cur.bar, len(self.sec.bars) - 1)

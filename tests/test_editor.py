@@ -616,3 +616,25 @@ def test_chord_editor_implicit_rows_and_locked_bars():
     ed.cur = ce.Cursor(0, 1)
     ed.set_duration("4")
     assert ed.fill(0) == 1
+
+
+def test_visual_editors_redo():
+    from modernsheet import notes_edit as ne
+    ed = ne.Editor(ne.Block.read("| |", "C"))
+    for s in "CDE":
+        ed.note(s)
+    ed.undo()
+    ed.undo()
+    assert ed.redo() and len(ed.block.measures[0].events) == 2
+    ed.note("G")                                   # a new change drops what could be redone
+    assert not ed.redo() and len(ed.block.measures[0].events) == 3
+    sec, _ = _sec()
+    ced = ce.Editor(sec, bar=2)
+    ced.insert("Dm")
+    ced.undo()
+    assert ced.count() == 0 and ced.redo() and ced.count() == 1
+    ced.cur = ce.Cursor(7, 0)
+    with pytest.raises(ce.Locked):                 # a refused change keeps the redo history
+        ced.insert("C")
+    ced.undo()
+    assert ced.redo()

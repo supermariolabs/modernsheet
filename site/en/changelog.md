@@ -12,6 +12,16 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.57.1 — 30 November 2026 {#v0.57.1}
+
+[GitHub release]({{repo}}/releases/tag/v0.57.1) · apps for macOS, Windows, Linux and Android
+
+- Chord and note editors: **Undo** and **Redo** at the top right (also ⌘Z and ⌘⇧Z / Ctrl+Y); no more text above the
+  sheet, which uses the room gained and fits the height of the window, so everything shows without scrolling. They
+  are still experimental.
+- Library: on folder cards the ⋮ menu sits in the corner, so the number of songs no longer touches the bottom edge
+  on phones.
+
 ## 0.57.0 — 30 November 2026 {#v0.57.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.57.0) · apps for macOS, Windows, Linux and Android

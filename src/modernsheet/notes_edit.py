@@ -308,16 +308,29 @@ class Editor:
         self.cur = Cursor(0, len(block.measures[0].events))
         self.fig, self.dots = 4, 0
         self.history: list[tuple[Block, Cursor]] = []
+        self.future: list = []                  # undone changes, for redo
+        self.dropped: list = []
 
     # -- helpers ----------------------------------------------------------------
     def snapshot(self) -> None:
+        """Remember the state before a change (for undo); a new change drops what could be redone."""
         self.history.append((copy.deepcopy(self.block), Cursor(self.cur.bar, self.cur.index)))
         del self.history[:-200]
+        self.dropped, self.future = self.future, []
 
     def undo(self) -> bool:
         if not self.history:
             return False
+        self.future.append((self.block, self.cur))
         self.block, self.cur = self.history.pop()
+        return True
+
+    def redo(self) -> bool:
+        """Do again the change undone last."""
+        if not self.future:
+            return False
+        self.history.append((self.block, self.cur))
+        self.block, self.cur = self.future.pop()
         return True
 
     @property

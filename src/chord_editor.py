@@ -22,6 +22,8 @@ from modernsheet.theory import note_name
 from note_editor import experimental_badge
 
 SCALE = 1.35
+MIN_SCALE = 0.9
+RESERVED = 450                   # px of the dialog that are not the sheet (title, palette, fields, buttons)
 SELECT = "#1E6FD9"
 QUALITIES = ["", "m", "7", "maj7", "m7", "m7b5", "dim", "dim7", "aug", "sus4", "6", "m6", "9", "7b9", "13"]
 DURATIONS = [None, "0.5", "1", "1.5", "2", "3", "4"]
@@ -57,6 +59,8 @@ class ChordDialog:
                 ft.GestureDetector(on_tap_down=self.tap, mouse_cursor=ft.MouseCursor.CLICK,
                                    content=ft.Stack([self.sheet, self.overlay]))]))
         self.status = ft.Text("", size=12)
+        self.undo_btn = ic.button("undo-2", tr("ned.k_undo"), lambda e: self.do(self.ed.undo))
+        self.redo_btn = ic.button("redo-2", tr("ned.k_redo"), lambda e: self.do(self.ed.redo))
 
         def field(label, width, on_submit):
             return ft.TextField(label=label, dense=True, width=width, autocorrect=False, smart_quotes_type=False,
@@ -77,19 +81,25 @@ class ChordDialog:
     # ---- drawing
     def draw(self):
         sec = self.ed.sec
-        wpt = self.width / SCALE
-        lay = FragmentLayout(sec.song, width=wpt, theme=self.opts.get("theme", "realbook"),
-                             chord_symbols=self.opts.get("chord_symbols", "text"), note_names=self.names,
-                             bars_per_line=self.opts.get("bars_per_line", 4), bar_width=self.opts.get("bar_width", "uniform"),
-                             notation="staff", notation_force=True)
-        dl = lay.run()
-        h = max(80.0, lay.used * SCALE)
+        avail = max(150.0, (self.page.height or 800) - RESERVED)
+        scale = SCALE
+        for _ in range(3):                      # smaller until the sheet fits without scrolling (not below MIN_SCALE)
+            wpt = self.width / scale
+            lay = FragmentLayout(sec.song, width=wpt, theme=self.opts.get("theme", "realbook"),
+                                 chord_symbols=self.opts.get("chord_symbols", "text"), note_names=self.names,
+                                 bars_per_line=self.opts.get("bars_per_line", 4), bar_width=self.opts.get("bar_width", "uniform"),
+                                 notation="staff", notation_force=True)
+            dl = lay.run()
+            if lay.used * scale <= avail or scale <= MIN_SCALE:
+                break
+            scale = max(MIN_SCALE, scale * avail / (lay.used * scale) * 0.98)
+        h = max(80.0, lay.used * scale)
         metrics = registry(self.opts.get("theme", "realbook"))
-        self.sheet.shapes = page_shapes(dl, 0, metrics, SCALE)
-        self.hits = screen_hits(dl, 0, SCALE)
+        self.sheet.shapes = page_shapes(dl, 0, metrics, scale)
+        self.hits = screen_hits(dl, 0, scale)
         for c in (self.sheet, self.overlay):
             c.height = h
-        self.sheet_box.height = min(h + 2, 420)
+        self.sheet_box.height = min(h + 2, avail)        # scrolls only if even MIN_SCALE does not fit
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
         for b, (x, y, w, hh) in bars.items():
@@ -138,18 +148,22 @@ class ChordDialog:
             v = getattr(c, m) if c else False
             btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if v else None
 
+    def history_buttons(self):
+        """Undo / redo in the title, enabled when there is something to undo / redo."""
+        ic.set_enabled(self.undo_btn, bool(self.ed.history))
+        ic.set_enabled(self.redo_btn, bool(self.ed.future))
+
     def refresh(self):
         self.draw()
+        self.history_buttons()
         self.page.update()
 
     def do(self, action):
-        before = len(self.ed.history)
         self.message = ""
         try:
             action()
         except ce.Locked as err:
             self.message = tr("ced.locked", what=str(err))
-        self.changed = self.changed or len(self.ed.history) != before
         self.refresh()
 
     # ---- chord names from the palette
@@ -209,8 +223,8 @@ class ChordDialog:
         up = k.upper() if len(k) == 1 else k
         ed = self.ed
         if e.meta or e.ctrl:
-            if up == "Z":
-                self.do(ed.undo)
+            if up == "Z" or (up == "Y" and e.ctrl):
+                self.do(ed.redo if e.shift or up == "Y" else ed.undo)
                 return True
             return False
         if len(up) == 1 and up in "ABCDEFG" and not e.shift:
@@ -273,7 +287,7 @@ class ChordDialog:
                 btn("|:", tr("ced.repeat_start"), ed.repeat_start, width=44),
                 btn(":|", tr("ced.repeat_end"), ed.repeat_end, width=44),
                 btn("||", tr("ced.double_bar"), ed.double_bar, width=44),
-                btn(tr("ned.undo"), tr("ned.k_undo"), ed.undo)]),
+                ]),
             ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
                 self.name, self.note, self.lyric,
                 ft.Text(tr("ced.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, width=260)]),
@@ -288,22 +302,20 @@ class ChordDialog:
                 self.fut.set_result(ok)
 
         palette = self.palette()
+        self.original = self.ed.sec.text()
         self.draw()
+        self.history_buttons()
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", 22, ft.Colors.PRIMARY), ft.Text(tr("ced.title", label=self.ed.sec.label)),
-                experimental_badge()]),
+                experimental_badge(), ft.Container(expand=True), self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
-                    ft.Container(
-                        bgcolor=ft.Colors.AMBER_50, border_radius=6, padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                        border=ft.Border.all(1, ft.Colors.AMBER_200),
-                        content=ft.Text(tr("ced.experimental_note"), size=12, color=ft.Colors.BROWN_800)),
-                    ft.Text(tr("ced.help"), size=12, color=ft.Colors.BLUE_GREY_700),
                     self.sheet_box, self.status, palette])),
             actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)),
                      ft.FilledButton(tr("ned.apply"), on_click=lambda e: done(True))]))
         self.page.update()
         ok = await self.fut
-        return self.ed.sec.text() if ok and self.changed else None
+        new = self.ed.sec.text()
+        return new if ok and new != self.original else None

@@ -120,7 +120,7 @@ def default_library(data: str | None = None) -> Path:
 CARD_MAX_W = 300
 CARD_H = 236                  # fixed card height: the grid ratio follows the actual card width (draw_library)
 CARD_GAP = 10
-FOLDER_H = 112
+FOLDER_H = 124
 SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save
 FOLDER_COLOR = ft.Colors.AMBER_800             # folder icons (cards and list)
 CARD_TITLE_BG = "#0066CC"     # same blue as the section boxes of the sheet
@@ -1038,17 +1038,22 @@ class App:
                                  content=ft.Column(spacing=5, controls=rows))])))
 
     def folder_card(self, name: str, count: int, path: Path) -> ft.Control:
+        """A folder of the library: icon, name (up to two lines) and number of songs; the ⋮ menu sits in
+        the top right corner over the content, so it does not take a row of its own (on phones the count
+        ended up against the bottom edge)."""
         sub = tr_count(count, "songs")
         return ft.Card(
             elevation=0, margin=0, bgcolor=ft.Colors.AMBER_50, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=ft.Container(
-                padding=ft.Padding.all(14), ink=True, on_click=lambda e: self.go(path),
-                content=ft.Column(spacing=6, controls=[
-                    ft.Row(alignment=ft.MainAxisAlignment.SPACE_BETWEEN, controls=[
-                        ic.icon("folder", 30, FOLDER_COLOR), self.folder_menu(path)]),
-                    ft.Text(name, size=16, weight=ft.FontWeight.W_600, max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS),
-                    ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])))
+            content=ft.Stack(controls=[
+                ft.Container(
+                    padding=ft.Padding.only(left=14, right=14, top=12, bottom=12), ink=True,
+                    on_click=lambda e: self.go(path), expand=True,
+                    content=ft.Column(spacing=5, controls=[
+                        ic.icon("folder", 30, FOLDER_COLOR),
+                        ft.Container(ft.Text(name, size=16, weight=ft.FontWeight.W_600, max_lines=2,
+                                             overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
+                        ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])),
+                ft.Container(self.folder_menu(path), right=0, top=0)]))
 
     def tag_chip(self, tag: str) -> ft.Control:
         return ft.Container(

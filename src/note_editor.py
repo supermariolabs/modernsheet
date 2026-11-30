@@ -21,6 +21,8 @@ from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
 
 SCALE = 1.45                     # pixels per point: the notes drawn larger than in the preview
+MIN_SCALE = 0.9
+RESERVED = 400                   # px of the dialog that are not the sheet (title, palette, fields, buttons)
 SELECT = "#1E6FD9"
 FIGS = [(1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "6"), (32, "3")]   # figure, key
 DIGIT_FIG = {k: f for f, k in FIGS}
@@ -55,6 +57,8 @@ class NoteDialog:
                 ft.GestureDetector(on_tap_down=self.tap, mouse_cursor=ft.MouseCursor.CLICK,
                                    content=ft.Stack([self.sheet, self.overlay]))]))
         self.status = ft.Text("", size=12)
+        self.undo_btn = ic.button("undo-2", tr("ned.k_undo"), lambda e: self.do(self.ed.undo))
+        self.redo_btn = ic.button("redo-2", tr("ned.k_redo"), lambda e: self.do(self.ed.redo))
         self.chord = ft.TextField(label=tr("ned.chord"), dense=True, width=150, autocorrect=False,
                                   smart_quotes_type=False, smart_dashes_type=False,
                                   on_focus=self.focus_in, on_blur=self.focus_out,
@@ -80,17 +84,24 @@ class NoteDialog:
         song = parse(block.preview_source())
         wpt = self.width / SCALE
         bpl = max(1, min(4, int(wpt // 150)))
-        lay = FragmentLayout(song, width=wpt, bars_per_line=bpl, theme=self.opts.get("theme", "realbook"),
-                             chord_symbols=self.opts.get("chord_symbols", "text"), note_names=self.names,
-                             notation="staff", notation_force=True)
-        dl = lay.run()
-        h = max(80.0, lay.used * SCALE)
+        avail = max(150.0, (self.page.height or 800) - RESERVED)
+        scale = SCALE
+        for _ in range(3):                      # smaller until the sheet fits without scrolling (not below MIN_SCALE)
+            wpt = self.width / scale
+            lay = FragmentLayout(song, width=wpt, bars_per_line=bpl, theme=self.opts.get("theme", "realbook"),
+                                 chord_symbols=self.opts.get("chord_symbols", "text"), note_names=self.names,
+                                 notation="staff", notation_force=True)
+            dl = lay.run()
+            if lay.used * scale <= avail or scale <= MIN_SCALE:
+                break
+            scale = max(MIN_SCALE, scale * avail / (lay.used * scale) * 0.98)
+        h = max(80.0, lay.used * scale)
         metrics = registry(self.opts.get("theme", "realbook"))
-        self.sheet.shapes = page_shapes(dl, 0, metrics, SCALE)
-        self.hits = screen_hits(dl, 0, SCALE)
+        self.sheet.shapes = page_shapes(dl, 0, metrics, scale)
+        self.hits = screen_hits(dl, 0, scale)
         for c in (self.sheet, self.overlay):
             c.height = h
-        self.sheet_box.height = min(h + 2, 380)        # a long block scrolls
+        self.sheet_box.height = min(h + 2, avail)        # scrolls only if even MIN_SCALE does not fit
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
         for b, (x, y, w, hh) in bars.items():
@@ -128,14 +139,18 @@ class NoteDialog:
             on = (ev.fig if ev and not ev.bar_rest else self.ed.fig) == f
             btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else None
 
+    def history_buttons(self):
+        """Undo / redo in the title, enabled when there is something to undo / redo."""
+        ic.set_enabled(self.undo_btn, bool(self.ed.history))
+        ic.set_enabled(self.redo_btn, bool(self.ed.future))
+
     def refresh(self):
         self.draw()
+        self.history_buttons()
         self.page.update()
 
     def do(self, action):
-        before = len(self.ed.history)
         action()
-        self.changed = self.changed or len(self.ed.history) != before
         self.refresh()
 
     # ---- clicks on the sheet
@@ -168,8 +183,8 @@ class NoteDialog:
         up = k.upper() if len(k) == 1 else k
         ed = self.ed
         if (e.meta or e.ctrl):
-            if up == "Z":
-                self.do(ed.undo)
+            if up == "Z" or (up == "Y" and e.ctrl):
+                self.do(ed.redo if e.shift or up == "Y" else ed.undo)
                 return True
             return False
         acts = {
@@ -235,7 +250,7 @@ class NoteDialog:
                 btn("⌫", tr("ned.k_delete"), ed.backspace, width=40),
                 btn(tr("ned.add_bar"), tr("ned.k_add_bar"), ed.add_bar),
                 btn(tr("ned.del_bar"), tr("ned.del_bar_tip"), ed.delete_bar),
-                btn(tr("ned.undo"), tr("ned.k_undo"), ed.undo)]),
+                ]),
             ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
                 self.chord, self.lyric,
                 ft.Text(tr("ned.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, expand=True)]),
@@ -251,21 +266,19 @@ class NoteDialog:
                 self.fut.set_result(ok)
 
         palette = self.palette()
+        self.original = self.ed.block.write()
         self.draw()
+        self.history_buttons()
         self.page.show_dialog(ft.AlertDialog(
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), experimental_badge()]),
+                ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), experimental_badge(), ft.Container(expand=True), self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
-                    ft.Container(
-                        bgcolor=ft.Colors.AMBER_50, border_radius=6, padding=ft.Padding.symmetric(horizontal=10, vertical=6),
-                        border=ft.Border.all(1, ft.Colors.AMBER_200),
-                        content=ft.Text(tr("ned.experimental_note"), size=12, color=ft.Colors.BROWN_800)),
-                    ft.Text(tr("ned.help"), size=12, color=ft.Colors.BLUE_GREY_700),
                     self.sheet_box, self.status, palette])),
             actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)),
                      ft.FilledButton(tr("ned.apply"), on_click=lambda e: done(True))]))
         self.page.update()
         ok = await self.fut
-        return self.ed.block.write() if ok and self.changed else None
+        new = self.ed.block.write()
+        return new if ok and new != self.original else None
