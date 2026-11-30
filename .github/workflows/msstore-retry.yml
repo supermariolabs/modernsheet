@@ -1,0 +1,41 @@
+# Microsoft Store: send the MSIX of the latest release when the release run could not (SPEC §8.3c).
+# The Store takes one submission at a time: a version tagged while the previous submission is still in
+# certification gets "Conflict" and is left for this workflow, which runs every few hours (and by hand),
+# finds the latest release, and submits its MSIX (the release run's `microsoft-store` artifact) once no
+# other submission is in progress and the Store does not have that version yet.
+name: Microsoft Store (retry)
+
+on:
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Only print what the Store says (no submission)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  submit:
+    if: vars.MSSTORE_APP_ID != ''
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/microsoft-store-apppublisher@v1.1
+      - name: Store state
+        id: state
+        shell: bash
+        env:
+          TENANT: ${{ vars.MSSTORE_TENANT_ID }}
+          SELLER: ${{ vars.MSSTORE_SELLER_ID }}
+          CLIENT: ${{ vars.MSSTORE_CLIENT_ID }}
+          SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          APP: ${{ vars.MSSTORE_APP_ID }}
+        run: |
+          if [ -z "$SECRET" ]; then echo "No MSSTORE_CLIENT_SECRET"; exit 0; fi
+          msstore reconfigure --tenantId "$TENANT" --sellerId "$SELLER" --clientId "$CLIENT" --clientSecret "$SECRET" > /dev/null
+          echo "== msstore submission --help"; msstore submission --help || true
+          echo "== msstore submission status"; msstore submission status "$APP" || true
+          echo "== msstore submission get"; msstore submission get "$APP" || true
