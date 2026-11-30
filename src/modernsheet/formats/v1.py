@@ -35,11 +35,12 @@ TOKEN_RE = re.compile(
     r"|[^\[\]{}|:]+|:"           # lyrics
 )
 DIRECTIVE_LINE_RE = re.compile(r"^\{([^}]*)\}$")
+SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # view sizes, % of the theme's (SPEC §2.2)
 META_KEYS = {"title", "subtitle", "artist", "composer", "tempo", "capo", "bar_width", "row_spacing", "label_colors",
-             "section_colors"}
+             "section_colors", *SIZE_KEYS}
 # directives that describe the whole song: they belong in the header, before the first section
 SONG_ONLY = {"title", "subtitle", "artist", "composer", "tempo", "capo", "row_spacing", "label_colors",
-             "section_colors", "tuning"}
+             "section_colors", "tuning", *SIZE_KEYS}
 HALF = 0.5
 START_MARKS = ("segno", "coda")                  # signs at the start of the next bar
 END_MARKS = ("to_coda", "fine", "dc", "ds")      # instructions at the end of the current bar
@@ -91,6 +92,18 @@ def escape_line(line: str) -> str:
 def unescape(text: str) -> str:
     """Placeholders back to the characters they stand for."""
     return "".join(_UNESC.get(c, c) for c in text) if text else text
+
+
+def size_percent(value: str) -> int | None:
+    """A view size ({staff_size: 120%}): the percentage, also written without % or as a factor (1.2);
+    None if it is not a number between 50 and 200 %."""
+    v = value.strip().rstrip("%").strip().replace(",", ".")
+    try:
+        f = float(v)
+    except ValueError:
+        return None
+    pct = round(f * 100) if f <= 3 and "%" not in value and "." in v else round(f)
+    return pct if 50 <= pct <= 200 else None
 
 
 def section_directive(name: str) -> bool:
@@ -335,6 +348,12 @@ class Parser:
             self.close_volta("hook" if how in ("hook", "closed", "chiusa") else "open")
         elif name == "row_spacing" and row_spacing_factor(value) is None:
             self.warn(f"row_spacing '{value}': expected compact, normal, wide, extra or a percentage (50%-300%)")
+        elif name in SIZE_KEYS:
+            pct = size_percent(value)
+            if pct is None:
+                self.warn(f"{name} '{value}': expected a percentage between 50% and 200% (e.g. 120%)")
+            else:
+                self.song.meta[name] = pct
         elif name in META_KEYS:
             self.song.meta[name] = value
         elif name == "start_of_notes":

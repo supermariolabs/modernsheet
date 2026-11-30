@@ -169,7 +169,7 @@ def context(text: str, caret: int) -> Context:
 # ---------------------------------------------------------------- header directives
 
 HEADER = ["title", "subtitle", "artist", "composer", "key", "time", "tempo", "capo", "tuning", "notation",
-          "row_spacing", "tags"]
+          "row_spacing", "staff_size", "chord_size", "lyric_size", "note_size", "tags"]
 _HEADER_ANCHORS = set(HEADER) | {"format", "created", "modified", "bar_width", "row_spacing", "bars_per_line",
                                  "label_colors", "section_colors"}
 

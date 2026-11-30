@@ -19,7 +19,8 @@ def test_settings_roundtrip_and_validation():
                  notation="both", chord_symbols="jazz", label_colors="by_type")
     assert Settings.from_json(s.to_json()) == s
     assert s.layout_options() == dict(theme="clean", bar_width="fit", row_spacing="wide", notation="both",
-                                      chord_symbols="jazz", note_names="letters", label_colors="by_type")
+                                      chord_symbols="jazz", note_names="letters", label_colors="by_type",
+                                      staff_size=100, chord_size=100, lyric_size=100, note_size=100)
     bad = Settings.from_json('{"theme": "neon", "row_spacing": "huge", "pdf_dir": 3, "library_root": "  ", "extra": 1}')
     assert bad == Settings()
     assert Settings.from_json(None) == Settings() == Settings.from_json("not json") == Settings.from_json("[1]")
@@ -661,3 +662,21 @@ def test_visual_editors_ask_before_discarding_changes():
     dialog.actions[0].on_click(None)
     dialog.actions[2].on_click(None)                 # Discard changes
     assert results == [False, False]
+
+
+def test_settings_sizes():
+    """The Aspect panel's sizes: percentages kept between 60 and 180, row spacing also as a percentage."""
+    s = Settings.from_json('{"staff_size": 130, "chord_size": 999, "lyric_size": true, "note_size": "x",'
+                           ' "row_spacing": "120%"}')
+    assert (s.staff_size, s.chord_size, s.lyric_size, s.note_size, s.row_spacing) == (130, 180, 100, 100, "120%")
+    assert Settings.from_json('{"row_spacing": "huge"}').row_spacing == "normal"
+
+
+def test_header_size_directives():
+    """Aspect › Save in the song: the sizes go into the header (100 % removes them)."""
+    from modernsheet import blocks
+    src = "{title: T}\n{key: C}\n{chord_size: 110%}\n\n{start_of_verse}\n| [C] |\n{end_of_verse}\n"
+    new, _ = blocks.update_header(src, {"staff_size": "120%", "chord_size": "", "lyric_size": "", "note_size": "",
+                                        "row_spacing": "wide"})
+    assert "{staff_size: 120%}" in new and "{row_spacing: wide}" in new and "chord_size" not in new
+    assert parse(new).warnings == []

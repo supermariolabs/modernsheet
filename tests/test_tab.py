@@ -129,3 +129,14 @@ def test_tab_phase2_layout_and_musicxml(tmp_path):
     assert (n.string, n.fret) == (2, 12)                                 # D5 on the D string, as the file says
     block = notes_mod.to_notes_text([dict(notes=[n], harmonies=[], length=4)], "F")
     assert "~4" in block
+
+
+def test_tab_follows_staff_size():
+    """The tablature grows with the staff (staff_size): line spacing, gap from the staff, row height."""
+    from modernsheet import parse
+    from modernsheet.layout import Layout
+    song = (EX / "riff_per_chitarra.chs").read_text(encoding="utf-8")
+    small = Layout(parse(song, base_dir=EX), notation="both")
+    big = Layout(parse(song, base_dir=EX), notation="both", staff_size=150)
+    assert big.TAB_SP == small.TAB_SP * 1.5 and big.TAB_H == small.TAB_H * 1.5 and big.TAB_GAP == small.TAB_GAP * 1.5
+    assert Layout.TAB_SP == 6.0                      # the class default is untouched

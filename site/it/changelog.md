@@ -12,6 +12,21 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.59.0 — 30 novembre 2026 {#v0.59.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.59.0) · app per macOS, Windows, Linux e Android
+
+**Dimensioni a piacere**
+
+- Si regolano con − e + le dimensioni di **pentagramma** (e note, tablatura compresa), **accordi**, **testo**,
+  **annotazioni** e lo **spazio fra le righe**, dal 60% al 180%; le righe crescono con quello che contengono, così
+  non si toccano.
+- Per **tutti i brani** nelle Impostazioni; per **un brano** con le nuove direttive nell'intestazione
+  (`{staff_size: 120%}`, `{chord_size: …}`, `{lyric_size: …}`, `{note_size: …}`), che valgono sopra le impostazioni.
+- Nel pannello **Aspetto** le dimensioni si provano sul brano aperto; **Salva nel brano** le scrive
+  nell'intestazione, così il brano si apre sempre così, anche sugli altri dispositivi.
+- Le stesse opzioni dalla riga di comando: `--staff-size`, `--chord-size`, `--lyric-size`, `--note-size`.
+
 ## 0.58.0 — 30 novembre 2026 {#v0.58.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.58.0) · app per macOS, Windows, Linux e Android

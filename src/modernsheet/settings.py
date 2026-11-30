@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import asdict, dataclass, fields
 
 def env(name: str) -> str | None:
@@ -13,7 +14,10 @@ def env(name: str) -> str | None:
     return os.environ.get(f"MODERNSHEET_{name}") or os.environ.get(f"CHORDSHEET_{name}")
 
 
-LAYOUT_KEYS = ("theme", "bar_width", "row_spacing", "notation", "chord_symbols", "note_names", "label_colors")
+LAYOUT_KEYS = ("theme", "bar_width", "row_spacing", "notation", "chord_symbols", "note_names", "label_colors",
+               "staff_size", "chord_size", "lyric_size", "note_size")
+SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # percentages of the theme's sizes
+SIZE_RANGE = (60, 180)
 CHOICES = {
     "theme": ("realbook", "clean"),
     "bar_width": ("uniform", "fit"),
@@ -40,6 +44,10 @@ class Settings:
     chord_symbols: str = "text"
     note_names: str = "letters"         # chord names on the sheet: letters (C D E) or italian (Do Re Mi)
     label_colors: str = "theme"
+    staff_size: int = 100               # staff and notes, % (the Aspect panel's sizes, SPEC §4.2)
+    chord_size: int = 100               # chord symbols, %
+    lyric_size: int = 100               # lyrics, %
+    note_size: int = 100                # annotations and {text} lines, %
     library_view: str = "cards"         # library screen: cards or list
     sort_by: str = "title"
     sort_desc: bool = False
@@ -69,8 +77,13 @@ class Settings:
         for f in fields(cls):
             v = data.get(f.name)
             if f.name in CHOICES:
-                if v in CHOICES[f.name]:
+                # row spacing: one of the names, or a percentage set with the Aspect panel ("120%")
+                if v in CHOICES[f.name] or (f.name == "row_spacing" and isinstance(v, str)
+                                            and re.fullmatch(r"\d{2,3}%", v)):
                     setattr(s, f.name, v)
+            elif f.name in SIZE_KEYS:
+                if isinstance(v, int) and not isinstance(v, bool):
+                    setattr(s, f.name, max(SIZE_RANGE[0], min(SIZE_RANGE[1], v)))
             elif f.type in (bool, "bool"):
                 if isinstance(v, bool):
                     setattr(s, f.name, v)

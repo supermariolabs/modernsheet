@@ -623,3 +623,36 @@ def test_fragment_layout_draws_a_window_of_rows():
         assert lay.used <= lay.max_used
         heights.add(round(lay.max_used, 3))
     assert len(heights) == 1
+
+
+def test_layout_sizes():
+    """Bigger staff, chords, lyrics and annotations: larger glyphs and taller rows, never overlapping rows."""
+    from modernsheet import layout, parse
+    src = (EX / "demo.chs").read_text(encoding="utf-8")
+    sizes = {}
+    for k in (80, 100, 140):
+        dl = layout(parse(src, base_dir=EX), staff_size=k, chord_size=k, lyric_size=k, note_size=k)
+        chords = [op[5] for page in dl.pages for op in page if op[0] == "text" and op[3] in ("A", "B", "C", "D", "E", "F", "G")]
+        bars = [h for h in dl.hits if h[1] == "bar"]
+        sizes[k] = (max(chords), len(dl.pages), bars[0][7] - bars[0][5])
+    assert sizes[80][0] < sizes[100][0] < sizes[140][0]          # chord symbols
+    assert sizes[80][2] < sizes[100][2] < sizes[140][2]          # staff height
+    assert sizes[140][1] >= sizes[100][1] >= sizes[80][1]        # pages
+
+
+def test_song_view_sizes():
+    """{staff_size} {chord_size} {lyric_size} {note_size}: the song's sizes win over the options (preferences),
+    view_force (the Aspect panel) wins over the song; invalid values warn."""
+    from modernsheet import layout, parse
+    from modernsheet.layout import Layout
+    body = "{start_of_verse}\n| [C] | [G] |\n{end_of_verse}\n"
+    s = parse("{staff_size: 120%}\n{chord_size: 1.3}\n{lyric_size: 90}\n{note_size: 400%}\n" + body)
+    assert (s.meta["staff_size"], s.meta["chord_size"], s.meta["lyric_size"]) == (120, 130, 90)
+    assert "note_size" not in s.meta and len(s.warnings) == 1 and "note_size" in s.warnings[0]
+    base = Layout(parse(body)).th.chord_size
+    assert Layout(s, chord_size=100).th.chord_size == base * 1.3              # the song's
+    assert Layout(s, chord_size=80, view_force=True).th.chord_size == base * 0.8   # the panel's
+    assert Layout(parse(body), chord_size=80).th.chord_size == base * 0.8     # the preferences'
+    wide = parse("{row_spacing: wide}\n" + body)
+    assert Layout(wide, row_spacing="normal").row_spacing == 1.3
+    assert Layout(wide, row_spacing="normal", view_force=True).row_spacing == 1.0

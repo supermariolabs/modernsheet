@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from . import fonts
 from . import tab as tab_mod
@@ -141,12 +141,33 @@ class Layout:
     def __init__(self, song: Song, *, bars_per_line: int = 4, bar_width: str = "uniform", row_spacing="normal",
                  notation: str = "staff", notation_force: bool = False,
                  paper: str = "A4", theme: str = "realbook", chord_symbols: str = "text",
-                 note_names: str = "letters", label_colors: str = "theme", style: Style | None = None):
+                 note_names: str = "letters", label_colors: str = "theme", style: Style | None = None,
+                 staff_size: float = 100, chord_size: float = 100, lyric_size: float = 100,
+                 note_size: float = 100, view_force: bool = False):
         self.metrics = fonts.registry(theme)
         self.theme_name = theme
         self.song = song
-        self.st = style or Style()
-        self.th = THEMES[theme]
+        # sizes as percentages of the theme's (the app's Aspect panel, SPEC §4.2): staff and notes, chord
+        # symbols, lyrics, annotations and {text} lines; each kept between 50 % and 200 %
+        # a song's own {staff_size} … win over the options (the app's preferences), unless view_force: the
+        # reader's choice in the Aspect panel, which wins over everything (as notation_force does)
+        given = {"staff": staff_size, "chord": chord_size, "lyric": lyric_size, "note": note_size}
+        k = {n: max(0.5, min(2.0, float(v if view_force else song.meta.get(f"{n}_size", v)) / 100))
+             for n, v in given.items()}
+        base, th = style or Style(), THEMES[theme]
+        self.th = replace(th, chord_size=th.chord_size * k["chord"], chord_fit_size=th.chord_fit_size * k["chord"],
+                          chord_min_size=th.chord_min_size * k["chord"], lyric_size=th.lyric_size * k["lyric"])
+        # rows grow (or shrink) with what they hold, so bigger chords and lyrics never touch the next row
+        self.st = replace(base, staff_space=base.staff_space * k["staff"],
+                          row_height=base.row_height + 4 * base.staff_space * (k["staff"] - 1)
+                          + th.chord_size * (k["chord"] - 1) + 1.3 * th.lyric_size * (k["lyric"] - 1))
+        # the guitar tablature follows the staff: its line spacing (and with it the fret numbers and the rhythm
+        # under them) and its gap from the staff
+        self.TAB_SP = Layout.TAB_SP * k["staff"]
+        self.TAB_GAP = Layout.TAB_GAP * k["staff"]
+        self.NOTE_SIZE = Layout.NOTE_SIZE * k["note"]
+        self.TEXT_SIZE = Layout.TEXT_SIZE * k["note"]
+        self.TEXT_LEAD = Layout.TEXT_LEAD * k["note"]
         self.chord_symbols = chord_symbols
         self.note_names = note_names              # letters (C D E) | italian (Do Re Mi): display only
         self.label_colors = song.meta.get("label_colors", label_colors)   # theme | by_type | #RRGGBB
@@ -157,7 +178,7 @@ class Layout:
             self.bar_width = "uniform"
         self.song_bar_width = self.bar_width      # sections may override it ({bar_width} inside a section)
         # space between rows: the song's {row_spacing}, else the option; scales the free space under each staff
-        self.row_spacing = row_spacing_factor(song.meta.get("row_spacing", row_spacing)) or \
+        self.row_spacing = row_spacing_factor(row_spacing if view_force else song.meta.get("row_spacing", row_spacing)) or \
             row_spacing_factor(row_spacing) or 1.0
         # notated bars: staff, staff + guitar tablature, or tablature only (song's {notation}, else the option)
         # notation_force: the viewer's own choice (the app's switch over the sheet) beats song and sections

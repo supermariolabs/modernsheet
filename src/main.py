@@ -36,8 +36,9 @@ from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
 from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
-from modernsheet.settings import Settings, env
+from modernsheet.settings import SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
+from modernsheet.model import row_spacing_factor
 from note_editor import NoteDialog, experimental_badge
 from chord_editor import ChordDialog
 
@@ -1270,6 +1271,7 @@ class App:
                     option(tr("set.bar_width"), tr("set.bar_width_help"),
                            self.set_width),
                     option(tr("set.row_spacing"), tr("set.row_spacing_help"), self.set_spacing),
+                    *[option(tr(f"set.{k}"), tr("set.size_help"), self.pref_stepper(k)) for k in SIZE_KEYS],
                     option(tr("set.notation"), tr("set.notation_help"), self.set_notation),
                     option(tr("set.chords"), tr("set.chords_help"),
                            self.set_chords),
@@ -1334,12 +1336,28 @@ class App:
         self.set_theme.selected = [st.theme]
         self.set_width.selected = [st.bar_width]
         self.set_spacing.selected = [st.row_spacing]
+        for k, t in getattr(self, "pref_texts", {}).items():
+            t.value = f"{getattr(st, k)}%"
         self.set_notation.selected = [st.notation]
         self.set_chords.selected = [st.chord_symbols]
         self.set_names.selected = [st.note_names]
         self.set_colors.value = st.label_colors == "by_type"
         self.set_lang.selected = [st.language]
         self.page.update()
+
+    def pref_stepper(self, key: str) -> ft.Control:
+        """− 100 % + of a size in the preferences: for every song that does not set its own."""
+        t = ft.Text(f"{getattr(self.settings, key)}%", width=46, text_align=ft.TextAlign.CENTER, weight=ft.FontWeight.W_600)
+        self.pref_texts = getattr(self, "pref_texts", {})
+        self.pref_texts[key] = t
+
+        def step(d: int):
+            v = max(SIZE_RANGE[0], min(SIZE_RANGE[1], getattr(self.settings, key) + d))
+            t.value = f"{v}%"
+            self.set_default(key, v)
+        return ft.Row(spacing=0, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ic.button("minus", tr("ed.size_smaller"), lambda e: step(-10), size=16), t,
+            ic.button("plus", tr("ed.size_bigger"), lambda e: step(10), size=16)])
 
     def set_default(self, key: str, value: str):
         setattr(self.settings, key, value)
@@ -1433,6 +1451,29 @@ class App:
                     ft.Row(spacing=4, tight=True, controls=[self.names_sw, ft.Text(tr("ed.italian"))]),
                     ft.Row(spacing=4, tight=True, controls=[self.colors_sw, ft.Text(tr("ed.colors"))])]),
             ])
+        # sizes: staff and notes, chords, lyrics, annotations, row spacing (− 100 % +): a trial on this view,
+        # over the song's own sizes and the preferences; "Save in the song" writes them into its header
+        self.size_texts: dict[str, ft.Text] = {}
+
+        def stepper(key: str, label: str) -> ft.Control:
+            t = ft.Text("100%", width=42, text_align=ft.TextAlign.CENTER, size=13, weight=ft.FontWeight.W_600)
+            self.size_texts[key] = t
+            return ft.Row(spacing=0, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ft.Text(tr(label), size=13, color=ft.Colors.BLUE_GREY_700),
+                ic.button("minus", tr("ed.size_smaller"), lambda e: self.step_size(key, -10), size=16),
+                t,
+                ic.button("plus", tr("ed.size_bigger"), lambda e: self.step_size(key, 10), size=16)])
+        sizes = ft.Row(wrap=True, spacing=18, run_spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            stepper("staff_size", "ed.size_staff"), stepper("chord_size", "ed.size_chords"),
+            stepper("lyric_size", "ed.size_lyrics"), stepper("note_size", "ed.size_notes"),
+            stepper("row_spacing", "ed.size_rows"),
+            ft.TextButton(tr("ed.size_save"), tooltip=tr("ed.size_save_tip"),
+                          on_click=lambda e: self.run(self.save_view_in_song()))])
+        # shown while the panel's sizes are a trial (not yet the song's): how to keep them or drop them
+        self.size_trial = ft.Row(visible=False, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ft.Text(tr("ed.size_trial"), size=12, color=ft.Colors.ORANGE_800),
+            ft.TextButton(tr("ed.size_reset"), on_click=lambda e: self.reset_view())])
+        toolbar = ft.Column(spacing=6, tight=True, controls=[toolbar, sizes, self.size_trial])
 
         # source editor: the TextField's own text is transparent, the coloured Text below shows it;
         # both grow with the text and scroll together in the outer column
@@ -2275,7 +2316,8 @@ class App:
             if text != self.text or semis != self.transpose or opts != self.opts:
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
-            self.bar_lines = bar_lines
+            self.bar_lines, self.song_view = bar_lines
+            self.sync_size_texts()
             if not opts.get("notation_force"):      # until the reader switches: show the song's own choice
                 self.notation_seg.selected = [song_notation or opts["notation"]]
         self.draw()
@@ -2289,7 +2331,8 @@ class App:
         ref = {id(b): sec.ref_line for sec in song.sections if sec.is_ref for b in sec.bars}
         bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
                      for b in song.bars]
-        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), bar_lines
+        view = {k: song.meta[k] for k in (*SIZE_KEYS, "row_spacing") if k in song.meta}   # the song's own sizes
+        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, view)
 
     def draw(self):
         """Redraw the preview from the last DisplayList: one canvas per page, scaled to the panel
@@ -2448,6 +2491,75 @@ class App:
         self.jazz_sw.value = self.opts["chord_symbols"] == "jazz"
         self.names_sw.value = self.opts["note_names"] == "italian"
         self.colors_sw.value = self.opts["label_colors"] == "by_type"
+        self.sync_size_texts()
+
+    ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
+
+    def effective_view(self, key: str):
+        """A size or the row spacing as the sheet shows it: the Aspect panel's trial if any (view_force), else
+        the song's own directive, else the preferences."""
+        if self.opts.get("view_force"):
+            return self.opts.get(key)
+        return getattr(self, "song_view", {}).get(key, self.opts.get(key))
+
+    def size_value(self, key: str) -> int:
+        v = self.effective_view(key)
+        if key != "row_spacing":
+            return int(v or 100)
+        if v in self.ROW_NAMES:
+            return self.ROW_NAMES[v]
+        return round((row_spacing_factor(v) or 1.0) * 100)
+
+    def step_size(self, key: str, d: int):
+        """− / + of a size in the Aspect panel: 10 % at a time. A trial for this view only (it wins over the
+        song and the preferences): "Save in the song" writes it into the song's header."""
+        lo, hi = (50, 200) if key == "row_spacing" else SIZE_RANGE
+        v = max(lo, min(hi, self.size_value(key) + d))
+        if not self.opts.get("view_force"):           # start the trial from what the sheet shows now
+            for k in (*SIZE_KEYS, "row_spacing"):
+                self.opts[k] = self.effective_view(k)
+            self.opts["view_force"] = True
+        self.opts[key] = f"{v}%" if key == "row_spacing" else v
+        self.sync_size_texts()
+        self.run(self.render())
+
+    def reset_view(self):
+        """Back to the song's sizes (or the preferences'): the Aspect panel's trial is dropped."""
+        self.opts["view_force"] = False
+        for k in (*SIZE_KEYS, "row_spacing"):
+            self.opts[k] = getattr(self.settings, k)
+        self.sync_size_texts()
+        self.run(self.render())
+
+    async def save_view_in_song(self):
+        """Write the sizes shown now into the song's header ({staff_size: 120%} …; 100 % and normal spacing
+        remove the directive), as one undo step: the song then opens like this everywhere."""
+        if self.doc_index != 0 or self.doc.kind != "chs":
+            await self.switch_tab(0)
+        values = {}
+        for k in SIZE_KEYS:
+            v = self.size_value(k)
+            values[k] = "" if v == 100 else f"{v}%"
+        r = self.size_value("row_spacing")
+        names = {v: n for n, v in self.ROW_NAMES.items()}
+        values["row_spacing"] = "" if r == 100 else names.get(r, f"{r}%")
+        new, _ = blocks.update_header(self.text, values)
+        self.opts["view_force"] = False
+        for k in (*SIZE_KEYS, "row_spacing"):
+            self.opts[k] = getattr(self.settings, k)
+        if new != self.text:
+            self.docs[0].history.record(self.text, new, time.monotonic(), group=False)
+            self.text = new
+            self.show_doc()
+            self.update_chrome()
+            self.toast(tr("ed.size_saved"))
+        await self.render()
+
+    def sync_size_texts(self):
+        for key, t in getattr(self, "size_texts", {}).items():
+            t.value = f"{self.size_value(key)}%"
+        if hasattr(self, "size_trial"):
+            self.size_trial.visible = bool(self.opts.get("view_force"))
 
     def set_transpose(self, d: int):
         self.transpose += d

@@ -318,6 +318,23 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: steps.sign.outputs.ok == 'true'
+      # Apple wants apps built with the newest SDK (ITMS-90725: from April 2027 the iOS 27 SDK, Xcode 27): use the
+      # newest stable Xcode the runner has, not its default one; the variable XCODE_VERSION (e.g. 27.0) pins one
+      - name: Xcode
+        if: steps.sign.outputs.ok == 'true'
+        shell: bash
+        env:
+          WANT: ${{ vars.XCODE_VERSION }}
+        run: |
+          ls -d /Applications/Xcode*.app
+          if [ -n "$WANT" ] && [ -d "/Applications/Xcode_$WANT.app" ]; then
+            app="/Applications/Xcode_$WANT.app"
+          else
+            app=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          fi
+          [ -n "$app" ] && sudo xcode-select -s "$app/Contents/Developer"
+          xcodebuild -version
+          xcodebuild -showsdks | grep -i iphoneos
       - uses: actions/setup-python@v5
         if: steps.sign.outputs.ok == 'true'
         with:

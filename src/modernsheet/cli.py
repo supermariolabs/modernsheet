@@ -36,6 +36,10 @@ def main(argv=None):
                     help="letters: C D E (as written); italian: Do Re Mi (display only, the source keeps letters)")
     ap.add_argument("--label-colors", default="theme", metavar="theme|by_type|#RRGGBB",
                     help="section box colour: theme default, one colour per section type, or a fixed hex colour")
+    for name, what in (("staff", "staff and notes"), ("chord", "chord symbols"), ("lyric", "lyrics"),
+                       ("note", "annotations and text lines")):
+        ap.add_argument(f"--{name}-size", type=int, default=100, metavar="PERCENT",
+                        help=f"size of {what}, %% of the theme's (default 100)")
     ap.add_argument("--check", action="store_true", help="only parse and report warnings")
     fmt = ap.add_argument_group(".chs format versions")
     fmt.add_argument("--format-info", action="store_true",
@@ -55,6 +59,8 @@ def main(argv=None):
         else:
             out = output_path(args, src, ".pdf")
             render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
+                       staff_size=args.staff_size, chord_size=args.chord_size, lyric_size=args.lyric_size,
+                       note_size=args.note_size,
                        paper=args.paper, theme=args.theme, chord_symbols=args.chord_symbols,
                        note_names=args.note_names, label_colors=args.label_colors)
             print(f"{src} -> {out}")

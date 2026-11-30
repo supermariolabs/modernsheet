@@ -12,6 +12,20 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.59.0 — 30 November 2026 {#v0.59.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.59.0) · apps for macOS, Windows, Linux and Android
+
+**Sizes to taste**
+
+- The sizes of the **staff** (and notes, tablature included), **chords**, **lyrics**, **annotations** and the **row
+  spacing** are set with − and +, from 60% to 180%; rows grow with what they hold, so they never touch.
+- For **every song** in the Settings; for **one song** with the new header directives (`{staff_size: 120%}`,
+  `{chord_size: …}`, `{lyric_size: …}`, `{note_size: …}`), which win over the settings.
+- In the **Appearance** panel the sizes are tried on the open song; **Save in the song** writes them into its
+  header, so the song always opens like that, on other devices too.
+- The same options on the command line: `--staff-size`, `--chord-size`, `--lyric-size`, `--note-size`.
+
 ## 0.58.0 — 30 November 2026 {#v0.58.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.58.0) · apps for macOS, Windows, Linux and Android
