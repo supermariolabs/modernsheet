@@ -12,6 +12,20 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.61.0 — 1 December 2026 {#v0.61.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.61.0) · apps for macOS, Windows, Linux and Android
+
+**Zoom in full screen**
+
+- On phones and tablets the full-screen sheet zooms in with two fingers (up to 4 times) and moves sideways with
+  one; up and down still scrolls the pages ([guide](/en/guide/#reading-a-song)).
+
+**Website**
+
+- New design and new home page, with an example drawn by the app; updated screenshots, in Italian and English;
+  reorganised guide.
+
 ## 0.60.0 — 1 December 2026 {#v0.60.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.60.0) · apps for macOS, Windows, Linux and Android

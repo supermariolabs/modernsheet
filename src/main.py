@@ -48,6 +48,18 @@ HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"                 # bundled examples: the default library folder
 PAGE_GAP = 18
 MAX_SCALE = 2.2
+FULLSCREEN_MAX_ZOOM = 4.0      # pinch zoom in full screen on phones and tablets (SPEC §8.2)
+
+
+def fullscreen_pages(pages: ft.Control, platform) -> ft.Control:
+    """The pages in full screen: on phones and tablets inside a viewer that zooms with two fingers (from the
+    page width up to FULLSCREEN_MAX_ZOOM, moved with one finger sideways; one finger up and down still
+    scrolls the pages). A new viewer each time, so full screen always starts at the page width. On desktop
+    the pages as they are: wheel, keys and pedal keep scrolling them."""
+    if platform in DESKTOP:
+        return pages
+    return ft.InteractiveViewer(content=pages, expand=True, min_scale=1.0, max_scale=FULLSCREEN_MAX_ZOOM,
+                                boundary_margin=ft.Margin.all(0))
 PREVIEW_DELAY = 0.35            # seconds of typing pause before the preview is redrawn
 SYNC_EVERY = 300                # seconds between automatic syncs while the app is open
 PREF_SETTINGS = "modernsheet.settings"
@@ -1993,6 +2005,7 @@ class App:
         self.toolbar_box.visible = not on
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
+        self.preview_panel.controls[-1] = fullscreen_pages(self.pages, self.page.platform) if on else self.pages
         if self.screen == "editor" and redraw:
             self.page.appbar = None if on else self.ed_appbar
             body = ft.SafeArea(expand=True, content=self.ed_body)

@@ -680,3 +680,18 @@ def test_header_size_directives():
                                         "row_spacing": "wide"})
     assert "{staff_size: 120%}" in new and "{row_spacing: wide}" in new and "chord_size" not in new
     assert parse(new).warnings == []
+
+
+def test_fullscreen_pinch_zoom_only_on_touch_devices():
+    """Full screen: on phones and tablets the pages sit in a viewer that zooms with two fingers (from the
+    page width up); on desktop they stay as they are, so wheel and keys keep scrolling them."""
+    import flet as ft
+    import main
+    pages = ft.ListView()
+    for platform in (ft.PagePlatform.IOS, ft.PagePlatform.ANDROID):
+        viewer = main.fullscreen_pages(pages, platform)
+        assert isinstance(viewer, ft.InteractiveViewer) and viewer.content is pages
+        assert viewer.min_scale == 1.0 and viewer.max_scale == main.FULLSCREEN_MAX_ZOOM and viewer.expand
+        assert main.fullscreen_pages(pages, platform) is not viewer        # each time at the page width
+    for platform in main.DESKTOP:
+        assert main.fullscreen_pages(pages, platform) is pages
