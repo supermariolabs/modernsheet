@@ -279,8 +279,9 @@ def test_note_editor_irregular_groups():
     ed = _edit("| |", key="C")
     ed.note("C")
     ed.fig = 8                                       # the duration for the next notes (as chosen in the palette)
-    ed.toggle_group()                                # on: the next notes are collected
-    for s in "DEF":
+    ed.note("D")
+    ed.toggle_group()                                # on: the chosen D and the next notes are collected
+    for s in "EF":
         ed.note(s)
     assert ed.group_notes() == [(0, 1), (0, 2), (0, 3)]
     assert ed.toggle_group() == 3                    # off: a triplet (3 in the time of 2)
@@ -290,13 +291,92 @@ def test_note_editor_irregular_groups():
     assert _text(ed) == ["| C 3(D8 E F) G4 A |"] and ed.block.fill(0) == 0
     assert parse("{start_of_verse}\n" + ed.block.write() + "{end_of_verse}\n").warnings == []
     ed.fig = 16
-    ed.toggle_group()
-    for s in "CDEFGA":
+    ed.toggle_group()                                # the chosen A is the first of the group
+    for s in "CDEFG":
         ed.note(s)
     assert ed.toggle_group() == 6                    # a sextuplet: 6 in the time of 4
     assert "6:4(" in ed.block.write() or "6(" in ed.block.write()
     ed.select(0, 1)
     assert ed.ungroup() and "3(" not in ed.block.write()
-    ed.toggle_group()                                # a single note is not a group
+    ed.home()                                        # no note chosen…
+    ed.toggle_group()
     ed.note("B")
-    assert ed.toggle_group() == 0
+    assert ed.toggle_group() == 0                    # …and a single note is not a group
+
+
+def test_note_editor_chords():
+    ed = _edit("| |", key="F")
+    ed.fig = 2
+    assert ed.toggle_chord() is True                 # on: the notes typed next stack on one stem
+    for s in "CEG":
+        ed.note(s)
+    assert len(ed.block.measures[0].events) == 1 and ed.building() is not None
+    ed.accidental(-1)                                # while building: on the last note added (G → Gb)
+    assert ed.toggle_chord() is False                # off: the chord is closed
+    ed.note("D")                                     # a single note…
+    ed.toggle_chord()                                # …that becomes the first note of a chord
+    for s in "FB":                                  # B in F major: Bb, from the key signature
+        ed.note(s)
+    ed.backspace()                                   # only the last note of the chord being written
+    ed.note("A")
+    ed.step(1)                                       # ↑ moves only the last note: A → Bb
+    assert _text(ed) == ["| <C E Gb>2 <D F Bb> |"] and ed.block.fill(0) == 0   # the duration carries on
+    song = parse("{key: F}\n{start_of_verse}\n" + ed.block.write() + "{end_of_verse}\n")
+    notes = song.bars[0].notation.notes
+    assert song.warnings == [] and len(notes) == 6 and sum(n.chord for n in notes) == 4   # two stems of 3
+    assert ed.toggle_chord() is False                # off: letters make single notes again
+    ed.note("C")
+    assert len(ed.block.measures[0].events) == 3
+    ed.undo()
+    ed.undo()                                        # undo goes back one note of the chord at a time
+    assert _text(ed) == ["| <C E Gb>2 <D F A> |"]
+
+
+def test_note_editor_chord_ends_when_moving():
+    ed = _edit("| C4 D E F |", key="C")
+    ed.end()
+    ed.toggle_chord()                                # on, with F chosen: F is the chord's first note
+    ed.note("A")
+    ed.note("C")
+    assert _text(ed) == ["| C D E <F A C> |"]
+    ed.toggle_chord()
+    ed.home()                                        # no note chosen (start of the bar)
+    ed.toggle_chord()
+    ed.note("G")                                     # a new chord, starting with this note
+    ed.right()
+    ed.right()                                       # the chord is no longer the chosen note (D is)
+    ed.note("B")                                     # a new note (and a new chord), not a head on G
+    assert _text(ed) == ["| G C D B E <F A C> |"]
+    ed.toggle_chord()                                # off
+    ed.end()
+    ed.toggle_group()                                # with Group on too, a chord counts as one note
+    ed.note("C")
+    ed.toggle_chord()                                # on the C just typed
+    ed.note("E")
+    ed.toggle_chord()                                # off
+    ed.note("D")
+    ed.toggle_chord()                                # on the D
+    ed.note("F")
+    ed.toggle_chord()
+    assert ed.toggle_group() == 3                    # the chosen <F A C>, then <C E> and <D F>
+    assert "<C E> <D F>)" in ed.block.write() and "(<F A C>" in ed.block.write()
+
+
+def test_note_editor_group_starts_from_the_chosen_note():
+    ed = _edit("| |", key="C")
+    ed.fig = 8
+    ed.note("C")                                     # C chosen…
+    ed.toggle_group()                                # …is the group's first note
+    ed.note("D")
+    ed.note("E")
+    assert ed.group_notes() == [(0, 0), (0, 1), (0, 2)]
+    assert ed.toggle_group() == 3 and _text(ed) == ["| 3(C8 D E) |"]
+    ed.toggle_group()                                # E is in a group already: not taken again
+    ed.note("F")
+    ed.note("G")
+    assert ed.toggle_group() == 2 and "3(C8 D E)" in ed.block.write()
+    ed.home()
+    ed.toggle_group()                                # no note chosen: only the notes inserted next
+    ed.note("A")
+    ed.note("B")
+    assert ed.group_notes() == [(0, 0), (0, 1)]

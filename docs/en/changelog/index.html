@@ -36,6 +36,30 @@
 <p>The released versions of Modern Sheet, newest first. The apps are on the
 <a href="/en/download/">Download</a> page; every version with built apps has its own
 <a href="https://github.com/supermariolabs/modernsheet/releases">release on GitHub</a>.</p>
+<h2 id="v0.60.0">0.60.0 — 1 December 2026<a class="headerlink" href="#v0.60.0">#</a></h2>
+<p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.60.0">Release on GitHub</a> · apps for macOS, Windows, Linux and Android</p>
+<p><strong>MIDI commands when a song opens</strong></p>
+<ul>
+<li>A <code>{start_of_midi}</code> … <code>{end_of_midi}</code> block in the song holds the messages to send to keyboards, sound modules
+  and multi-effects when you open it: <code>program</code>, <code>bank</code>, <code>cc</code>, <code>channel</code>, <code>sysex</code>, <code>raw</code>, <code>wait</code>. It is not
+  printed on the sheet (<a href="/en/format/#midi-commands">format</a>).</li>
+<li>The device is chosen under <em>Settings › MIDI</em>; the <strong>MIDI</strong> button above the sheet sends the messages again.</li>
+<li>Several instruments on different ports: give each port a <strong>name</strong> in the settings and write <code>port Name</code> in the
+  song; on each computer or tablet the same name can point to a different port.</li>
+<li>Works with no extra software on Mac, Windows, Linux and iPad (Windows, Linux and iPad still to be tested);
+  not on Android yet.</li>
+</ul>
+<p><strong>Note editor (experimental)</strong></p>
+<ul>
+<li><strong>Chord</strong> (key <code>K</code>): the notes you type stack on one stem, starting from the chosen note; <em>Group</em> now starts
+  from the chosen note too.</li>
+<li><strong>MIDI keyboard</strong>: choose the keyboard in the window and play, the notes go in with the chosen duration and
+  spelt in the key (in F <code>Bb</code>, in G <code>F#</code>).</li>
+<li><strong>Mappings</strong>: pads, buttons and knobs can choose durations, switch <em>Chord</em> or <em>Group</em> on, move the cursor,
+  undo… They are made under <em>Settings › MIDI</em> with <strong>MIDI learn</strong> and a <strong>MIDI monitor</strong>; in the notes window
+  the buttons they press have an orange border.</li>
+<li>Palette ordered Insert, Pitch, Edit, Duration; <em>Ungroup</em> is an X always in its place.</li>
+</ul>
 <h2 id="v0.59.0">0.59.0 — 30 November 2026<a class="headerlink" href="#v0.59.0">#</a></h2>
 <p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.59.0">GitHub release</a> · apps for macOS, Windows, Linux and Android</p>
 <p><strong>Sizes to taste</strong></p>

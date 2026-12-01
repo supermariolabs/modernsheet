@@ -39,6 +39,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Segni ritmici (anticipi, legature, barre ritmiche, corona, rombo), accordi opzionali, annotazioni, righe di testo.
 - **Tablatura per chitarra** delle parti notate, sotto il pentagramma o al suo posto, con corda e tasto scelti dall'app.
 - **Note vere** per intro, riff e temi, nella stessa pagina delle sigle: **scritte direttamente nel `.chs`** (`| [Gm7] G8 Bb D F [C7] A G E C |`) oppure da MusicXML.
+- **Comandi MIDI** inviati all'apertura del brano (suoni, banchi, controller, SysEx), per preparare tastiere ed expander sul palco.
 - Formato versionato (`{format: v1}`): i file di oggi resteranno leggibili.
 
 **L'impaginazione**

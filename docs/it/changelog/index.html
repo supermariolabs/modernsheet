@@ -36,6 +36,30 @@
 <p>Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare sono nella pagina
 <a href="/it/download/">Download</a>; ogni versione con le app compilate ha la sua pagina di
 <a href="https://github.com/supermariolabs/modernsheet/releases">release su GitHub</a>.</p>
+<h2 id="v0.60.0">0.60.0 — 1 dicembre 2026<a class="headerlink" href="#v0.60.0">#</a></h2>
+<p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.60.0">Release su GitHub</a> · app per macOS, Windows, Linux e Android</p>
+<p><strong>Comandi MIDI all'apertura del brano</strong></p>
+<ul>
+<li>Un blocco <code>{start_of_midi}</code> … <code>{end_of_midi}</code> nel brano contiene i messaggi da mandare a tastiere, expander e
+  multieffetti quando lo apri: <code>program</code>, <code>bank</code>, <code>cc</code>, <code>channel</code>, <code>sysex</code>, <code>raw</code>, <code>wait</code>. Non si stampa sullo
+  spartito (<a href="/it/formato/#comandi-midi">formato</a>).</li>
+<li>Il dispositivo si sceglie in <em>Impostazioni › MIDI</em>; il pulsante <strong>MIDI</strong> sopra lo spartito reinvia i messaggi.</li>
+<li>Più strumenti su porte diverse: dai un <strong>nome</strong> a ogni porta nelle impostazioni e nel brano scrivi <code>port Nome</code>;
+  su ogni computer o tablet lo stesso nome può indicare una porta diversa.</li>
+<li>Funziona senza programmi aggiuntivi su Mac, Windows, Linux e iPad (Windows, Linux e iPad ancora da provare);
+  Android non ancora.</li>
+</ul>
+<p><strong>Editor delle note (sperimentale)</strong></p>
+<ul>
+<li><strong>Accordo</strong> (tasto <code>K</code>): le note scritte si sovrappongono sulla stessa asta, a partire dalla nota scelta; anche
+  <em>Gruppo</em> ora parte dalla nota scelta.</li>
+<li><strong>Tastiera MIDI</strong>: scegli la tastiera nella finestra e suona, le note entrano con la durata scelta e scritte
+  secondo la tonalità (in Fa <code>Bb</code>, in Sol <code>F#</code>).</li>
+<li><strong>Mapping</strong>: pad, pulsanti e manopole possono scegliere durate, accendere <em>Accordo</em> o <em>Gruppo</em>, muovere il
+  cursore, annullare… Si creano in <em>Impostazioni › MIDI</em> con il <strong>MIDI learn</strong> e un <strong>MIDI monitor</strong>; nella
+  finestra delle note i pulsanti comandati hanno il bordo arancio.</li>
+<li>Palette in ordine Inserisci, Altezza, Modifica, Durata; <em>Sciogli gruppo</em> è una X sempre al suo posto.</li>
+</ul>
 <h2 id="v0.59.0">0.59.0 — 30 novembre 2026<a class="headerlink" href="#v0.59.0">#</a></h2>
 <p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.59.0">Release su GitHub</a> · app per macOS, Windows, Linux e Android</p>
 <p><strong>Dimensioni a piacere</strong></p>

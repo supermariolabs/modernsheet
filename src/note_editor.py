@@ -13,6 +13,7 @@ import flet.canvas as cv
 
 from modernsheet import notes_edit as ne
 from modernsheet import parse
+from modernsheet import midi_in, midi_map, midi_out
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
 from modernsheet.fonts import registry
@@ -24,6 +25,8 @@ from modernsheet.theory import note_name
 SCALE = 1.45                     # pixels per point: the notes drawn larger than in the preview
 SELECT = "#1E6FD9"
 GROUP = "#8E44AD"                # the notes of an irregular group being written
+CHORD = "#00897B"                # the chord being written (notes on one stem)
+MAPPED = "#F39C12"               # border of the buttons the chosen MIDI mapping presses
 FIGS = [(1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "6"), (32, "3")]   # figure, key
 DIGIT_FIG = {k: f for f, k in FIGS}
 
@@ -141,6 +144,47 @@ def tool_group(title: str, controls: list[ft.Control]) -> ft.Container:
             ft.Row(wrap=True, spacing=6, run_spacing=6, controls=controls)]))
 
 
+def action_look(action: str) -> tuple[str, dict]:
+    """Tooltip and tool() look of a palette action (midi_map.ACTIONS): the mapping window shows the same
+    buttons as the palette."""
+    if action.startswith("fig"):
+        f = int(action[3:])
+        return tr("ned.k_fig", k=dict(FIGS)[f]), dict(glyph=GLYPHS[f], width=40, glyph_dy=-12)
+    return {
+        "rest": (tr("ned.k_rest"), dict(glyph=GLYPHS["rest"], width=40, glyph_dy=-6)),
+        "bar_rest": (tr("ned.k_bar_rest"), dict(glyph=GLYPHS["bar_rest"], width=40, glyph_dy=-4)),
+        "chord": (tr("ned.k_chord"), dict(icon="rows-3", label=tr("ned.chord_mode"))),
+        "sharp": (tr("ned.k_sharp"), dict(glyph=GLYPHS["sharp"], width=40, glyph_dy=-6)),
+        "flat": (tr("ned.k_flat"), dict(glyph=GLYPHS["flat"], width=40, glyph_dy=-6)),
+        "natural": (tr("ned.k_natural"), dict(glyph=GLYPHS["natural"], width=40, glyph_dy=-6)),
+        "up": (tr("ned.k_up"), dict(icon="arrow-up", width=40)),
+        "down": (tr("ned.k_down"), dict(icon="arrow-down", width=40)),
+        "oct_up": (tr("ned.k_oct_up"), dict(icon="chevrons-up", label="8va")),
+        "oct_down": (tr("ned.k_oct_down"), dict(icon="chevrons-down", label="8va")),
+        "left": (tr("ned.k_left"), dict(icon="arrow-left", width=40)),
+        "right": (tr("ned.k_right"), dict(icon="arrow-right", width=40)),
+        "delete": (tr("ned.k_delete"), dict(icon="delete", width=40)),
+        "add_bar": (tr("ned.k_add_bar"), dict(icon="plus", label=tr("ned.bar"))),
+        "del_bar": (tr("ned.del_bar_tip"), dict(icon="minus", label=tr("ned.bar"))),
+        "undo": (tr("ned.k_undo"), dict(icon="undo-2", width=40)),
+        "redo": (tr("ned.k_redo"), dict(icon="redo-2", width=40)),
+        "dot": (tr("ned.k_dot"), dict(glyph=GLYPHS["dot"], width=40, glyph_dy=-10)),
+        "tie": (tr("ned.k_tie"), dict(text="⌒", text_size=18, label=tr("ned.tie"))),
+        "group": (tr("ned.k_group"), dict(text="⌈3⌉", bold=True, label=tr("ned.group"))),
+        "ungroup": (tr("ned.k_ungroup"), dict(icon="x", width=40)),
+    }[action]
+
+
+def event_text(key: str | None) -> tuple[str, str]:
+    """How an event key reads, on two lines: ("Nota C2", "can. 10"), ("CC 20 = 127", "can. 1")…; ("—", "") for none."""
+    if not key:
+        return "—", ""
+    kind, num, ch, value = midi_map.describe(key)
+    what = tr("midi.ev_note", n=midi_map.note_name(num)) if kind == "note" else \
+        f"CC {num} = {value}" if kind == "cc" else f"{kind.upper()} {num}"
+    return what, tr("midi.ev_channel", c=ch)
+
+
 def palette_layout(groups: list[ft.Control], fields: ft.Control) -> ft.Control:
     return ft.Column(tight=True, spacing=10, controls=[
         ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START, controls=groups),
@@ -197,8 +241,16 @@ class Pager:
 class NoteDialog:
     """One editing session of a notes block. `await run()` returns the new block text, or None."""
 
-    def __init__(self, page: ft.Page, block: ne.Block, opts: dict):
+    def __init__(self, page: ft.Page, block: ne.Block, opts: dict, midi_input: str | None = None,
+                 on_midi_input=None, mappings: dict | None = None, mapping: str | None = None, on_mapping=None):
         self.page = page
+        self.midi_input = midi_input              # MIDI keyboard chosen in this window (remembered by the app)
+        self.on_midi_input = on_midi_input        # called with the new choice, to remember it
+        self.listener = None
+        self.mappings = mappings or {}            # name → {action: event key} (Settings.midi_mappings)
+        self.mapping = mapping if mapping in self.mappings else None
+        self.on_mapping = on_mapping
+        self.loop: asyncio.AbstractEventLoop | None = None
         self.ed = ne.Editor(block)
         self.opts = opts
         self.names = opts.get("note_names", "letters")
@@ -224,6 +276,19 @@ class NoteDialog:
         self.chord = text_field(self, tr("ned.chord"), 150, lambda v: self.ed.set_chord(v))
         self.lyric = text_field(self, tr("ned.lyric"), 150, lambda v: self.ed.set_lyric(v))
         self.fig_buttons: dict[int, ft.Control] = {}
+        self.action_buttons: dict[str, ft.Control] = {"undo": self.undo_btn, "redo": self.redo_btn}
+        self.base_tips: dict[str, str] = {"undo": tr("ned.k_undo"), "redo": tr("ned.k_redo")}
+        self.legend = ft.Row(tight=True, spacing=6, visible=False, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                             controls=[ft.Container(width=18, height=14, border_radius=4, border=ft.Border.all(2, MAPPED)),
+                                       ft.Text("", size=11, color=ft.Colors.BLUE_GREY_700)])
+        self.midi_dd = ft.Dropdown(dense=True, width=240, text_size=13, tooltip=tr("ned.midi_tip"),
+                                   leading_icon=ft.Container(ic.icon("keyboard-music", 18, ft.Colors.PRIMARY),
+                                                             padding=ft.Padding.only(left=12, right=8)),
+                                   on_select=lambda e: self.choose_midi(e.control.value))
+        self.map_dd = ft.Dropdown(dense=True, width=200, text_size=13, tooltip=tr("ned.mapping_tip"),
+                                  leading_icon=ft.Container(ic.icon("sliders-horizontal", 18, ft.Colors.PRIMARY),
+                                                            padding=ft.Padding.only(left=12, right=8)),
+                                  on_select=lambda e: self.choose_mapping(e.control.value))
 
     # ---- text fields take the keys while they have the focus
     def focus_in(self, e):
@@ -269,6 +334,12 @@ class NoteDialog:
                 cx = bx + 9
             shapes.append(cv.Line(cx, by - 4, cx, by + bh + 4, paint=ft.Paint(
                 color=SELECT, stroke_width=2, style=ft.PaintingStyle.STROKE)))
+        if (ch := self.ed.building()) is not None:   # the chord being written: a teal frame around its stem
+            pos = self.ed.current_pos()
+            for kind, b, i, x, y, w, hh in self.hits:
+                if kind == "note" and (b, i) == pos:
+                    shapes.append(cv.Rect(x - 3, y - 6, w + 6, hh + 12, border_radius=5, paint=ft.Paint(
+                        color=CHORD, stroke_width=1.5, style=ft.PaintingStyle.STROKE)))
         if self.ed.group_on:                    # the notes going into the group: tinted, with their count above
             boxes = [(x, y, w, hh) for kind, b, i, x, y, w, hh in self.hits
                      if kind == "note" and (b, i) in set(self.ed.group_notes())]
@@ -293,17 +364,28 @@ class NoteDialog:
         self.status.value = tr("ned.status", bar=m + 1, bars=len(block.measures), beats=q(beats), need=q(need),
                                den=block.den) + ("" if not fill else "  ·  " + tr("ned.short" if fill < 0 else "ned.long"))
         self.status.color = ft.Colors.ORANGE_900 if fill else ft.Colors.BLUE_GREY_700
-        if self.ed.group_on:
+        if self.ed.chord_on:
+            ch = self.ed.building()
+            self.status.value = tr("ned.chord_status", n=len(ch.heads)) if ch else tr("ned.chord_ready")
+            self.status.color = CHORD
+        elif self.ed.group_on:
             n = len(self.ed.group_notes())
             self.status.value = tr("ned.group_status", n=n) + (f" ({tuplet_name(n)})" if n >= 2 else "")
             self.status.color = GROUP
         elif self.message:
             self.status.value += "  ·  " + self.message
         self.message = ""
+        self.mark_mapped()                      # before Chord / Group: their "on" border wins
+        self.chord_btn.bgcolor = ft.Colors.with_opacity(0.18, CHORD) if self.ed.chord_on else ft.Colors.SURFACE
+        if self.ed.chord_on:
+            self.chord_btn.border = ft.Border.all(1.5, CHORD)
         self.group_btn.bgcolor = ft.Colors.with_opacity(0.18, GROUP) if self.ed.group_on else ft.Colors.SURFACE
-        self.group_btn.border = ft.Border.all(1.5 if self.ed.group_on else 1, GROUP if self.ed.group_on else TOOL_BORDER)
+        if self.ed.group_on:
+            self.group_btn.border = ft.Border.all(1.5, GROUP)
         ev = self.ed.current()
-        self.ungroup_btn.visible = bool(ev and ev.group and not self.ed.group_on)
+        can = bool(ev and ev.group and not self.ed.group_on)
+        self.ungroup_btn.disabled = not can
+        self.ungroup_btn.content.controls[0] = ic.icon("x", 18, ft.Colors.RED_600 if can else ft.Colors.GREY_400)
         self.chord.value = (ev.chord or "") if ev else ""
         self.lyric.value = (ev.lyric or "") if ev else ""
         self.chord.disabled = self.lyric.disabled = ev is None
@@ -339,6 +421,95 @@ class NoteDialog:
         n = self.ed.toggle_group()
         if was:
             self.message = tr("ned.group_made", name=tuplet_name(n)) if n else tr("ned.group_none")
+
+    # ---- MIDI keyboard: notes played go in like typed ones (midi_in, in another thread → the app's loop)
+    MIDI_NONE = "\u2205"
+
+    def fill_midi(self):
+        names = midi_in.inputs()
+        opts = [ft.DropdownOption(key=self.MIDI_NONE, text=tr("ned.midi_none"))]
+        opts += [ft.DropdownOption(key=n, text=n) for n in names]
+        if self.midi_input and self.midi_input not in names:
+            opts.append(ft.DropdownOption(key=self.midi_input, text=tr("midi.missing", port=self.midi_input)))
+        self.midi_dd.options = opts
+        self.midi_dd.value = self.midi_input or self.MIDI_NONE
+        self.midi_dd.visible = midi_out.supported()
+        self.map_dd.options = [ft.DropdownOption(key=self.MIDI_NONE, text=tr("ned.mapping_none"))] + \
+            [ft.DropdownOption(key=n, text=n) for n in self.mappings]
+        self.map_dd.value = self.mapping or self.MIDI_NONE
+        self.map_dd.visible = self.midi_dd.visible and bool(self.mappings)
+
+    def choose_mapping(self, value):
+        self.mapping = None if value in (None, self.MIDI_NONE) else value
+        if self.on_mapping:
+            self.on_mapping(self.mapping)
+        self.refresh()
+
+    def open_midi(self):
+        if self.listener:
+            self.listener.close()
+            self.listener = None
+        if not self.midi_input or not midi_out.supported():
+            return
+        try:
+            self.listener = midi_in.listen(self.midi_input, self.midi_from_thread)
+        except midi_out.MidiError as err:
+            self.message = tr("ned.midi_failed", err=err)
+
+    def choose_midi(self, value):
+        self.midi_input = None if value in (None, self.MIDI_NONE) else value
+        if self.on_midi_input:
+            self.on_midi_input(self.midi_input)
+        self.open_midi()
+        self.refresh()
+
+    def midi_from_thread(self, ev):
+        if self.loop is not None:
+            self.loop.call_soon_threadsafe(self.midi_event, ev)
+
+    def midi_event(self, ev):
+        """A MIDI event from the keyboard: the action it is mapped to, otherwise (a note-on) a note."""
+        if self.fut is None or self.fut.done() or self.typing:
+            return
+        action = midi_map.action_for(self.mappings.get(self.mapping) or {}, ev.key)
+        if action:
+            self.do(self.actions()[action])
+        elif ev.kind == "note":
+            self.do(lambda: self.ed.midi_note(ev.number))
+
+    def register(self, action: str, control: ft.Control) -> ft.Control:
+        """A palette button of a mappable action (midi_map.ACTIONS): mark_mapped() can mark it."""
+        self.action_buttons[action] = control
+        self.base_tips[action] = control.tooltip
+        return control
+
+    def mark_mapped(self):
+        """The buttons the chosen MIDI mapping presses get an orange border, and their event in the tooltip;
+        the legend next to the status line says so."""
+        mapping = self.mappings.get(self.mapping) or {}
+        for action, c in self.action_buttons.items():
+            key = mapping.get(action)
+            what = " · ".join(x for x in event_text(key) if x) if key else ""
+            c.tooltip = self.base_tips[action] + (f"\nMIDI: {what}" if key else "")
+            if isinstance(c, ft.IconButton):
+                c.style = ft.ButtonStyle(side=ft.BorderSide(2, MAPPED)) if key else None
+            else:
+                c.border = ft.Border.all(2, MAPPED) if key else ft.Border.all(1, TOOL_BORDER)
+        self.legend.visible = bool(mapping)
+        self.legend.controls[1].value = tr("ned.mapped_legend", name=self.mapping or "")
+
+    def actions(self) -> dict:
+        """What every palette action does (midi_map.ACTIONS), for the MIDI mappings."""
+        ed = self.ed
+        acts = {f"fig{f}": (lambda f=f: ed.duration(f)) for f, _ in FIGS}
+        acts.update({
+            "rest": ed.rest, "bar_rest": lambda: ed.rest(bar=True), "chord": ed.toggle_chord,
+            "sharp": lambda: ed.accidental(1), "flat": lambda: ed.accidental(-1), "natural": lambda: ed.accidental(0),
+            "up": lambda: ed.step(1), "down": lambda: ed.step(-1), "oct_up": lambda: ed.step(7),
+            "oct_down": lambda: ed.step(-7), "left": ed.left, "right": ed.right, "delete": ed.backspace,
+            "add_bar": ed.add_bar, "del_bar": ed.delete_bar, "undo": ed.undo, "redo": ed.redo,
+            "dot": ed.dot, "tie": ed.toggle_tie, "group": self.toggle_group, "ungroup": ed.ungroup})
+        return acts
 
     def do(self, action):
         action()
@@ -388,6 +559,7 @@ class NoteDialog:
             "-": lambda: ed.accidental(-1), "Minus": lambda: ed.accidental(-1),
             "0": lambda: ed.accidental(0), "N": lambda: ed.accidental(0),
             "R": lambda: ed.rest(bar=e.shift), "T": self.toggle_group,
+            "K": ed.toggle_chord,
         }
         if up in "ABCDEFG" and len(up) == 1:
             self.do(lambda: ed.add_head(up) if e.shift else ed.note(up))
@@ -410,37 +582,41 @@ class NoteDialog:
         wide = 48 if self.names == "italian" else 40
         notes = [tool(tr("ned.k_note", k=n), do(lambda n=n: ed.note(n)), text=note_name(n, self.names), width=wide,
                       bold=True) for n in "CDEFGAB"]
-        rests = [tool(tr("ned.k_rest"), do(lambda: ed.rest()), glyph=GLYPHS["rest"], width=40, glyph_dy=-6),
-                 tool(tr("ned.k_bar_rest"), do(lambda: ed.rest(bar=True)), glyph=GLYPHS["bar_rest"], width=40,
-                      glyph_dy=-4)]
+        reg = self.register
+        rests = [reg("rest", tool(tr("ned.k_rest"), do(lambda: ed.rest()), glyph=GLYPHS["rest"], width=40, glyph_dy=-6)),
+                 reg("bar_rest", tool(tr("ned.k_bar_rest"), do(lambda: ed.rest(bar=True)), glyph=GLYPHS["bar_rest"],
+                                      width=40, glyph_dy=-4))]
         figs = []
         for f, k in FIGS:
             b = tool(tr("ned.k_fig", k=k), do(lambda f=f: ed.duration(f)), glyph=GLYPHS[f], width=40, glyph_dy=-12)
-            self.fig_buttons[f] = b
+            self.fig_buttons[f] = reg(f"fig{f}", b)
             figs.append(b)
-        self.group_btn = tool(tr("ned.k_group"), lambda e: self.do(self.toggle_group), text="⌈3⌉", bold=True,
-                              label=tr("ned.group"))
-        self.ungroup_btn = tool(tr("ned.k_ungroup"), do(ed.ungroup), icon="x", label=tr("ned.ungroup"))
+        self.group_btn = reg("group", tool(tr("ned.k_group"), lambda e: self.do(self.toggle_group), text="⌈3⌉", bold=True,
+                              label=tr("ned.group")))
+        # always there (the palette never moves): a red X on a note of a group, grey and disabled elsewhere
+        self.ungroup_btn = reg("ungroup", tool(tr("ned.k_ungroup"), do(ed.ungroup), icon="x", width=40))
+        self.chord_btn = reg("chord", tool(tr("ned.k_chord"), do(ed.toggle_chord), icon="rows-3", label=tr("ned.chord_mode")))
+        # Duration last: "Ungroup" appears and disappears there, so nothing after it moves
         groups = [
-            tool_group(tr("ned.g_insert"), notes + rests),
-            tool_group(tr("ned.g_duration"), figs + [
-                tool(tr("ned.k_dot"), do(ed.dot), glyph=GLYPHS["dot"], width=40, glyph_dy=-10),
-                tool(tr("ned.k_tie"), do(ed.toggle_tie), text="⌒", text_size=18, label=tr("ned.tie")),
-                self.group_btn, self.ungroup_btn]),
+            tool_group(tr("ned.g_insert"), notes + rests + [self.chord_btn]),
             tool_group(tr("ned.g_pitch"), [
-                tool(tr("ned.k_sharp"), do(lambda: ed.accidental(1)), glyph=GLYPHS["sharp"], width=40, glyph_dy=-6),
-                tool(tr("ned.k_flat"), do(lambda: ed.accidental(-1)), glyph=GLYPHS["flat"], width=40, glyph_dy=-6),
-                tool(tr("ned.k_natural"), do(lambda: ed.accidental(0)), glyph=GLYPHS["natural"], width=40, glyph_dy=-6),
-                tool(tr("ned.k_up"), do(lambda: ed.step(1)), icon="arrow-up", width=40),
-                tool(tr("ned.k_down"), do(lambda: ed.step(-1)), icon="arrow-down", width=40),
-                tool(tr("ned.k_oct_up"), do(lambda: ed.step(7)), icon="chevrons-up", label="8va"),
-                tool(tr("ned.k_oct_down"), do(lambda: ed.step(-7)), icon="chevrons-down", label="8va")]),
+                reg("sharp", tool(tr("ned.k_sharp"), do(lambda: ed.accidental(1)), glyph=GLYPHS["sharp"], width=40, glyph_dy=-6)),
+                reg("flat", tool(tr("ned.k_flat"), do(lambda: ed.accidental(-1)), glyph=GLYPHS["flat"], width=40, glyph_dy=-6)),
+                reg("natural", tool(tr("ned.k_natural"), do(lambda: ed.accidental(0)), glyph=GLYPHS["natural"], width=40, glyph_dy=-6)),
+                reg("up", tool(tr("ned.k_up"), do(lambda: ed.step(1)), icon="arrow-up", width=40)),
+                reg("down", tool(tr("ned.k_down"), do(lambda: ed.step(-1)), icon="arrow-down", width=40)),
+                reg("oct_up", tool(tr("ned.k_oct_up"), do(lambda: ed.step(7)), icon="chevrons-up", label="8va")),
+                reg("oct_down", tool(tr("ned.k_oct_down"), do(lambda: ed.step(-7)), icon="chevrons-down", label="8va"))]),
             tool_group(tr("ned.g_edit"), [
-                tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40),
-                tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40),
-                tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40),
-                tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar")),
-                tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar"))]),
+                reg("left", tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40)),
+                reg("right", tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40)),
+                reg("delete", tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40)),
+                reg("add_bar", tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar"))),
+                reg("del_bar", tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")))]),
+            tool_group(tr("ned.g_duration"), figs + [
+                reg("dot", tool(tr("ned.k_dot"), do(ed.dot), glyph=GLYPHS["dot"], width=40, glyph_dy=-10)),
+                reg("tie", tool(tr("ned.k_tie"), do(ed.toggle_tie), text="⌒", text_size=18, label=tr("ned.tie"))),
+                self.group_btn, self.ungroup_btn]),
         ]
         fields = ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
             self.chord, self.lyric,
@@ -448,7 +624,10 @@ class NoteDialog:
         return palette_layout(groups, fields)
 
     async def run(self) -> str | None:
-        self.fut = asyncio.get_running_loop().create_future()
+        self.loop = asyncio.get_running_loop()
+        self.fut = self.loop.create_future()
+        self.fill_midi()
+        self.open_midi()
 
         def done(ok: bool):
             self.page.pop_dialog()
@@ -462,16 +641,21 @@ class NoteDialog:
         dialog = ft.AlertDialog(
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), experimental_badge(), ft.Container(expand=True), self.undo_btn, self.redo_btn]),
+                ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), experimental_badge(), ft.Container(expand=True), self.midi_dd, self.map_dd, self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
                     self.sheet_box,
-                    ft.Row([self.status, self.pager.row], vertical_alignment=ft.CrossAxisAlignment.CENTER),
+                    ft.Row([self.status, self.legend, self.pager.row], vertical_alignment=ft.CrossAxisAlignment.CENTER),
                     palette])),
             actions_alignment=ft.MainAxisAlignment.END)
         editor_actions(dialog, self.page, done, lambda: self.ed.block.write() != self.original)
         self.page.show_dialog(dialog)
         self.page.update()
-        ok = await self.fut
+        try:
+            ok = await self.fut
+        finally:
+            if self.listener:
+                self.listener.close()
+                self.listener = None
         new = self.ed.block.write()
         return new if ok and new != self.original else None

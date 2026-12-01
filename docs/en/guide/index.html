@@ -48,6 +48,7 @@
 </li>
 <li><a href="#sync">Sync</a></li>
 <li><a href="#importing-songs">Importing songs</a></li>
+<li><a href="#midi-commands">MIDI commands</a></li>
 <li><a href="#settings">Settings</a></li>
 </ul>
 </div>
@@ -152,7 +153,9 @@
 <li><code>A</code>–<code>G</code> adds a note (with the key signature's accidental: in F, <code>B</code> is B flat), in the octave nearest to the previous one; with ⇧ it adds it above the chosen note, on the same stem;</li>
 <li><strong>duration</strong> <code>1 2 4 8 6 3</code> (6 = 1/16, 3 = 1/32), <code>.</code> the dot, <code>L</code> the tie, <code>R</code> the rest (⇧R a whole-bar rest);</li>
 <li><code>+ - 0</code> sharp, flat and natural; <code>↑ ↓</code> one step (with ⇧ an octave); <code>←</code> <code>→</code> move, <code>⌫</code> deletes, Enter adds a bar;</li>
-<li><strong>Group</strong> (key <code>T</code>) for <strong>irregular groups</strong>, like caps lock: switch it on, insert the notes (they turn purple on the sheet, with their count above), switch it off and they become a triplet, quintuplet, sextuplet… depending on how many. <em>Ungroup</em> makes them plain again;</li>
+<li><strong>Chord</strong> (key <code>K</code>) for <strong>notes played together</strong>, again like caps lock: type the lowest note, switch <em>Chord</em> on and type the others (E, G), which stack on one stem; switch it off to go back to single notes. Switched on with no note chosen, the chord starts with the first note you type. While you build it, accidentals and arrows change the last note added and ⌫ removes just that one;</li>
+<li><strong>Group</strong> (key <code>T</code>) for <strong>irregular groups</strong>, like caps lock: switch it on (the chosen note, if any, is already part of it), insert the notes (they turn purple on the sheet, with their count above), switch it off and they become a triplet, quintuplet, sextuplet… depending on how many. The <strong>red X</strong> next to it (<em>Ungroup</em>) makes them plain again;</li>
+<li><strong>MIDI keyboard</strong>: choose the keyboard in the menu at the top of the window (with the keyboard icon; the app remembers it) and play: the notes go in after the cursor, with the chosen duration and spelt in the key (in F the B flat is <code>Bb</code>, in G the F sharp <code>F#</code>); with <strong>Chord</strong> on they stack on one stem. Next to it is the <strong>mapping</strong> menu: the keyboard's pads, buttons and knobs can choose durations, switch <em>Chord</em> or <em>Group</em> on, move the cursor, undo… The buttons the chosen mapping presses have an orange border. Mappings are made in <em>Settings › MIDI › Keyboard mappings</em>: tap a button (<em>MIDI learn</em>) and press the pad or key to assign to it. It works on Mac, Windows, Linux and iPad (being tested);</li>
 <li>in the fields the <strong>chord</strong> over the note and the lyrics <strong>syllable</strong>;</li>
 <li>bars that are short or too long turn orange and the status line says how many beats they hold; notes never move to the next bar by themselves.</li>
 </ul>
@@ -170,8 +173,10 @@
 <li><strong>Export the library</strong> (<em>Settings › Folders</em>): all songs and MusicXML files in a <code>.zip</code>, with their folders: a backup, or the way to move to another device.</li>
 <li><strong>From chordsheet.com</strong>: if your songs are on Chord Sheet Maker, a <a href="https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import">command-line tool</a> (it needs Python) converts them, then you open them in the app like the others.</li>
 </ul>
+<h2 id="midi-commands">MIDI commands<a class="headerlink" href="#midi-commands">#</a></h2>
+<p>If you play keyboards or sound modules, a song can carry its own <strong>sounds</strong>: in a <code>{start_of_midi}</code> block you write the messages (program change, bank, volume, effects, SysEx; the syntax is in <a href="/en/format/#midi-commands">the .chs format</a>) and the app sends them <strong>when you open the song</strong>. Connect the instrument (USB or a MIDI interface) and choose it under <em>Settings › MIDI</em> as the default output device; if you have more than one, give each port a <strong>name</strong> (<em>Port names</em>) and use it in the song with <code>port Name</code>; a short message confirms the sending or says what went wrong. The <strong>MIDI</strong> button above the sheet sends them again, for example after switching the instrument on. It works on Mac, Windows, Linux and iPad (being tested); not on Android yet.</p>
 <h2 id="settings">Settings<a class="headerlink" href="#settings">#</a></h2>
-<p>Language (Italian or English), songs folder, PDF folder, default display options (theme, grid, row spacing, staff, chord, lyrics and annotation sizes, chord symbols, note names, colours) and sync. On <strong>iPad, iPhone and Android</strong> the library lives inside the app: on iPad and iPhone you find it in the <strong>Files</strong> app under <em>On My iPad › Modern Sheet</em> (you can drag songs into it; with Google Drive it is the <em>Modern Sheet (Google Drive · account)</em> folder); folders are not chosen and syncing uses Google Drive. A song can set its own row spacing and sizes (<code>{row_spacing}</code>, <code>{staff_size}</code>…), which win over the settings. Settings are kept on the device.</p>
+<p>Language (Italian or English), songs folder, PDF folder, default display options (theme, grid, row spacing, staff, chord, lyrics and annotation sizes, chord symbols, note names, colours), sync and MIDI device. On <strong>iPad, iPhone and Android</strong> the library lives inside the app: on iPad and iPhone you find it in the <strong>Files</strong> app under <em>On My iPad › Modern Sheet</em> (you can drag songs into it; with Google Drive it is the <em>Modern Sheet (Google Drive · account)</em> folder); folders are not chosen and syncing uses Google Drive. A song can set its own row spacing and sizes (<code>{row_spacing}</code>, <code>{staff_size}</code>…), which win over the settings. Settings are kept on the device.</p>
 </main>
 <footer class="foot">
   <div class="wrap">

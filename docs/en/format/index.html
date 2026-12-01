@@ -57,6 +57,7 @@
 <li><a href="#notes-written-in-the-chs">Notes written in the .chs</a></li>
 <li><a href="#guitar-tablature">Guitar tablature</a></li>
 <li><a href="#notes-from-musicxml">Notes from MusicXML</a></li>
+<li><a href="#midi-commands">MIDI commands</a></li>
 <li><a href="#diagnostics">Diagnostics</a></li>
 <li><a href="#format-versions">Format versions</a></li>
 </ul>
@@ -1554,6 +1555,27 @@
 <li>The <strong>first part</strong>, voice 1, is read: notes, rests, chords, dots, ties, beams, triplets and tuplets, repeats, endings, chord symbols (turned into <code>.chs</code> chords) and lyrics. Other parts and voices, grace notes, dynamics, articulations and clefs other than treble are ignored.</li>
 <li>Each measure becomes a bar of the song, transposed and laid out like the others. A different time signature in the file becomes a time change; the key stays the song's (a different key signature gives a warning).</li>
 <li>In the app the MusicXML files a song cites are shown in a tab next to it, read only. The <strong>Convert to notes in the song</strong> button turns them into a <code>{start_of_notes}</code> block, much easier to edit, and keeps the reference as a comment.</li>
+</ul>
+<h2 id="midi-commands">MIDI commands<a class="headerlink" href="#midi-commands">#</a></h2>
+<p>A <code>{start_of_midi}</code> … <code>{end_of_midi}</code> block holds the MIDI messages the app sends when you <strong>open the song</strong>, to set up keyboards, sound modules and multi-effects: sound, bank, volume, effects. It is not printed on the sheet; it usually goes in the header.</p>
+<pre><code>{start_of_midi}
+channel 1          # channel of the commands that follow (1-16)
+bank 0 3           # bank: MSB and, if needed, LSB (0-127)
+program 12         # sound, numbered 1-128 as on instruments
+cc 7 100           # controller and value: 7 volume, 91 reverb…
+program 49 ch 2    # channel for this line only
+wait 200           # pause in milliseconds, for slow instruments
+sysex F0 43 10 4C 00 00 7E 00 F7    # system exclusive, in hexadecimal
+raw B0 07 64       # any message, in hexadecimal
+port Expander      # from here on to the port named &quot;Expander&quot;
+program 49
+port               # back to the default device
+{end_of_midi}
+</code></pre>
+<ul>
+<li>One command per line, <code>#</code> for comments. A wrong line gives a warning with its number and is skipped.</li>
+<li>The device is chosen in the app under <em>Settings › MIDI</em>; with no device nothing is sent. With several instruments on different ports, give each port a <strong>name</strong> in the settings ("Expander") and write <code>port Expander</code> in the song: on each computer or tablet the same name can point to a different port, so the song works everywhere. The <strong>MIDI</strong> button above the sheet sends the messages again.</li>
+<li>The <code>comandi_midi</code> example in the examples folder shows an electric piano on the keyboard and strings on a sound module.</li>
 </ul>
 <h2 id="diagnostics">Diagnostics<a class="headerlink" href="#diagnostics">#</a></h2>
 <p>The app never stops on an error: it shows the sheet with what it can read and, under the editor, the <strong>warnings</strong> with their line number (tapping one jumps to the line). What is reported:</p>

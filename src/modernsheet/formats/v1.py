@@ -18,6 +18,7 @@ from ..model import *  # noqa: F401,F403
 from ..musicxml import *  # noqa: F401,F403
 from .. import notes as notes_mod
 from .. import tab as tab_mod
+from .. import midi as midi_mod
 
 # =============================================================================
 # Parser
@@ -109,7 +110,8 @@ def size_percent(value: str) -> int | None:
 def section_directive(name: str) -> bool:
     """start_of_X / end_of_X of a section (not of a notes block): bars read before it on the same line
     belong to the section it closes, so they are finished first."""
-    return name.startswith(("start_of_", "end_of_")) and name not in ("start_of_notes", "end_of_notes")
+    return name.startswith(("start_of_", "end_of_")) and name not in ("start_of_notes", "end_of_notes",
+                                                                      "start_of_midi", "end_of_midi")
 
 
 def split_directive(body: str) -> tuple[str, str]:
@@ -135,6 +137,7 @@ class Parser:
         self.lineno = 0
         self.text_pending: list[str] = []        # {text: …} waiting for the next bar of the section
         self.notes: notes_mod.NoteReader | None = None   # inside {start_of_notes} … {end_of_notes}
+        self.midi_lines: list[tuple[int, str]] | None = None   # inside {start_of_midi} … {end_of_midi}
         self.notes_row: list[Bar] = []           # bars of the last row of notes (for its w: line)
         self.tab_pos: int | None = None          # {tab_position: N}: hand position for the tablature
         # {bar_width} / {notation} written between sections: they hold "from here on", for the sections
@@ -356,6 +359,12 @@ class Parser:
                 self.song.meta[name] = pct
         elif name in META_KEYS:
             self.song.meta[name] = value
+        elif name == "start_of_midi":
+            if self.notes is not None:
+                self.warn("{start_of_midi} inside a notes block: close it first")
+            self.midi_lines = []
+        elif name == "end_of_midi":
+            self.warn("{end_of_midi} without {start_of_midi}")
         elif name == "start_of_notes":
             self.start_notes()
         elif name == "end_of_notes":
@@ -930,6 +939,13 @@ class Parser:
         the parser never stops on them, so the preview always shows what can be read."""
         for self.lineno, raw in enumerate(self.text.splitlines(), 1):
             line = raw.strip()
+            if self.midi_lines is not None:      # MIDI block: its own lines, read by midi.read (SPEC §2.12d)
+                m = DIRECTIVE_LINE_RE.match(line)
+                if m and split_directive(m.group(1))[0] == "end_of_midi":
+                    self.end_midi()
+                else:
+                    self.midi_lines.append((self.lineno, line))
+                continue
             if not line or line.startswith("#"):
                 continue
             line = escape_line(line)               # \| \[ … are text from here on
@@ -956,6 +972,9 @@ class Parser:
         if self.notes is not None:
             self.warn("{start_of_notes} not closed at end of file")
             self.end_notes()
+        if self.midi_lines is not None:
+            self.warn("{start_of_midi} not closed at end of file")
+            self.end_midi()
         if self.section is not None:
             self.warn(f"section '{self.section.label}' not closed at end of file")
         self.song.meta.setdefault("key", self.key)
@@ -963,6 +982,13 @@ class Parser:
         self.restore_escapes()
         return self.song
 
+    def end_midi(self) -> None:
+        """{end_of_midi}: read the block's lines into MIDI steps (several blocks add up, in order)."""
+        steps, problems = midi_mod.read(self.midi_lines or [])
+        self.song.midi += steps
+        for lineno, msg in problems:
+            self.song.warnings.append(f"line {lineno}: {msg}")
+        self.midi_lines = None
 
     def restore_escapes(self) -> None:
         """Put the escaped characters back in every text of the song (see escape_line)."""

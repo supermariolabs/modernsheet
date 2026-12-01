@@ -355,6 +355,30 @@ Instead of notes written in the song, a part prepared in a notation editor (Muse
 - Each measure becomes a bar of the song, transposed and laid out like the others. A different time signature in the file becomes a time change; the key stays the song's (a different key signature gives a warning).
 - In the app the MusicXML files a song cites are shown in a tab next to it, read only. The **Convert to notes in the song** button turns them into a `{start_of_notes}` block, much easier to edit, and keeps the reference as a comment.
 
+## MIDI commands
+
+A `{start_of_midi}` … `{end_of_midi}` block holds the MIDI messages the app sends when you **open the song**, to set up keyboards, sound modules and multi-effects: sound, bank, volume, effects. It is not printed on the sheet; it usually goes in the header.
+
+```
+{start_of_midi}
+channel 1          # channel of the commands that follow (1-16)
+bank 0 3           # bank: MSB and, if needed, LSB (0-127)
+program 12         # sound, numbered 1-128 as on instruments
+cc 7 100           # controller and value: 7 volume, 91 reverb…
+program 49 ch 2    # channel for this line only
+wait 200           # pause in milliseconds, for slow instruments
+sysex F0 43 10 4C 00 00 7E 00 F7    # system exclusive, in hexadecimal
+raw B0 07 64       # any message, in hexadecimal
+port Expander      # from here on to the port named "Expander"
+program 49
+port               # back to the default device
+{end_of_midi}
+```
+
+- One command per line, `#` for comments. A wrong line gives a warning with its number and is skipped.
+- The device is chosen in the app under *Settings › MIDI*; with no device nothing is sent. With several instruments on different ports, give each port a **name** in the settings ("Expander") and write `port Expander` in the song: on each computer or tablet the same name can point to a different port, so the song works everywhere. The **MIDI** button above the sheet sends the messages again.
+- The `comandi_midi` example in the examples folder shows an electric piano on the keyboard and strings on a sound module.
+
 ## Diagnostics
 
 The app never stops on an error: it shows the sheet with what it can read and, under the editor, the **warnings** with their line number (tapping one jumps to the line). What is reported:

@@ -47,7 +47,10 @@ mai salvata; tolto dall'app nella 0.49 per le regole degli store, SPEC §9).
 
 Altro: `library.py` (cartella di brani per
 l'app), `settings.py` (impostazioni dell'app), `syntax.py` (evidenziazione e completamento del `.chs`), `edits.py` (sfondo delle parti modificate e annulla/ripristina dell'editor) / `xml_syntax.py` (evidenziazione e indentazione dei MusicXML, in sola lettura), `sync.py` / `gdrive.py` (sincronizzazione
-local-first della libreria, cartella o Google Drive), `blocks.py` (editor guidato: blocchi del `.chs` scritti da finestre di opzioni, SPEC §8.2), `notes_edit.py` (editor visuale delle note: modello e operazioni di un blocco `{start_of_notes}`, SPEC §2.12c; la finestra è `src/note_editor.py`), `chords_edit.py` (editor visuale degli accordi, sperimentale: righe di battute della sezione del cursore, riscritte solo se toccate, SPEC §8.2; la finestra è `src/chord_editor.py`), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
+local-first della libreria, cartella o Google Drive), `blocks.py` (editor guidato: blocchi del `.chs` scritti da finestre di opzioni, SPEC §8.2), `notes_edit.py` (editor visuale delle note: modello e operazioni di un blocco `{start_of_notes}`, SPEC §2.12c; la finestra è `src/note_editor.py`), `chords_edit.py` (editor visuale degli accordi, sperimentale: righe di battute della sezione del cursore, riscritte solo se toccate, SPEC §8.2; la finestra è `src/chord_editor.py`), `midi.py` (blocco `{start_of_midi}`: comandi leggibili → messaggi MIDI, SPEC §2.12d) / `midi_out.py` (invio con le API
+di sistema via ctypes, senza dipendenze: CoreMIDI macOS/iPad, WinMM, ALSA raw; SPEC §8.2b) / `midi_in.py` (lettura delle
+note da una tastiera MIDI per l'editor delle note, stesse API; SPEC §2.12c) / `midi_map.py` (mapping eventi MIDI → azioni della
+palette; la finestra è `src/midi_mapping.py`), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
 mai icone Material, ogni pulsante a sola icona con tooltip, SPEC §8.2), `cli.py`,
 `src/main.py` (app Flet: libreria + editor con anteprima + impostazioni),
 font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (copiati in `examples/`
@@ -57,7 +60,7 @@ nella libreria "Modern Sheet" di una nuova installazione).
 
 - **Una modifica completa** = codice + `SPEC.md` (sezione giusta e riga "Versione" in cima) + esempio che la
   mostri + test in `tests/` (un file per area: `test_engine.py` motore e impaginazione, `test_notes.py`, `test_tab.py`,
-  `test_library.py`, `test_editor.py`, `test_importers.py`, `test_formats.py`, `test_sync.py`; aiuti comuni in `helpers.py`) + PDF di esempio rigenerati in `examples-pdf/`. Se cambia qualcosa che
+  `test_library.py`, `test_editor.py`, `test_importers.py`, `test_formats.py`, `test_sync.py`, `test_midi.py`; aiuti comuni in `helpers.py`) + PDF di esempio rigenerati in `examples-pdf/`. Se cambia qualcosa che
   l'utente vede, aggiorna anche la documentazione del sito (solo per gli utenti finali: i dettagli per sviluppatori vanno nel README o
   nel repository, SPEC §8.3c) (`site/it/` **e** `site/en/`) e rigenera `docs/` con
   `python tools/build_site.py`.

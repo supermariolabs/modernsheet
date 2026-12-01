@@ -104,6 +104,7 @@ class Song:
     warnings: list[str] = field(default_factory=list)
     format: int = 1            # .chs format the file declares ({format: vN}; 1 if missing)
     tags: list[str] = field(default_factory=list)   # {tags: a, b}: lowercase, no duplicates
+    midi: list = field(default_factory=list)        # {start_of_midi} … : midi.Step list, sent when the song opens
 
     @property
     def bars(self) -> list[Bar]:

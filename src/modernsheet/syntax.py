@@ -33,6 +33,7 @@ _PIECE_RE = re.compile(
     r"|(?P<text>[^{\[|:\n\\]+|:|\\)"           # stops at \ so that an escape is seen
 )
 _NAME_RE = re.compile(r"[A-Za-z_]*")
+_MIDI_RE = re.compile(r"(?P<comment>#.*)|(?P<word>[^\s#]+)|(?P<text>\s+)")   # a line inside {start_of_midi}
 
 
 def tokens(text: str) -> list[tuple[str, str]]:
@@ -48,12 +49,21 @@ def tokens(text: str) -> list[tuple[str, str]]:
         else:
             out.append((kind, s))
 
-    in_notes = False
+    in_notes = in_midi = False
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
         eol = line[len(body):]
         stripped = body.strip().lower().replace(" ", "")
-        if body.lstrip().startswith("#"):
+        if in_midi and not stripped.startswith("{end_of_midi"):
+            first = True                   # the command is a keyword, its numbers values
+            for m in _MIDI_RE.finditer(body):
+                kind, s = m.lastgroup, m.group()
+                if kind == "word":
+                    add("directive" if first else "value", s)
+                    first = False
+                else:
+                    add(kind, s)
+        elif body.lstrip().startswith("#"):
             add("comment", body)
         elif in_notes and body.lstrip().startswith("w:"):
             lead = len(body) - len(body.lstrip())
@@ -81,6 +91,10 @@ def tokens(text: str) -> list[tuple[str, str]]:
         add("text", eol)
         if stripped.startswith("{start_of_notes"):
             in_notes = True
+        elif stripped.startswith("{start_of_midi"):
+            in_midi = True
+        elif stripped.startswith("{end_of_midi"):
+            in_midi = False
         elif stripped.startswith("{end_of_"):
             in_notes = False
     return out
@@ -130,6 +144,7 @@ _PLAIN = [
     ("tempo", "tempo: ‹›}"),
     ("capo", "capo: ‹›}"),
     ("tags", "tags: ‹›}"),
+    ("start_of_midi", "start_of_midi}\n‹channel 1›\nprogram 1\n{end_of_midi}"),
     None,                                          # the start_of_… sections go here
     ("br", "br}‹›"),
     ("volta", "volta: ‹1›}"),
@@ -193,8 +208,8 @@ def open_section(text: str, upto: int) -> str | None:
     """Kind of the section still open at offset `upto` (start_of_X without its end_of_X)."""
     kind = None
     for m in re.finditer(r"\{\s*(start|end)_of_([A-Za-z_]+)", text[:upto]):
-        if m.group(2).lower() == "notes":
-            continue                       # a notes block sits inside a section, it is not one
+        if m.group(2).lower() in ("notes", "midi"):
+            continue                       # a notes or MIDI block is not a section
         kind = m.group(2).lower() if m.group(1) == "start" else None
     return kind
 
@@ -204,6 +219,14 @@ def open_notes(text: str, upto: int) -> bool:
     state = False
     for m in re.finditer(r"\{\s*(start_of_notes|end_of_[A-Za-z_]+)", text[:upto]):
         state = m.group(1).lower() == "start_of_notes"
+    return state
+
+
+def open_midi(text: str, upto: int) -> bool:
+    """True if a {start_of_midi} block is still open at offset `upto`."""
+    state = False
+    for m in re.finditer(r"\{\s*(start_of_midi|end_of_midi)", text[:upto]):
+        state = m.group(1).lower() == "start_of_midi"
     return state
 
 
@@ -219,7 +242,9 @@ def suggestions(text: str, caret: int) -> list[Completion]:
     if section:
         items = [Completion(f"end_of_{section}", f"end_of_{section}}}‹›", tr("hint.end_section"))] + \
                 [c for c in items if not c.name.startswith("start_of_") or c.name == "start_of_notes"]
-    if open_notes(text, start - 1):
+    if open_midi(text, start - 1):
+        items = [Completion("end_of_midi", "end_of_midi}‹›", tr("hint.end_of_midi"))]
+    elif open_notes(text, start - 1):
         items = [Completion("end_of_notes", "end_of_notes}‹›", tr("hint.end_of_notes"))] + \
                 [c for c in items if c.name != "start_of_notes"]
     p = prefix.lower()

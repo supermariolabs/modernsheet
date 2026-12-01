@@ -31,6 +31,7 @@ import flet.canvas as cv
 from dataclasses import dataclass, field
 
 from modernsheet import blocks, chords_edit, edits, formats, gdrive, layout, library, notes_edit, parse, sync, syntax, xml_syntax
+from modernsheet import midi_out
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
@@ -41,6 +42,7 @@ from modernsheet.theory import pretty_chord
 from modernsheet.model import row_spacing_factor
 from note_editor import NoteDialog, experimental_badge
 from chord_editor import ChordDialog
+from midi_mapping import MappingDialog
 
 HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"                 # bundled examples: the default library folder
@@ -1228,6 +1230,11 @@ class App:
         self.set_colors = ft.Switch(value=False, on_change=lambda e: self.set_default(
             "label_colors", "by_type" if e.control.value else "theme"))
 
+        self.midi_dd = ft.Dropdown(width=340, dense=True, on_select=self.set_midi_port)
+        self.midi_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
+        self.midi_names = ft.Column(spacing=8)
+        self.map_rows = ft.Column(spacing=0)
+
         def option(title: str, subtitle: str, control: ft.Control) -> ft.Control:
             return ft.ListTile(title=ft.Text(title), subtitle=ft.Text(subtitle, color=ft.Colors.BLUE_GREY_600),
                                trailing=control)
@@ -1277,6 +1284,32 @@ class App:
                            self.set_chords),
                     option(tr("set.note_names"), tr("set.note_names_help"), self.set_names),
                     option(tr("set.colors"), tr("set.colors_help"), self.set_colors),
+                    ft.Divider(height=24),
+                    heading(tr("midi.section")),
+                    ft.Container(ft.Text(tr("midi.help"), size=12, color=ft.Colors.BLUE_GREY_600),
+                                 padding=ft.Padding.only(left=16, right=16, bottom=4)),
+                    ft.ListTile(leading=ic.icon("keyboard-music", 22), title=ft.Text(tr("midi.port")),
+                                subtitle=ft.Column(tight=True, spacing=2, controls=[
+                                    ft.Text(tr("midi.port_help"), color=ft.Colors.BLUE_GREY_600), self.midi_info])),
+                    ft.Container(ft.Row(wrap=True, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                        controls=[self.midi_dd,
+                                                  ic.button("refresh-cw", tr("midi.refresh"),
+                                                            lambda e: self.draw_settings())]),
+                                 padding=ft.Padding.only(left=72, right=16, bottom=8)),
+                    ft.ListTile(leading=ic.icon("signpost", 22), title=ft.Text(tr("midi.names")),
+                                subtitle=ft.Text(tr("midi.names_help"), color=ft.Colors.BLUE_GREY_600)),
+                    ft.Container(ft.Column(spacing=8, controls=[
+                        self.midi_names,
+                        ft.TextButton(tr("midi.add_name"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
+                                      on_click=self.add_midi_name)]),
+                                 padding=ft.Padding.only(left=72, right=16, bottom=12)),
+                    ft.ListTile(leading=ic.icon("sliders-horizontal", 22), title=ft.Text(tr("map.section")),
+                                subtitle=ft.Text(tr("map.section_help"), color=ft.Colors.BLUE_GREY_600)),
+                    ft.Container(ft.Column(spacing=4, controls=[
+                        self.map_rows,
+                        ft.TextButton(tr("map.new"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
+                                      on_click=lambda e: self.run(self.edit_mapping(None)))]),
+                                 padding=ft.Padding.only(left=72, right=16, bottom=12)),
                     ]))])]))
 
     def show_settings(self, e=None):
@@ -1343,7 +1376,138 @@ class App:
         self.set_names.selected = [st.note_names]
         self.set_colors.value = st.label_colors == "by_type"
         self.set_lang.selected = [st.language]
+        self.draw_midi_ports()
         self.page.update()
+
+    MIDI_NONE = "\u2205"                     # Dropdown keys cannot be empty
+
+    def draw_midi_ports(self):
+        """The MIDI outputs connected now, plus the chosen one if it is not (shown as such)."""
+        port = self.settings.midi_port
+        ports = midi_out.ports()
+        options = [ft.DropdownOption(key=self.MIDI_NONE, text=tr("midi.none"))]
+        options += [ft.DropdownOption(key=p, text=p) for p in ports]
+        if port and port not in ports:
+            options.append(ft.DropdownOption(key=port, text=tr("midi.missing", port=port)))
+        self.midi_dd.options = options
+        self.midi_dd.value = port or self.MIDI_NONE
+        supported = midi_out.supported()
+        self.midi_dd.disabled = not supported
+        self.midi_info.value = (tr("midi.unsupported") if not supported
+                                else "" if ports else tr("midi.no_ports"))
+        self.midi_info.visible = bool(self.midi_info.value)
+        self.draw_midi_names(ports, supported)
+        self.map_rows.controls = [
+            ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ft.Text(name, weight=ft.FontWeight.W_500, width=180, no_wrap=True,
+                        overflow=ft.TextOverflow.ELLIPSIS, tooltip=name),
+                ft.Text(tr("map.count", n=len(m)), size=12, color=ft.Colors.BLUE_GREY_500, width=90),
+                ft.TextButton(tr("map.edit"), tooltip=tr("map.edit_tip", name=name),
+                              on_click=lambda e, n=name: self.run(self.edit_mapping(n))),
+                ic.button("trash-2", tr("map.delete_tip", name=name),
+                          lambda e, n=name: self.run(self.delete_mapping(n)))])
+            for name, m in self.settings.midi_mappings.items()]
+
+    def draw_midi_names(self, ports: list[str], supported: bool):
+        """One row per name given to a port: the name (renamed on Enter or leaving the field), the real port
+        of this device, and a button to remove it."""
+        rows = []
+        for name, port in self.settings.midi_aliases.items():
+            options = [ft.DropdownOption(key=self.MIDI_NONE, text=tr("midi.no_port"))]
+            options += [ft.DropdownOption(key=p, text=p) for p in ports]
+            if port and port not in ports:
+                options.append(ft.DropdownOption(key=port, text=tr("midi.missing", port=port)))
+            rows.append(ft.Row(wrap=True, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ft.TextField(value=name, label=tr("midi.name"), dense=True, width=180,
+                             on_submit=lambda e, n=name: self.rename_midi_name(n, e.control.value),
+                             on_blur=lambda e, n=name: self.rename_midi_name(n, e.control.value)),
+                ft.Dropdown(label=tr("midi.real_port"), dense=True, width=300, disabled=not supported,
+                            options=options, value=port or self.MIDI_NONE,
+                            on_select=lambda e, n=name: self.set_midi_name_port(n, e.control.value)),
+                ic.button("trash-2", tr("midi.remove_name"), lambda e, n=name: self.remove_midi_name(n))]))
+        self.midi_names.controls = rows
+
+    def store_midi_names(self, names: dict):
+        self.settings.midi_aliases = names
+        self.run(self.save_settings())
+        self.draw_settings()
+
+    def add_midi_name(self, e=None):
+        names = dict(self.settings.midi_aliases)
+        n = len(names) + 1
+        while tr("midi.new_name", n=n) in names:
+            n += 1
+        ports = midi_out.ports()
+        names[tr("midi.new_name", n=n)] = ports[0] if ports else ""
+        self.store_midi_names(names)
+
+    def rename_midi_name(self, old: str, new: str):
+        new = (new or "").strip()
+        names = self.settings.midi_aliases
+        if not new or new == old or any(k.casefold() == new.casefold() for k in names if k != old):
+            if new != old:
+                self.draw_settings()          # empty or taken: back to the old name
+            return
+        self.store_midi_names({new if k == old else k: p for k, p in names.items()})
+
+    def set_midi_name_port(self, name: str, port: str | None):
+        names = dict(self.settings.midi_aliases)
+        names[name] = "" if port in (None, self.MIDI_NONE) else port
+        self.store_midi_names(names)
+
+    def remove_midi_name(self, name: str):
+        self.store_midi_names({k: p for k, p in self.settings.midi_aliases.items() if k != name})
+
+    def set_midi_input(self, name: str | None):
+        """The MIDI keyboard chosen in the note editor's window: remembered for the next time."""
+        self.settings.midi_input = name
+        self.run(self.save_settings())
+
+    async def edit_mapping(self, name: str | None):
+        """Make (name None) or change a MIDI mapping of the note editor in its window (midi_mapping.py)."""
+        maps = self.settings.midi_mappings
+        if name is None:
+            n = len(maps) + 1
+            while tr("map.new_name", n=n) in maps:
+                n += 1
+            start, mapping = tr("map.new_name", n=n), {}
+        else:
+            start, mapping = name, maps.get(name, {})
+        result = await MappingDialog(self.page, start, mapping, list(maps), self.settings.midi_input).run()
+        if result is None:
+            return
+        new, mapping = result
+        if name is None:
+            maps = {**maps, new: mapping}
+        else:
+            maps = {(new if k == name else k): (mapping if k == name else m) for k, m in maps.items()}
+            if self.settings.midi_mapping == name:
+                self.settings.midi_mapping = new
+        self.settings.midi_mappings = maps
+        await self.save_settings()
+        self.draw_settings()
+
+    async def delete_mapping(self, name: str):
+        ok = await self.ask(tr("map.delete_ask", name=name), ft.Text(""),
+                            [(tr("cancel"), None), (tr("map.delete"), "delete")], danger=True)
+        if ok != "delete":
+            return
+        self.settings.midi_mappings = {k: m for k, m in self.settings.midi_mappings.items() if k != name}
+        if self.settings.midi_mapping == name:
+            self.settings.midi_mapping = None
+        await self.save_settings()
+        self.draw_settings()
+
+    def set_midi_mapping(self, name: str | None):
+        """The MIDI mapping chosen in the note editor's window: remembered for the next time."""
+        self.settings.midi_mapping = name
+        self.run(self.save_settings())
+
+    def set_midi_port(self, e):
+        v = e.control.value
+        self.settings.midi_port = None if v in (None, self.MIDI_NONE) else v
+        self.run(self.save_settings())
+        self.draw_settings()
 
     def pref_stepper(self, key: str) -> ft.Control:
         """− 100 % + of a size in the preferences: for every song that does not set its own."""
@@ -1587,12 +1751,21 @@ class App:
                            controls=[ic.icon("sliders-horizontal", ic.SMALL + 2, ft.Colors.PRIMARY),
                                      ft.Text(tr("ed.look")), self.look_chevron]))
         self.look_panel = ft.Container(toolbar, visible=False, padding=ft.Padding.only(top=6, bottom=2))
+        # the song's {start_of_midi} messages go out when it opens; this sends them again (SPEC §8.2b)
+        self.midi_btn = ft.TextButton(
+            tooltip=tr("midi.resend"), on_click=lambda e: self.run(self.send_midi()),
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                           controls=[ic.icon("keyboard-music", ic.SMALL + 2, ft.Colors.PRIMARY),
+                                     ft.Text(tr("midi.section"))]))
+        self.midi_btn.visible = False
+        self.song_midi = []
         bar = ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
             ft.Text(tr("ed.transpose"), color=ft.Colors.BLUE_GREY_700),
             ic.button("minus", tr("ed.semitone_down"), lambda e: self.set_transpose(-1)),
             self.tr_label,
             ic.button("plus", tr("ed.semitone_up"), lambda e: self.set_transpose(+1)),
             ft.Container(expand=True),
+            self.midi_btn,
             self.look_btn])
         self.toolbar_box = ft.Container(ft.Column(spacing=0, controls=[bar, self.look_panel]),
                                         padding=ft.Padding.only(left=12, right=12, top=4))
@@ -1635,7 +1808,10 @@ class App:
         self.sync_option_controls()
         self.show_doc()
         self.show_editor_screen()
+        self.song_midi = []
         await self.render()
+        if self.song_midi and (self.settings.midi_port or self.settings.midi_aliases):
+            await self.send_midi(auto=True)
 
     def show_editor_screen(self):
         self.screen = "editor"
@@ -2168,7 +2344,9 @@ class App:
         except notes_edit.Unsupported as err:
             self.toast(tr("ned.unsupported", what=str(err)))
             return
-        self.note_dialog = NoteDialog(self.page, block, dict(self.opts))
+        self.note_dialog = NoteDialog(self.page, block, dict(self.opts), midi_input=self.settings.midi_input,
+                                      on_midi_input=self.set_midi_input, mappings=self.settings.midi_mappings,
+                                      mapping=self.settings.midi_mapping, on_mapping=self.set_midi_mapping)
         try:
             new_block = await self.note_dialog.run()
         finally:
@@ -2316,7 +2494,8 @@ class App:
             if text != self.text or semis != self.transpose or opts != self.opts:
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
-            self.bar_lines, self.song_view = bar_lines
+            self.bar_lines, self.song_view, self.song_midi = bar_lines
+            self.midi_btn.visible = bool(self.song_midi)
             self.sync_size_texts()
             if not opts.get("notation_force"):      # until the reader switches: show the song's own choice
                 self.notation_seg.selected = [song_notation or opts["notation"]]
@@ -2332,7 +2511,7 @@ class App:
         bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
                      for b in song.bars]
         view = {k: song.meta[k] for k in (*SIZE_KEYS, "row_spacing") if k in song.meta}   # the song's own sizes
-        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, view)
+        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, view, song.midi)
 
     def draw(self):
         """Redraw the preview from the last DisplayList: one canvas per page, scaled to the panel
@@ -2980,6 +3159,26 @@ class App:
 
     def toast(self, msg: str):
         self.page.show_dialog(ft.SnackBar(ft.Text(msg)))
+
+    async def send_midi(self, auto: bool = False):
+        """Send the open song's MIDI messages to the device chosen in the settings (in a thread: a
+        `wait` pauses), with a short message about how it went. `auto`: on opening the song."""
+        st = self.settings
+        if not st.midi_port and not st.midi_aliases:
+            if not auto:
+                self.toast(tr("midi.choose_port"))
+            return
+        try:
+            n, used, missing = await asyncio.to_thread(midi_out.send_song, list(self.song_midi),
+                                                       st.midi_port, dict(st.midi_aliases))
+        except midi_out.MidiError as err:
+            self.toast(tr("midi.failed", err=err))
+            return
+        names = ", ".join(tr("midi.default_port") if m is None else m for m in missing)
+        if missing:
+            self.toast(tr("midi.partial", n=n, missing=names) if n else tr("midi.not_connected", missing=names))
+        else:
+            self.toast(tr("midi.sent", n=n, port=", ".join(used)))
 
     async def ask(self, title: str, content: ft.Control, buttons: list[tuple[str, str | None]],
                   danger: bool = False):

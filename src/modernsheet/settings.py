@@ -7,7 +7,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, field, fields
 
 def env(name: str) -> str | None:
     """Environment variable MODERNSHEET_<name>, or the pre-0.19 name CHORDSHEET_<name>."""
@@ -56,6 +56,13 @@ class Settings:
     sync_folder: str | None = None      # folder mode: the remote folder (e.g. inside iCloud Drive)
     sync_account: str | None = None     # gdrive mode: the Google account (e-mail) the library belongs to
     sync_drive_folder: str = "Modern Sheet"   # gdrive mode: name of the app's folder in the Drive root
+    midi_port: str | None = None        # default MIDI output of the songs' {start_of_midi} messages (None: none)
+    # names given to MIDI outputs on this device ({"Expander": "USB MIDI Interface Port 2"}): a song's
+    # `port Expander` goes to the real port this device maps the name to (SPEC §8.2b)
+    midi_aliases: dict = field(default_factory=dict)
+    midi_input: str | None = None       # MIDI keyboard of the visual note editor (chosen in its window)
+    midi_mappings: dict = field(default_factory=dict)   # name → {action: MIDI event} (midi_map.py)
+    midi_mapping: str | None = None     # the mapping in use in the note editor (chosen in its window)
 
     def layout_options(self) -> dict:
         """Keyword arguments for `layout()`."""
@@ -81,6 +88,14 @@ class Settings:
                 if v in CHOICES[f.name] or (f.name == "row_spacing" and isinstance(v, str)
                                             and re.fullmatch(r"\d{2,3}%", v)):
                     setattr(s, f.name, v)
+            elif f.name == "midi_mappings":
+                if isinstance(v, dict):
+                    from .midi_map import clean
+                    s.midi_mappings = {k.strip(): clean(m) for k, m in v.items() if isinstance(k, str) and k.strip()}
+            elif f.name == "midi_aliases":
+                if isinstance(v, dict):
+                    s.midi_aliases = {k.strip(): p for k, p in v.items()
+                                      if isinstance(k, str) and k.strip() and isinstance(p, str)}
             elif f.name in SIZE_KEYS:
                 if isinstance(v, int) and not isinstance(v, bool):
                     setattr(s, f.name, max(SIZE_RANGE[0], min(SIZE_RANGE[1], v)))

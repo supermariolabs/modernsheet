@@ -25,6 +25,23 @@ from .notes import (B4, FIGURES, NoteReader, assign_lyrics, default_normal, figu
 from .theory import key_signature
 
 START, END = "{start_of_notes}", "{end_of_notes}"
+NATURAL = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}   # semitones above C
+
+
+def spell(num: int, sig: dict[str, int]) -> tuple[str, int, int]:
+    """A MIDI note number as a written note (step, alter, octave; 60 = C4) in a key (`sig`: the key's
+    alteration of every step): a note of the key if it is one (F# in G, Bb in F), else the natural (B in
+    F), else a sharp, or a flat in the keys with flats."""
+    pc = num % 12
+    choice = next(((s, sig[s]) for s in STEPS if (NATURAL[s] + sig[s]) % 12 == pc), None) \
+        or next(((s, 0) for s in STEPS if NATURAL[s] == pc), None)
+    if choice is None:
+        a = -1 if any(v < 0 for v in sig.values()) else 1
+        choice = next((s, a) for s in STEPS if (NATURAL[s] + a) % 12 == pc)
+    s, a = choice
+    return s, a, (num - NATURAL[s] - a) // 12 - 1
+
+
 DIRECTIVE_RE = re.compile(r"^\{\s*([^:}]*?)\s*(?::\s*([^}]*?))?\s*\}$")
 
 
@@ -310,6 +327,8 @@ class Editor:
         self.fig, self.dots = 4, 0
         self.group_on = False                   # "Group" switched on: the notes inserted make an irregular group
         self.group_evs: list[Ev] = []
+        self.chord_on = False                   # "Chord" switched on: the next notes stack on one stem
+        self.chord_ev: Ev | None = None         # the chord being written (a letter adds a note to it)
         self.history: list[tuple[Block, Cursor]] = []
         self.future: list = []                  # undone changes, for redo
         self.dropped: list = []
@@ -397,13 +416,50 @@ class Editor:
 
     def note(self, step: str) -> None:
         """A new note named `step` after the cursor: the pitch of the key (Bb in F), in the octave
-        nearest to the previous note, with the current duration."""
+        nearest to the previous note, with the current duration. With "Chord" on, the first note starts
+        a chord and the next ones go on its stem (add_head), until "Chord" is switched off."""
         step = step.upper()
+        if self.chord_on and self.chord_ev is not None and self.current() is self.chord_ev:
+            self.add_head(step)
+            return
         idx = STEPS.index(step)
         ref = self.previous_pitch()
         base = (ref - idx) // 7
         octave = min((base, base + 1), key=lambda o: abs(o * 7 + idx - ref))
-        self.insert(Ev([(step, self.block.sig()[step], octave)], self.fig, self.dots, strings=[None]))
+        ev = Ev([(step, self.block.sig()[step], octave)], self.fig, self.dots, strings=[None])
+        self.insert(ev)
+        if self.chord_on:
+            self.chord_ev = ev
+
+    def midi_note(self, num: int) -> None:
+        """A note played on a MIDI keyboard (note number, 60 = C4): written at that exact pitch, spelt in
+        the key (spell), with the current duration; with "Chord" on it goes on the chord's stem."""
+        head = spell(num, self.block.sig())
+        if (ev := self.building()) is not None:
+            if head not in ev.heads:
+                self.snapshot()
+                ev.heads.append(head)
+                ev.strings.append(None)
+            return
+        ev = Ev([head], self.fig, self.dots, strings=[None])
+        self.insert(ev)
+        if self.chord_on:
+            self.chord_ev = ev
+
+    # -- chords (notes on one stem) ----------------------------------------------
+    def toggle_chord(self) -> bool:
+        """Switch "Chord" on or off (back to single notes); returns the new state. On, the notes typed next
+        stack on one stem: on the chosen note, if there is one (it becomes the chord's first note),
+        otherwise on the first note typed."""
+        self.chord_on = not self.chord_on
+        ev = self.current()
+        self.chord_ev = ev if self.chord_on and ev is not None and ev.heads else None
+        return self.chord_on
+
+    def building(self) -> Ev | None:
+        """The chord being written, if it is the current event (its last note is the one edits apply to)."""
+        ev = self.current()
+        return ev if self.chord_on and ev is not None and ev is self.chord_ev else None
 
     def rest(self, bar: bool = False) -> None:
         self.insert(Ev([], 1 if bar else self.fig, 0 if bar else self.dots, bar_rest=bar))
@@ -445,11 +501,14 @@ class Editor:
         return run
 
     def toggle_group(self) -> int:
-        """Switch "Group" on (the next notes inserted are collected) or off: the collected notes become one
-        irregular group, N notes in the time of the usual M (3 in 2, 5 in 4, 6 in 4…). Returns N (0 if
-        nothing was grouped: fewer than 2 notes, or the notes already in a group)."""
+        """Switch "Group" on (the chosen note, if there is one and it is not in a group already, and the
+        next notes inserted are collected) or off: the collected notes become one irregular group, N notes in
+        the time of the usual M (3 in 2, 5 in 4, 6 in 4…). Returns N (0 if nothing was grouped: fewer than
+        2 notes, or the notes already in a group)."""
         if not self.group_on:
-            self.group_on, self.group_evs = True, []
+            ev = self.current()
+            self.group_on = True
+            self.group_evs = [ev] if ev is not None and not ev.tuplet and not ev.bar_rest else []
             return 0
         run = self.group_notes()
         self.group_on, self.group_evs = False, []
@@ -477,7 +536,13 @@ class Editor:
 
     # -- deleting ---------------------------------------------------------------
     def backspace(self) -> None:
-        """Delete the event before the cursor; at the start of an empty bar, the bar itself."""
+        """Delete the event before the cursor; at the start of an empty bar, the bar itself. While a chord
+        is being written, only its last note (the whole chord when one is left)."""
+        if (ev := self.building()) is not None and len(ev.heads) > 1:
+            self.snapshot()
+            ev.heads.pop()
+            del ev.strings[len(ev.heads):]
+            return
         if self.cur.index > 0:
             self.snapshot()
             del self.measure.events[self.cur.index - 1]
@@ -503,10 +568,15 @@ class Editor:
 
     def step(self, n: int) -> None:
         """Move the current note n diatonic steps (with the key's accidental); 7 = an octave."""
+        only = len(ev.heads) - 1 if (ev := self.building()) is not None else None   # building a chord: its last note
+
         def go(ev: Ev):
             sig = self.block.sig()
             out = []
-            for s, a, o in ev.heads:
+            for i, (s, a, o) in enumerate(ev.heads):
+                if only is not None and i != only:
+                    out.append((s, a, o))
+                    continue
                 d = o * 7 + STEPS.index(s) + n
                 ns = STEPS[d % 7]
                 out.append((ns, a if n % 7 == 0 else sig[ns], d // 7))
@@ -516,10 +586,12 @@ class Editor:
 
     def accidental(self, alter: int) -> None:
         """Set the alteration of the current note (♯ 1, ♭ -1, ♮ 0); the same key again goes back to the key's."""
+        k = len(ev.heads) - 1 if (ev := self.building()) is not None else 0     # building a chord: its last note
+
         def go(ev: Ev):
             sig = self.block.sig()
-            s, a, o = ev.heads[0]
-            ev.heads[0] = (s, sig[s] if a == alter and alter != sig[s] else alter, o)
+            s, a, o = ev.heads[k]
+            ev.heads[k] = (s, sig[s] if a == alter and alter != sig[s] else alter, o)
         if (ev := self.current()) is not None and ev.heads:
             self.change(go)
 

@@ -12,6 +12,32 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.60.0 — 1 dicembre 2026 {#v0.60.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.60.0) · app per macOS, Windows, Linux e Android
+
+**Comandi MIDI all'apertura del brano**
+
+- Un blocco `{start_of_midi}` … `{end_of_midi}` nel brano contiene i messaggi da mandare a tastiere, expander e
+  multieffetti quando lo apri: `program`, `bank`, `cc`, `channel`, `sysex`, `raw`, `wait`. Non si stampa sullo
+  spartito ([formato](/it/formato/#comandi-midi)).
+- Il dispositivo si sceglie in *Impostazioni › MIDI*; il pulsante **MIDI** sopra lo spartito reinvia i messaggi.
+- Più strumenti su porte diverse: dai un **nome** a ogni porta nelle impostazioni e nel brano scrivi `port Nome`;
+  su ogni computer o tablet lo stesso nome può indicare una porta diversa.
+- Funziona senza programmi aggiuntivi su Mac, Windows, Linux e iPad (Windows, Linux e iPad ancora da provare);
+  Android non ancora.
+
+**Editor delle note (sperimentale)**
+
+- **Accordo** (tasto `K`): le note scritte si sovrappongono sulla stessa asta, a partire dalla nota scelta; anche
+  *Gruppo* ora parte dalla nota scelta.
+- **Tastiera MIDI**: scegli la tastiera nella finestra e suona, le note entrano con la durata scelta e scritte
+  secondo la tonalità (in Fa `Bb`, in Sol `F#`).
+- **Mapping**: pad, pulsanti e manopole possono scegliere durate, accendere *Accordo* o *Gruppo*, muovere il
+  cursore, annullare… Si creano in *Impostazioni › MIDI* con il **MIDI learn** e un **MIDI monitor**; nella
+  finestra delle note i pulsanti comandati hanno il bordo arancio.
+- Palette in ordine Inserisci, Altezza, Modifica, Durata; *Sciogli gruppo* è una X sempre al suo posto.
+
 ## 0.59.0 — 30 novembre 2026 {#v0.59.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.59.0) · app per macOS, Windows, Linux e Android

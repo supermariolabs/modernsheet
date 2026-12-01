@@ -355,6 +355,30 @@ In alternativa alle note scritte nel brano, una parte preparata in un editor di 
 - Ogni misura diventa una battuta del brano, trasposta e impaginata come le altre. Se il metro del file è diverso diventa un cambio di metro; la tonalità resta quella del brano (un'armatura diversa dà un avviso).
 - Nell'app i MusicXML citati si vedono in una scheda accanto al brano, in sola lettura. Il pulsante **Converti in note nel brano** li trasforma in un blocco `{start_of_notes}`, molto più comodo da modificare, e lascia il riferimento come commento.
 
+## Comandi MIDI
+
+Un blocco `{start_of_midi}` … `{end_of_midi}` contiene i messaggi MIDI che l'app invia quando **apri il brano**, per preparare tastiere, expander e multieffetti: suono, banco, volume, effetti. Non si stampa sullo spartito; di solito sta nell'intestazione.
+
+```
+{start_of_midi}
+channel 1          # canale dei comandi che seguono (1-16)
+bank 0 3           # banco: MSB e, se serve, LSB (0-127)
+program 12         # suono, numerato 1-128 come sugli strumenti
+cc 7 100           # controller e valore: 7 volume, 91 riverbero…
+program 49 ch 2    # canale solo per questa riga
+wait 200           # pausa in millisecondi, per gli strumenti lenti
+sysex F0 43 10 4C 00 00 7E 00 F7    # system exclusive, in esadecimale
+raw B0 07 64       # qualsiasi messaggio, in esadecimale
+port Expander      # da qui in poi alla porta chiamata "Expander"
+program 49
+port               # di nuovo il dispositivo predefinito
+{end_of_midi}
+```
+
+- Un comando per riga, `#` per i commenti. Una riga sbagliata dà un avviso con il suo numero e si salta.
+- Il dispositivo si sceglie nell'app in *Impostazioni › MIDI*; senza dispositivo non si invia nulla. Con più strumenti su porte diverse, nelle impostazioni dai un **nome** a ogni porta («Expander») e nel brano scrivi `port Expander`: su ogni computer o tablet lo stesso nome può indicare una porta diversa, così il brano funziona ovunque. Il pulsante **MIDI** sopra lo spartito invia di nuovo i messaggi.
+- L'esempio `comandi_midi` nella cartella degli esempi mostra un piano elettrico sulla tastiera e degli archi su un expander.
+
 ## Diagnostica
 
 L'app non si ferma mai su un errore: mostra lo spartito con quello che riesce a leggere e, sotto l'editor, gli **avvisi** con il numero di riga (toccandoli si va alla riga). I casi segnalati:

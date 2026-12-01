@@ -12,6 +12,32 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.60.0 — 1 December 2026 {#v0.60.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.60.0) · apps for macOS, Windows, Linux and Android
+
+**MIDI commands when a song opens**
+
+- A `{start_of_midi}` … `{end_of_midi}` block in the song holds the messages to send to keyboards, sound modules
+  and multi-effects when you open it: `program`, `bank`, `cc`, `channel`, `sysex`, `raw`, `wait`. It is not
+  printed on the sheet ([format](/en/format/#midi-commands)).
+- The device is chosen under *Settings › MIDI*; the **MIDI** button above the sheet sends the messages again.
+- Several instruments on different ports: give each port a **name** in the settings and write `port Name` in the
+  song; on each computer or tablet the same name can point to a different port.
+- Works with no extra software on Mac, Windows, Linux and iPad (Windows, Linux and iPad still to be tested);
+  not on Android yet.
+
+**Note editor (experimental)**
+
+- **Chord** (key `K`): the notes you type stack on one stem, starting from the chosen note; *Group* now starts
+  from the chosen note too.
+- **MIDI keyboard**: choose the keyboard in the window and play, the notes go in with the chosen duration and
+  spelt in the key (in F `Bb`, in G `F#`).
+- **Mappings**: pads, buttons and knobs can choose durations, switch *Chord* or *Group* on, move the cursor,
+  undo… They are made under *Settings › MIDI* with **MIDI learn** and a **MIDI monitor**; in the notes window
+  the buttons they press have an orange border.
+- Palette ordered Insert, Pitch, Edit, Duration; *Ungroup* is an X always in its place.
+
 ## 0.59.0 — 30 November 2026 {#v0.59.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.59.0) · apps for macOS, Windows, Linux and Android

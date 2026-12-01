@@ -39,6 +39,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - Rhythm marks (pushes, ties, rhythm slashes, fermata, diamond), optional chords, annotations, text lines.
 - **Guitar tablature** for the notated parts, under the staff or instead of it, with string and fret chosen by the app.
 - **Real notes** for intros, riffs and heads, on the same page as the chord symbols: **written right in the `.chs`** (`| [Gm7] G8 Bb D F [C7] A G E C |`) or from MusicXML.
+- **MIDI commands** sent when a song opens (sounds, banks, controllers, SysEx), to set up keyboards and sound modules on stage.
 - Versioned format (`{format: v1}`): today's files will stay readable.
 
 **The layout**
