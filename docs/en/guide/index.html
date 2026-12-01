@@ -39,7 +39,8 @@
 <li><a href="#search">Search</a></li>
 </ul>
 </li>
-<li><a href="#reading-and-editing-a-song">Reading and editing a song</a></li>
+<li><a href="#reading-a-song">Reading a song</a></li>
+<li><a href="#the-editor">The editor</a></li>
 <li><a href="#editing-on-the-sheet-experimental">Editing on the sheet (experimental)</a><ul>
 <li><a href="#chords">Chords</a></li>
 <li><a href="#notes">Notes</a></li>
@@ -48,6 +49,7 @@
 <li><a href="#sync">Sync</a></li>
 <li><a href="#importing-songs">Importing songs</a></li>
 <li><a href="#midi-commands">MIDI commands</a></li>
+<li><a href="#on-ipad-iphone-and-android">On iPad, iPhone and Android</a></li>
 <li><a href="#settings">Settings</a></li>
 </ul>
 </div>
@@ -101,7 +103,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="reading-and-editing-a-song">Reading and editing a song<a class="headerlink" href="#reading-and-editing-a-song">#</a></h2>
+<h2 id="reading-a-song">Reading a song<a class="headerlink" href="#reading-a-song">#</a></h2>
 <p>Tapping a card opens the song in <strong>view mode</strong>: just the sheet, with transposition above it and the <strong>Appearance</strong> button, which opens the other options.</p>
 <ul>
 <li><strong>Transpose</strong> – / +: changes chords and key signatures.</li>
@@ -110,6 +112,7 @@
 <li><strong>Full screen</strong> (the icon with four corners): only the pages remain. To leave, use the button at the top right or the <strong>Esc</strong> key.</li>
 <li>Arrow keys, Page Up/Down, the space bar and <strong>Bluetooth pedals</strong> that send those keys turn the pages.</li>
 </ul>
+<h2 id="the-editor">The editor<a class="headerlink" href="#the-editor">#</a></h2>
 <p>The <strong>pencil</strong> opens the editor next to the sheet:</p>
 <ul>
 <li>the <strong>guided editor</strong>: the <strong>+ Insert</strong> button above the text (or ⌘I / Ctrl+I) opens the list of blocks, grouped as <em>Structure</em> (section, reference, header), <em>Bars</em> (chord, repeat, notes, text) and <em>Directions</em> (key and time, signs, layout, guitar); those that cannot go where the caret is are greyed, with the reason. Each block opens a dialog with the options and shows the source that will be written; <em>Insert</em> puts it in the right place, at the caret. Where it makes sense you can ask for <strong>example content</strong> (chords, notes, lyrics in the song's key): it sits between two comment lines, <code># ▼ EXAMPLE…</code> and <code># ▲ end of the example</code>, reminding you to replace it with the real content;</li>
@@ -175,8 +178,14 @@
 <h2 id="midi-commands">MIDI commands<a class="headerlink" href="#midi-commands">#</a></h2>
 <p>If you play keyboards or sound modules, a song can carry its own <strong>sounds</strong>: in a <code>{start_of_midi}</code> block you write the messages (program change, bank, volume, effects, SysEx; the syntax is in <a href="/en/format/#midi-commands">the .chs format</a>) and the app sends them <strong>when you open the song</strong>. Connect the instrument (USB or a MIDI interface) and choose it under <em>Settings › MIDI</em> as the default output device; if you have more than one, give each port a <strong>name</strong> (<em>Port names</em>) and use it in the song with <code>port Name</code>; a short message confirms the sending or says what went wrong. The <strong>MIDI</strong> button above the sheet sends them again, for example after switching the instrument on. It works on Mac, Windows, Linux and iPad (being tested); not on Android yet.</p>
 <p>The MIDI keyboard can also <strong>write notes</strong> in the note editor, with <strong>mappings</strong> that assign pads and buttons to durations, <em>Chord</em>, arrows and undo: see <a href="#notes">Notes</a> above. Mappings are made under <em>Settings › MIDI › Keyboard mappings</em>.</p>
+<h2 id="on-ipad-iphone-and-android">On iPad, iPhone and Android<a class="headerlink" href="#on-ipad-iphone-and-android">#</a></h2>
+<p>On iPad, iPhone and Android the library lives inside the app: the songs and PDF folders are not chosen, and to have your songs elsewhere too you sync with Google Drive.</p>
+<ul>
+<li>On <strong>iPad and iPhone</strong> the library also shows in the <strong>Files</strong> app, under <em>On My iPad › Modern Sheet</em>: you can drag songs into it. With Google Drive it is the <em>Modern Sheet (Google Drive · account)</em> folder.</li>
+<li>PDFs and sources go to other apps with <strong>Share</strong> (see <a href="#the-editor">The editor</a>).</li>
+</ul>
 <h2 id="settings">Settings<a class="headerlink" href="#settings">#</a></h2>
-<p>Language (Italian or English), songs folder, PDF folder, default display options (theme, grid, row spacing, staff, chord, lyrics and annotation sizes, chord symbols, note names, colours), sync, MIDI output device, port names and keyboard mappings. On <strong>iPad, iPhone and Android</strong> the library lives inside the app: on iPad and iPhone you find it in the <strong>Files</strong> app under <em>On My iPad › Modern Sheet</em> (you can drag songs into it; with Google Drive it is the <em>Modern Sheet (Google Drive · account)</em> folder); folders are not chosen and syncing uses Google Drive. A song can set its own row spacing and sizes (<code>{row_spacing}</code>, <code>{staff_size}</code>…), which win over the settings. Settings are kept on the device.</p>
+<p>Language (Italian or English), songs folder, PDF folder, default display options (theme, grid, row spacing, staff, chord, lyrics and annotation sizes, chord symbols, note names, colours), sync, MIDI output device, port names and keyboard mappings. A song can set its own row spacing and sizes (<code>{row_spacing}</code>, <code>{staff_size}</code>…), which win over the settings. Settings are kept on the device.</p>
 </main>
 <footer class="foot">
   <div class="wrap">

@@ -61,7 +61,7 @@ Tutte le versioni, con le novità, sono nella pagina [Releases]({{repo}}/release
 
 ## Installare e aprire
 
-L'app per **macOS** è firmata e verificata da Apple e quella del **Microsoft Store** è firmata da Microsoft: si aprono come qualunque altra app. Il file `.zip` per **Windows** e le app per **Linux** e **Android** non sono ancora firmati con il certificato di uno store: al primo avvio il sistema chiede una conferma. È normale per il software distribuito così; il codice è tutto pubblico su [GitHub]({{repo}}).
+L'app per **macOS** è firmata e verificata da Apple, e quelle del **Microsoft Store** e di **Google Play** arrivano dallo store: si aprono come qualunque altra app. Il file `.zip` per **Windows**, l'app per **Linux** e l'**APK** per Android non passano da uno store: al primo avvio il sistema chiede una conferma. È normale per il software distribuito così; il codice è tutto pubblico su [GitHub]({{repo}}).
 
 ### macOS
 
@@ -106,7 +106,7 @@ L'app in beta non compare nelle ricerche del Play Store: si trova solo con quest
 2. Apri il file scaricato. La prima volta Android chiede di consentire *Installa app sconosciute* all'app da cui lo apri (Drive, File, Chrome…): consenti e torna indietro.
 3. Se Play Protect avvisa che l'app è sconosciuta, scegli **Installa comunque**.
 
-L'APK è per i dispositivi a 64 bit, cioè quasi tutti quelli degli ultimi anni. Gli aggiornamenti si installano sopra la versione precedente, senza perdere la libreria. **Se avevi installato l'APK di prova da Google Drive** (fino alla 0.42), disinstallalo una volta prima di installare questo: è firmato con una chiave diversa. Con la sincronizzazione su Google Drive i brani tornano al primo avvio.
+L'APK è per i dispositivi a 64 bit, cioè quasi tutti quelli degli ultimi anni. Gli aggiornamenti si installano sopra la versione precedente, senza perdere la libreria.
 
 ## Dopo l'installazione
 

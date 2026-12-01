@@ -72,12 +72,12 @@ La libreria sta sul dispositivo e funziona offline; si sincronizza con Google Dr
 ## L'app
 
 <figure markdown="1">
-<img class="shot" src="/assets/img/app-editor.jpg" alt="L'editor di Modern Sheet: sorgente a sinistra, anteprima a destra">
-<figcaption>L'editor: sorgente con evidenziazione a sinistra, spartito aggiornato dal vivo a destra.</figcaption>
+<img class="shot" src="/assets/img/app-editor-it.jpg" alt="L'editor di Modern Sheet: sorgente a sinistra, anteprima a destra">
+<figcaption>L'editor: il brano a sinistra, lo spartito aggiornato mentre scrivi a destra, con le righe dove sta il cursore incorniciate.</figcaption>
 </figure>
 
 <figure markdown="1">
-<img class="shot" src="/assets/img/app-library.jpg" alt="La libreria di Modern Sheet con le card dei brani raggruppate per lettera">
+<img class="shot" src="/assets/img/app-library-it.jpg" alt="La libreria di Modern Sheet con le card dei brani raggruppate per lettera">
 <figcaption>La libreria: card dei brani raggruppate per lettera, ricerca e ordinamenti.</figcaption>
 </figure>
 

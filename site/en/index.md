@@ -72,16 +72,15 @@ The library lives on your device and works offline; it syncs with Google Drive o
 ## The app
 
 <figure markdown="1">
-<img class="shot" src="/assets/img/app-editor.jpg" alt="The Modern Sheet editor: source on the left, preview on the right">
-<figcaption>The editor: highlighted source on the left, the sheet updated live on the right.</figcaption>
+<img class="shot" src="/assets/img/app-editor-en.jpg" alt="The Modern Sheet editor: source on the left, preview on the right">
+<figcaption>The editor: the song on the left, the sheet updated as you type on the right, with the lines at the cursor framed.</figcaption>
 </figure>
 
 <figure markdown="1">
-<img class="shot" src="/assets/img/app-library.jpg" alt="The Modern Sheet library with song cards grouped by letter">
+<img class="shot" src="/assets/img/app-library-en.jpg" alt="The Modern Sheet library with song cards grouped by letter">
 <figcaption>The library: song cards grouped by letter, search and sorting.</figcaption>
 </figure>
 
-<p class="tag">The screenshots show the Italian interface; the app is also available in English.</p>
 
 ## Project status
 

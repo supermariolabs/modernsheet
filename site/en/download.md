@@ -61,7 +61,7 @@ Every version, with its changes, is on the project's [Releases]({{repo}}/release
 
 ## Installing and opening
 
-The **macOS** app is signed and verified by Apple and the **Microsoft Store** one is signed by Microsoft: they open like any other app. The **Windows** `.zip` file and the **Linux** and **Android** apps are not signed with a store certificate yet: on first start the system asks for a confirmation. This is normal for software distributed this way; all the code is public on [GitHub]({{repo}}).
+The **macOS** app is signed and verified by Apple, and the **Microsoft Store** and **Google Play** ones come from the store: they open like any other app. The **Windows** `.zip` file, the **Linux** app and the Android **APK** do not go through a store: on first start the system asks for a confirmation. This is normal for software distributed this way; all the code is public on [GitHub]({{repo}}).
 
 ### macOS
 
@@ -106,7 +106,7 @@ The beta app does not show up in Play Store searches: it is found only through t
 2. Open the downloaded file. The first time, Android asks to allow *Install unknown apps* for the app you open it from (Drive, Files, Chrome…): allow it and go back.
 3. If Play Protect warns that the app is unknown, choose **Install anyway**.
 
-The APK is for 64-bit devices, which means nearly all recent ones. Updates install over the previous version, keeping the library. **If you installed the test APK from Google Drive** (up to 0.42), uninstall it once before installing this one: it is signed with a different key. With Google Drive sync your songs come back on first start.
+The APK is for 64-bit devices, which means nearly all recent ones. Updates install over the previous version, keeping the library.
 
 ## After installing
 

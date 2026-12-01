@@ -39,7 +39,8 @@
 <li><a href="#la-ricerca">La ricerca</a></li>
 </ul>
 </li>
-<li><a href="#leggere-e-modificare-un-brano">Leggere e modificare un brano</a></li>
+<li><a href="#leggere-un-brano">Leggere un brano</a></li>
+<li><a href="#leditor">L'editor</a></li>
 <li><a href="#modificare-sullo-spartito-sperimentale">Modificare sullo spartito (sperimentale)</a><ul>
 <li><a href="#accordi">Accordi</a></li>
 <li><a href="#note">Note</a></li>
@@ -48,6 +49,7 @@
 <li><a href="#sincronizzazione">Sincronizzazione</a></li>
 <li><a href="#importare-brani">Importare brani</a></li>
 <li><a href="#comandi-midi">Comandi MIDI</a></li>
+<li><a href="#su-ipad-iphone-e-android">Su iPad, iPhone e Android</a></li>
 <li><a href="#impostazioni">Impostazioni</a></li>
 </ul>
 </div>
@@ -101,7 +103,7 @@
 </tr>
 </tbody>
 </table>
-<h2 id="leggere-e-modificare-un-brano">Leggere e modificare un brano<a class="headerlink" href="#leggere-e-modificare-un-brano">#</a></h2>
+<h2 id="leggere-un-brano">Leggere un brano<a class="headerlink" href="#leggere-un-brano">#</a></h2>
 <p>Toccando una card il brano si apre in <strong>modalità vista</strong>: solo lo spartito, con la trasposizione in alto e il pulsante <strong>Aspetto</strong>, che apre le altre opzioni.</p>
 <ul>
 <li><strong>Trasposizione</strong> – / +: cambia sigle e armature.</li>
@@ -110,6 +112,7 @@
 <li><strong>Schermo intero</strong> (l'icona con i quattro angoli): restano solo le pagine. Per uscire c'è il pulsante in alto a destra, oppure il tasto <strong>Esc</strong>.</li>
 <li>Le frecce, Pagina su/giù, lo spazio e le <strong>pedaliere Bluetooth</strong> girano le pagine.</li>
 </ul>
+<h2 id="leditor">L'editor<a class="headerlink" href="#leditor">#</a></h2>
 <p>La <strong>matita</strong> apre l'editor accanto allo spartito:</p>
 <ul>
 <li>l'<strong>editor guidato</strong>: il pulsante <strong>+ Inserisci</strong> sopra il testo (o ⌘I / Ctrl+I) apre l'elenco dei blocchi, divisi in <em>Struttura</em> (sezione, richiamo, intestazione), <em>Battute</em> (accordo, ripetizione, note, testo) e <em>Indicazioni</em> (tonalità e tempo, segni, impaginazione, chitarra); quelli che non si possono mettere dove sta il cursore sono grigi, con il motivo. Ogni blocco apre una finestra con le opzioni e mostra il codice che verrà scritto; <em>Inserisci</em> lo mette nel punto giusto, al cursore. Dove ha senso puoi chiedere un <strong>contenuto di esempio</strong> (accordi, note, testo nella tonalità del brano): è racchiuso fra due righe di commento, <code># ▼ ESEMPIO…</code> e <code># ▲ fine dell'esempio</code>, che ricordano di sostituirlo con il contenuto vero;</li>
@@ -175,8 +178,14 @@
 <h2 id="comandi-midi">Comandi MIDI<a class="headerlink" href="#comandi-midi">#</a></h2>
 <p>Se suoni con tastiere o expander, un brano può portare con sé i suoi <strong>suoni</strong>: in un blocco <code>{start_of_midi}</code> scrivi i messaggi (cambio di programma, banco, volume, effetti, SysEx; la sintassi è nel <a href="/it/formato/#comandi-midi">formato .chs</a>) e l'app li invia <strong>quando apri il brano</strong>. Collega lo strumento (USB o interfaccia MIDI) e sceglilo in <em>Impostazioni › MIDI</em> come dispositivo di output predefinito; se ne hai più d'uno, dai un <strong>nome</strong> a ogni porta (<em>Nomi delle porte</em>) e usalo nel brano con <code>port Nome</code>; un breve messaggio conferma l'invio o dice cosa non va. Il pulsante <strong>MIDI</strong>, sopra lo spartito, li invia di nuovo, per esempio dopo aver acceso lo strumento. Funziona su Mac, Windows, Linux e iPad (in prova); su Android non ancora.</p>
 <p>La tastiera MIDI serve anche a <strong>scrivere le note</strong> nell'editor delle note, con i <strong>mapping</strong> che assegnano pad e pulsanti a durate, <em>Accordo</em>, frecce e annulla: vedi <a href="#note">Note</a> qui sopra. I mapping si creano in <em>Impostazioni › MIDI › Mapping della tastiera</em>.</p>
+<h2 id="su-ipad-iphone-e-android">Su iPad, iPhone e Android<a class="headerlink" href="#su-ipad-iphone-e-android">#</a></h2>
+<p>Su iPad, iPhone e Android la libreria sta dentro l'app: le cartelle dei brani e dei PDF non si scelgono, e per avere i brani anche altrove si sincronizza con Google Drive.</p>
+<ul>
+<li>Su <strong>iPad e iPhone</strong> la libreria si vede anche nell'app <strong>File</strong>, in <em>Sul mio iPad › Modern Sheet</em>: puoi trascinarci dentro i brani. Con Google Drive è la cartella <em>Modern Sheet (Google Drive · account)</em>.</li>
+<li>I PDF e i sorgenti si mandano ad altre app con <strong>Condividi</strong> (vedi <a href="#leditor">L'editor</a>).</li>
+</ul>
 <h2 id="impostazioni">Impostazioni<a class="headerlink" href="#impostazioni">#</a></h2>
-<p>Lingua (italiano o inglese), cartella dei brani, cartella per i PDF, opzioni di visualizzazione predefinite (tema, griglia, spazio fra le righe, dimensioni di pentagramma, accordi, testo e annotazioni, sigle, nomi delle note, colori), sincronizzazione, dispositivo MIDI di output, nomi delle porte e mapping della tastiera. Su <strong>iPad, iPhone e Android</strong> la libreria sta dentro l'app: su iPad e iPhone la trovi nell'app <strong>File</strong> in <em>Sul mio iPad › Modern Sheet</em> (puoi trascinarci dentro i brani; con Google Drive è la cartella <em>Modern Sheet (Google Drive · account)</em>); le cartelle non si scelgono e si sincronizza con Google Drive. Un brano può fissare il suo spazio fra le righe e le sue dimensioni (<code>{row_spacing}</code>, <code>{staff_size}</code>…), che valgono sopra le impostazioni. Le impostazioni restano salvate sul dispositivo.</p>
+<p>Lingua (italiano o inglese), cartella dei brani, cartella per i PDF, opzioni di visualizzazione predefinite (tema, griglia, spazio fra le righe, dimensioni di pentagramma, accordi, testo e annotazioni, sigle, nomi delle note, colori), sincronizzazione, dispositivo MIDI di output, nomi delle porte e mapping della tastiera. Un brano può fissare il suo spazio fra le righe e le sue dimensioni (<code>{row_spacing}</code>, <code>{staff_size}</code>…), che valgono sopra le impostazioni. Le impostazioni restano salvate sul dispositivo.</p>
 </main>
 <footer class="foot">
   <div class="wrap">

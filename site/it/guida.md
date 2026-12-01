@@ -37,7 +37,7 @@ La ricerca guarda in tutta la libreria, sottocartelle comprese, senza distinguer
 | `A* & #jazz` | entrambe le condizioni (**e**) |
 | `A* \| B*` | almeno una delle due (**o**); `&` lega più di `\|` |
 
-## Leggere e modificare un brano
+## Leggere un brano
 
 Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con la trasposizione in alto e il pulsante **Aspetto**, che apre le altre opzioni.
 
@@ -46,6 +46,8 @@ Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con
 - **Pentagramma / Entrambi / Tablatura**: per chi suona la chitarra, le parti in notazione anche in **tablatura**, sotto il pentagramma o al suo posto (con il ritmo sotto i numeri). Corda e tasto li sceglie l'app, per restare in una posizione comoda; con `{capo}` i tasti partono dal capotasto. Dove serve si corregge nel brano: `{tab_position: 5}` (la mano attorno al 5° tasto), `~3` dopo una nota (quella corda), `{tuning: drop D}` (accordatura, anche basso e ukulele).
 - **Schermo intero** (l'icona con i quattro angoli): restano solo le pagine. Per uscire c'è il pulsante in alto a destra, oppure il tasto **Esc**.
 - Le frecce, Pagina su/giù, lo spazio e le **pedaliere Bluetooth** girano le pagine.
+
+## L'editor
 
 La **matita** apre l'editor accanto allo spartito:
 
@@ -126,6 +128,13 @@ Se suoni con tastiere o expander, un brano può portare con sé i suoi **suoni**
 
 La tastiera MIDI serve anche a **scrivere le note** nell'editor delle note, con i **mapping** che assegnano pad e pulsanti a durate, *Accordo*, frecce e annulla: vedi [Note](#note) qui sopra. I mapping si creano in *Impostazioni › MIDI › Mapping della tastiera*.
 
+## Su iPad, iPhone e Android
+
+Su iPad, iPhone e Android la libreria sta dentro l'app: le cartelle dei brani e dei PDF non si scelgono, e per avere i brani anche altrove si sincronizza con Google Drive.
+
+- Su **iPad e iPhone** la libreria si vede anche nell'app **File**, in *Sul mio iPad › Modern Sheet*: puoi trascinarci dentro i brani. Con Google Drive è la cartella *Modern Sheet (Google Drive · account)*.
+- I PDF e i sorgenti si mandano ad altre app con **Condividi** (vedi [L'editor](#leditor)).
+
 ## Impostazioni
 
-Lingua (italiano o inglese), cartella dei brani, cartella per i PDF, opzioni di visualizzazione predefinite (tema, griglia, spazio fra le righe, dimensioni di pentagramma, accordi, testo e annotazioni, sigle, nomi delle note, colori), sincronizzazione, dispositivo MIDI di output, nomi delle porte e mapping della tastiera. Su **iPad, iPhone e Android** la libreria sta dentro l'app: su iPad e iPhone la trovi nell'app **File** in *Sul mio iPad › Modern Sheet* (puoi trascinarci dentro i brani; con Google Drive è la cartella *Modern Sheet (Google Drive · account)*); le cartelle non si scelgono e si sincronizza con Google Drive. Un brano può fissare il suo spazio fra le righe e le sue dimensioni (`{row_spacing}`, `{staff_size}`…), che valgono sopra le impostazioni. Le impostazioni restano salvate sul dispositivo.
+Lingua (italiano o inglese), cartella dei brani, cartella per i PDF, opzioni di visualizzazione predefinite (tema, griglia, spazio fra le righe, dimensioni di pentagramma, accordi, testo e annotazioni, sigle, nomi delle note, colori), sincronizzazione, dispositivo MIDI di output, nomi delle porte e mapping della tastiera. Un brano può fissare il suo spazio fra le righe e le sue dimensioni (`{row_spacing}`, `{staff_size}`…), che valgono sopra le impostazioni. Le impostazioni restano salvate sul dispositivo.

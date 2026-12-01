@@ -37,7 +37,7 @@ Search looks through the whole library, subfolders included, ignoring case and a
 | `A* & #jazz` | both conditions (**and**) |
 | `A* \| B*` | at least one of them (**or**); `&` binds tighter than `\|` |
 
-## Reading and editing a song
+## Reading a song
 
 Tapping a card opens the song in **view mode**: just the sheet, with transposition above it and the **Appearance** button, which opens the other options.
 
@@ -46,6 +46,8 @@ Tapping a card opens the song in **view mode**: just the sheet, with transpositi
 - **Staff / Both / Tab**: for guitar players, the notated parts also as **tablature**, under the staff or in its place (with the rhythm under the numbers). The app chooses string and fret to stay in a comfortable position; with `{capo}` frets start from the capo. Where needed, correct it in the song: `{tab_position: 5}` (the hand around the 5th fret), `~3` after a note (that string), `{tuning: drop D}` (tuning, also bass and ukulele).
 - **Full screen** (the icon with four corners): only the pages remain. To leave, use the button at the top right or the **Esc** key.
 - Arrow keys, Page Up/Down, the space bar and **Bluetooth pedals** that send those keys turn the pages.
+
+## The editor
 
 The **pencil** opens the editor next to the sheet:
 
@@ -126,6 +128,13 @@ If you play keyboards or sound modules, a song can carry its own **sounds**: in 
 
 The MIDI keyboard can also **write notes** in the note editor, with **mappings** that assign pads and buttons to durations, *Chord*, arrows and undo: see [Notes](#notes) above. Mappings are made under *Settings › MIDI › Keyboard mappings*.
 
+## On iPad, iPhone and Android
+
+On iPad, iPhone and Android the library lives inside the app: the songs and PDF folders are not chosen, and to have your songs elsewhere too you sync with Google Drive.
+
+- On **iPad and iPhone** the library also shows in the **Files** app, under *On My iPad › Modern Sheet*: you can drag songs into it. With Google Drive it is the *Modern Sheet (Google Drive · account)* folder.
+- PDFs and sources go to other apps with **Share** (see [The editor](#the-editor)).
+
 ## Settings
 
-Language (Italian or English), songs folder, PDF folder, default display options (theme, grid, row spacing, staff, chord, lyrics and annotation sizes, chord symbols, note names, colours), sync, MIDI output device, port names and keyboard mappings. On **iPad, iPhone and Android** the library lives inside the app: on iPad and iPhone you find it in the **Files** app under *On My iPad › Modern Sheet* (you can drag songs into it; with Google Drive it is the *Modern Sheet (Google Drive · account)* folder); folders are not chosen and syncing uses Google Drive. A song can set its own row spacing and sizes (`{row_spacing}`, `{staff_size}`…), which win over the settings. Settings are kept on the device.
+Language (Italian or English), songs folder, PDF folder, default display options (theme, grid, row spacing, staff, chord, lyrics and annotation sizes, chord symbols, note names, colours), sync, MIDI output device, port names and keyboard mappings. A song can set its own row spacing and sizes (`{row_spacing}`, `{staff_size}`…), which win over the settings. Settings are kept on the device.

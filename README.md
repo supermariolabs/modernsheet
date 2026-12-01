@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/img/app-editor.jpg" alt="The Modern Sheet editor: source on the left, sheet updated live on the right" width="860">
+  <img src="docs/assets/img/app-editor-en.jpg" alt="The Modern Sheet editor: source on the left, sheet updated live on the right" width="860">
 </p>
 
 Write chords in a readable text format (`.chs`) and Modern Sheet lays them out like a Fake Book: staff, chord symbols with superscript extensions, coloured section boxes, repeats, endings, signs, lyrics. On screen, as you type, and as PDF.
@@ -59,7 +59,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 
 <p align="center">
   <img src="docs/assets/img/sheet-blues-con-melodia.png" alt="A blues with its intro in notation from MusicXML" width="420">
-  <img src="docs/assets/img/app-library.jpg" alt="The library with the song cards" width="420">
+  <img src="docs/assets/img/app-library-en.jpg" alt="The library with the song cards" width="420">
 </p>
 
 ## An example

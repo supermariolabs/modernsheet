@@ -24,7 +24,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/img/app-editor.jpg" alt="L'editor di Modern Sheet: sorgente a sinistra, spartito aggiornato dal vivo a destra" width="860">
+  <img src="docs/assets/img/app-editor-it.jpg" alt="L'editor di Modern Sheet: sorgente a sinistra, spartito aggiornato dal vivo a destra" width="860">
 </p>
 
 Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li impagina come in un Fake Book: pentagramma, sigle con le estensioni in apice, box colorati per le sezioni, ritornelli, case di volta, segni, testo cantato. Sullo schermo, mentre scrivi, e in PDF.
@@ -59,7 +59,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 
 <p align="center">
   <img src="docs/assets/img/sheet-blues-con-melodia.png" alt="Un blues con l'intro in notazione da MusicXML" width="420">
-  <img src="docs/assets/img/app-library.jpg" alt="La libreria con le card dei brani" width="420">
+  <img src="docs/assets/img/app-library-it.jpg" alt="La libreria con le card dei brani" width="420">
 </p>
 
 ## Un esempio
