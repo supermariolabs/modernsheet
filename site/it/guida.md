@@ -121,6 +121,7 @@ La sincronizzazione parte all'avvio, dopo ogni salvataggio, ogni 5 minuti e con 
 - **Importa file .chs o .zip** (icona nella barra della libreria): copia un `.chs` nella cartella aperta, con i MusicXML che cita, senza sovrascrivere nulla. Uno **`.zip`** con un brano porta con sé anche i suoi MusicXML (utile su iPad e Android); uno `.zip` con più brani, per esempio una libreria esportata, finisce in una nuova cartella con il nome dell'archivio.
 - **Esporta la libreria** (*Impostazioni › Cartelle*): tutti i brani e i MusicXML in un `.zip`, con le cartelle: un backup, o il modo per passare a un altro dispositivo.
 - **Da chordsheet.com**: chi ha i brani su Chord Sheet Maker può convertirli con uno [strumento a riga di comando](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) (richiede Python), poi aprirli nell'app come gli altri.
+- **Da iReal Pro**: condividi un brano o una playlist da iReal Pro (il link `irealb://`, o la pagina HTML della playlist) e convertila con un altro [strumento a riga di comando](https://github.com/supermariolabs/modernsheet/tree/main/tools/ireal_import) (richiede Python): un file `.chs` per ogni brano, con sezioni, ritornelli, volte e segni.
 
 ## Comandi MIDI
 

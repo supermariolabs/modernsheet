@@ -54,7 +54,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
 - Dimensioni di pentagramma, accordi, testo e annotazioni regolabili, per tutti i brani o per un singolo brano.
 - Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
-- Importazione di singoli file `.chs`; i brani di **chordsheet.com** si convertono con lo strumento a riga di comando `chordsheet_cli.py`.
+- Importazione di singoli file `.chs`; i brani di **chordsheet.com** e di **iReal Pro** (link `irealb://`, brani e playlist) si convertono con gli strumenti a riga di comando `chordsheet_cli.py` e `ireal_cli.py`.
 - Interfaccia in italiano e inglese.
 
 <p align="center">
@@ -104,6 +104,7 @@ python modernsheet_cli.py src/examples/*.chs --theme clean -t 3  # tema Clean, t
 python modernsheet_cli.py --check src/examples/*.chs             # solo controllo
 python chordsheet_cli.py convert --pdf brano.txt                 # da un testo di chordsheet.com
 python chordsheet_cli.py account EMAIL -o cartella/              # dal tuo account chordsheet.com
+python ireal_cli.py "irealb://…" -o cartella/                    # da un link o una playlist di iReal Pro
 python modernsheet_cli.py --help
 ```
 
@@ -125,6 +126,7 @@ flet run --ios        # anteprima su iPad con l'app "Flet" dallo store (stessa r
 | [Guida all'app](https://modernsheet.app/it/guida/) · [App guide](https://modernsheet.app/en/guide/) | installazione, libreria, editor, sincronizzazione |
 | [Il formato .chs](https://modernsheet.app/it/formato/) · [The .chs format](https://modernsheet.app/en/format/) | riferimento della sintassi |
 | [`tools/chordsheet_import/`](tools/chordsheet_import/README.md) | importare i brani di Chord Sheet Maker (chordsheet.com), strumento a riga di comando |
+| [`tools/ireal_import/`](tools/ireal_import/README.md) | importare brani e playlist di iReal Pro (link `irealb://`), strumento a riga di comando |
 | [`SPEC.md`](SPEC.md) | specifica completa: formato, regole di impaginazione, architettura, app (in italiano) |
 
 ## Struttura del progetto

@@ -172,3 +172,102 @@ def test_chordsheet_tool_outside_the_app(tmp_path, capsys):
                 ask_password=lambda p: "secret") == 0
     out = capsys.readouterr().out
     assert "* " in out and "3 songs, 3 already in" in out and not list(lib.glob("*(*"))   # nothing overwritten or doubled
+
+
+# ---- import from iReal Pro (irealb:// links, SPEC §9c)
+
+def _ireal_song(music: str, title="Lunedì in Do", key="C", bpm=120) -> str:
+    from ireal_import import scramble
+    return f"{title}=Cartia Mario==Medium Swing={key}==1r34LbKcu7{scramble(music)}=Jazz-Medium Swing={bpm}=0"
+
+
+def _ireal_link(music: str, key="C", playlist="Prove", *more: str) -> str:
+    songs = [_ireal_song(music, key=key), *more]
+    return "irealb://" + _up.quote("===".join(songs) + (f"==={playlist}" if playlist else ""))
+
+
+def test_ireal_scramble_and_link():
+    """irealb:// music is scrambled in blocks of 50 characters plus three substitutions; a link holds the
+    songs separated by ===, the playlist name last."""
+    from ireal_import import links, parse_link, scramble, unscramble
+    music = "{*AT44C^7   |A-7   |D-7 G7 |C^7   }[*BF^7   |Bh7 E7b9 |A-7   |D7   Z" * 2
+    assert unscramble(scramble(music)) == music and scramble(music) != music
+    link = _ireal_link(music)
+    assert len(parse_link(link)) == 1
+    two = _ireal_link(music, "C", "Prove", _ireal_song(music, title="Martedì", key="Eb-"))
+    page = f'<html><a href="{two}">Prove</a></html>'
+    assert links(page) == [two]
+    tunes = parse_link(two)
+    assert [(t.title, t.key, t.bpm, t.playlist) for t in tunes] == [("Lunedì in Do", "C", 120, "Prove"),
+                                                                     ("Martedì", "Eb-", 120, "Prove")]
+    assert tunes[0].composer == "Cartia Mario" and tunes[0].style == "Medium Swing" and tunes[0].music == music
+
+
+def test_ireal_to_chs():
+    """Sections, repeats, endings, signs, comments, durations from the cells, qualities, N.C., repeated bars."""
+    from ireal_import import parse_link, to_chs
+    music = ("{*iT34C^7 F7|A-7   |D-7 G7 |C^7   }"
+             "[*AT44Bh7 E7b9 |A-7 p p p |xS   |D7(Ab7)   ]"
+             "{*BF^7   |N1G7sus   }   N2G7f   <D.C. al Coda>Z"
+             "[*CQC6   |n   |W/E   |E-^7  A-7| x   ]"
+             "{*DD-7   |G7   }<3x>   Z")
+    conv = to_chs(parse_link(_ireal_link(music, key="A-"))[0])
+    chs = conv.chs
+    for want in ("{key: Am}", "{time: 3/4}", "{tempo: 120}", "{subtitle: Medium Swing}", "{composer: Cartia Mario}",
+                 "{tags: ireal}", "{start_of_intro: Intro}", "{start_of_part: A}", "{start_of_part: C}",
+                 "[Cmaj7:2] [F7:1]", "{time: 4/4}", "[Bm7b5] [E7b9]", "[%]", "{segno}", '[D7 "(Ab7)"]',
+                 "|: [Fmaj7]", "{volta: 1} [G7sus] :|", "{volta: 2} [G7 fermata] {dc: al Coda} ||",
+                 "{coda} [C6]", "[/]", "[C6/E]", "[Em(maj7):3] [Am7:1]", "[G7] :| x3"):
+        assert want in chs, (want, chs)
+    assert "import_warn" not in chs and not conv.notes
+    from modernsheet import parse
+    assert parse(chs).warnings == []
+
+
+def test_ireal_tool_outside_the_app(tmp_path, capsys):
+    """ireal_cli.py reads links or files with links, lists, filters and writes one .chs per song without
+    overwriting; nothing of it is in the app's package."""
+    import importlib.util
+    from ireal_import.cli import main
+    assert importlib.util.find_spec("modernsheet.ireal") is None
+    music = "{*AT44C^7   |A-7   |D-7 G7 |C^7   Z"
+    link = _ireal_link(music)
+    assert main([link, "--list"]) == 0
+    assert "Lunedì in Do — Cartia Mario — Medium Swing" in capsys.readouterr().out
+    page = tmp_path / "playlist.html"
+    page.write_text(f'<a href="{link}">x</a>', encoding="utf-8")
+    out = tmp_path / "out"
+    assert main([str(page), "-o", str(out), "--pdf"]) == 0
+    assert main([str(page), "-o", str(out), "--literal"]) == 0
+    files = sorted(p.name for p in out.glob("*.chs"))
+    assert len(files) == 2 and (out / files[0]).with_suffix(".pdf").exists() or len(list(out.glob("*.pdf"))) == 1
+    assert main([str(tmp_path / "playlist.html"), "--match", "nothing", "--list"]) == 0
+    empty = tmp_path / "none.txt"
+    empty.write_text("no links here", encoding="utf-8")
+    assert main([str(empty)]) == 1
+
+
+def test_ireal_form_repeats_and_refs():
+    """Charts written out in full: a section whose halves repeat becomes |: :| (with 1st/2nd endings when only
+    the last bars differ), a later section equal to the first one with its label becomes {ref}, or
+    {ref: … $once} when it equals one pass; --literal keeps the chart as written."""
+    from modernsheet import parse
+    from ireal_import import parse_link, to_chs
+    music = ("[*AC^7   |D-7   |E-7   |F^7   |C^7   |D-7   |E-7   |F^7   ]"
+             "[*BG7   |G7   |C^7   |C^7   ]"
+             "[*AC^7   |D-7   |E-7   |F^7   ]"
+             "[*CC^7   |D-7   |G7   |C^7   |C^7   |D-7   |G7   |C7   ]"
+             "[*CC^7   |D-7   |G7   |C^7   |C^7   |D-7   |G7   |C7   Z")
+    tune = parse_link(_ireal_link(music))[0]
+    chs = to_chs(tune).chs
+    assert "|: [Cmaj7] | [Dm7] | [Em7] | [Fmaj7] :|" in chs
+    assert "| [G7] | [G7] | [Cmaj7] | [Cmaj7] ||" in chs                     # different halves: as written
+    assert "{ref: A $once}" in chs and chs.count("{start_of_part: A}") == 1
+    assert "|: [Cmaj7] | [Dm7] | [G7] | {volta: 1} [Cmaj7] :|\n| {volta: 2} [C7] ||" in chs
+    assert "{ref: C}" in chs and chs.count("{start_of_part: C}") == 1
+    song = parse(chs)
+    assert song.warnings == []
+    literal = to_chs(tune, literal=True).chs
+    assert "|:" not in literal and "{ref" not in literal and literal.count("{start_of_part: A}") == 2
+    assert parse(literal).warnings == []
+    assert len(song.sections) == len(parse(literal).sections)

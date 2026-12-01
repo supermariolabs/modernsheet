@@ -22,6 +22,7 @@ python modernsheet_cli.py src/examples/*.chs -o examples-pdf/      # rigenera i 
 python modernsheet_cli.py --check src/examples/*.chs              # solo validazione
 python chordsheet_cli.py convert --pdf examples-import/esempio_chordsheet_com.txt  # import chordsheet.com (fuori dall'app)
 python chordsheet_cli.py account EMAIL -o cartella/ [--list]                      # brani di un account chordsheet.com
+python ireal_cli.py examples-import/esempio_ireal.txt -o cartella/ [--list]       # link/playlist di iReal Pro (fuori dall'app)
 flet run                                                    # app desktop (Flet 1.x)
 python tools/build_site.py                                  # sito modernsheet.app: site/ → docs/ (GitHub Pages)
 ```
@@ -41,7 +42,7 @@ Controllo visivo di un PDF (i test non vedono la grafica):
    in coordinate schermo per Flet e SVG. I backend **riproducono** la DisplayList, non decidono nulla
    di impaginazione.
 
-Fuori dall'app (non entra in `flet build`): `chordsheet_cli.py` + `tools/chordsheet_import/` (`convert.py` testo di
+Fuori dall'app (non entra in `flet build`): `ireal_cli.py` + `tools/ireal_import/` (link `irealb://` di iReal Pro → `.chs`, SPEC §9c) e `chordsheet_cli.py` + `tools/chordsheet_import/` (`convert.py` testo di
 chordsheet.com → `.chs`, `account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
 mai salvata; tolto dall'app nella 0.49 per le regole degli store, SPEC §9).
 

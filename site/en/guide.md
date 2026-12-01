@@ -121,6 +121,7 @@ Sync runs at start, after every save, every 5 minutes and with *Sync now*. Nothi
 - **Import a .chs or .zip file** (icon in the library bar): copies a `.chs` into the open folder, with the MusicXML files it cites, never overwriting anything. A **`.zip`** with one song brings its MusicXML files too (handy on iPad and Android); a `.zip` with several songs, such as an exported library, goes into a new folder named after the archive.
 - **Export the library** (*Settings › Folders*): all songs and MusicXML files in a `.zip`, with their folders: a backup, or the way to move to another device.
 - **From chordsheet.com**: if your songs are on Chord Sheet Maker, a [command-line tool](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) (it needs Python) converts them, then you open them in the app like the others.
+- **From iReal Pro**: share a song or a playlist from iReal Pro (the `irealb://` link, or the playlist's HTML page) and convert it with another [command-line tool](https://github.com/supermariolabs/modernsheet/tree/main/tools/ireal_import) (it needs Python): one `.chs` file per song, with sections, repeats, endings and signs.
 
 ## MIDI commands
 

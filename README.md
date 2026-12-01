@@ -54,7 +54,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
 - Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**; notes can be played on a **MIDI keyboard**, with pads and buttons mapped to durations, chords and editing commands (MIDI learn).
 - **Local-first** sync with Google Drive or a folder (iCloud, Dropbox…): works offline, loses nothing.
-- Import of single `.chs` files; songs from **chordsheet.com** are converted with the command line tool `chordsheet_cli.py`.
+- Import of single `.chs` files; songs from **chordsheet.com** and **iReal Pro** (`irealb://` links, songs and playlists) are converted with the command line tools `chordsheet_cli.py` and `ireal_cli.py`.
 - Interface in English and Italian.
 
 <p align="center">
@@ -104,6 +104,7 @@ python modernsheet_cli.py src/examples/*.chs --theme clean -t 3  # Clean theme, 
 python modernsheet_cli.py --check src/examples/*.chs             # check only
 python chordsheet_cli.py convert --pdf song.txt                  # from a chordsheet.com text
 python chordsheet_cli.py account EMAIL -o folder/                # from your chordsheet.com account
+python ireal_cli.py "irealb://…" -o folder/                      # from an iReal Pro link or playlist
 python modernsheet_cli.py --help
 ```
 
@@ -125,6 +126,7 @@ flet run --ios        # preview on iPad with the "Flet" app from the store (same
 | [App guide](https://modernsheet.app/en/guide/) · [Guida all'app](https://modernsheet.app/it/guida/) | installation, library, editor, sync |
 | [The .chs format](https://modernsheet.app/en/format/) · [Il formato .chs](https://modernsheet.app/it/formato/) | syntax reference |
 | [`tools/chordsheet_import/`](tools/chordsheet_import/README.md) | importing songs from Chord Sheet Maker (chordsheet.com), command line tool |
+| [`tools/ireal_import/`](tools/ireal_import/README.md) | importing songs and playlists from iReal Pro (`irealb://` links), command line tool |
 | [`SPEC.md`](SPEC.md) | full specification: format, layout rules, architecture, app (in Italian) |
 
 ## Project structure

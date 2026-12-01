@@ -178,7 +178,18 @@ figcaption { color: var(--muted); font-size: 15px; margin-top: 10px; }
 .card { border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
 .card h3 { margin: 0 0 .35em; font-size: 1.15rem; }
 .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
-.card .btn { margin-top: 12px; }
+/* download cards: the cards of a row are as tall as the tallest; build line and buttons sit at the bottom,
+   full width, one under the other, with room for a second button in every card, so that all the main
+   buttons line up (with or without a build line, and before releases.js fills it in) */
+.grid > .card { display: flex; flex-direction: column; }
+.card > .build:not([hidden]), .card > p:has(> .btn):is(:not(.build + p), .build[hidden] + p) { margin-top: auto; }
+.card > p:has(> .btn) { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
+@media (min-width: 640px) {     /* side by side: every card as tall as the tallest, room for two buttons */
+  .grid[data-platforms]:not(.picked) { grid-auto-rows: 1fr; }
+  .grid:not(.picked) > .card > p:has(> .btn) { min-height: calc(14px + 2 * 48px + 10px); }
+}
+.card .btn { display: flex; align-items: center; justify-content: center; text-align: center; min-height: 48px;
+             padding-top: 0; padding-bottom: 0; }
 @media (max-width: 860px) { h1 { font-size: 2.3rem; } }
 
 .foot { border-top: 1px solid var(--line); color: var(--muted); font-size: 14.5px; padding: 20px 0 32px; }
