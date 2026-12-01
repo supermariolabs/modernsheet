@@ -18,7 +18,6 @@
 </head>
 <body class="home">
 <a class="skip" href="#main">Skip to content</a>
-<div class="beta-ribbon" title="Beta software: it may contain bugs"><span>Beta</span></div>
 <header class="top">
   <div class="wrap bar">
     <a class="brand" href="/en/"><img src="/assets/img/logo.png" alt="" width="36" height="36">Modern Sheet<span class="beta-tag" title="Beta software: it may contain bugs">Beta</span></a>
@@ -33,88 +32,143 @@
 </header>
 <main id="main" class="wrap">
 <div class="hero">
-<div>
-<h1 id="fake-book-style-lead-sheets-from-a-text-file">Fake Book style lead sheets, from a text file<a class="headerlink" href="#fake-book-style-lead-sheets-from-a-text-file">#</a></h1>
-<p class="lead">Write the chords in a simple format (<code>.chs</code>) and Modern Sheet lays them out like a Fake Book: staff, chord symbols, repeats, signs, lyrics. On screen and as PDF.</p>
+<h1 id="write-your-chords-in-a-text-file-play-them-from-a-real-sheet">Write your chords in a text file, play them from a real sheet<a class="headerlink" href="#write-your-chords-in-a-text-file-play-them-from-a-real-sheet">#</a></h1>
+<p class="lead">Modern Sheet lays out your songs like a Fake Book: staff, chord symbols, repeats, endings, signs and lyrics. On screen, on the music stand and as PDF.</p>
 <div class="cta">
 <a class="btn primary" href="/en/download/">Download</a>
-<a class="btn" href="/en/guide/">Guide</a>
-<a class="btn" href="/en/format/">The .chs format</a>
-<a class="btn" href="https://github.com/supermariolabs/modernsheet">GitHub</a>
+<a class="btn" href="/en/format/">How to write a song</a>
 </div>
-<p><span class="tag">Free software (GPL-3.0) · macOS, Windows (Microsoft Store), Linux · iPad, iPhone and Android in testing</span></p>
+<p class="tag">Free and open source (GPL-3.0). For macOS, Windows, Linux and Android; on iPad and iPhone in beta.</p>
 </div>
-<p><img src="/assets/img/sheet-demo.png" alt="A song laid out by Modern Sheet in Fake Book style"></p>
-</div>
-<h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does">#</a></h2>
-<div class="grid">
-<div class="card">
-<p><span class="ico">✍️</span></p>
-<h3 id="a-readable-text-format">A readable text format<a class="headerlink" href="#a-readable-text-format">#</a></h3>
-<p>Chords in square brackets, bar lines, sections, lyrics. Write it with any editor; it reads well even without the app.</p>
-</div>
-<div class="card">
-<p><span class="ico">🎼</span></p>
-<h3 id="fake-book-look">Fake Book look<a class="headerlink" href="#fake-book-look">#</a></h3>
-<p>Handwritten Petaluma font, chord extensions in superscript, coloured section boxes, a uniform bar grid. Or the <em>Clean</em> theme.</p>
-</div>
-<div class="card">
-<p><span class="ico">🔁</span></p>
-<h3 id="repeats-endings-and-signs">Repeats, endings and signs<a class="headerlink" href="#repeats-endings-and-signs">#</a></h3>
-<p>Repeats with <code>x3</code>, 1st/2nd/3rd endings, Segno, Coda, D.C./D.S. al Fine, references to earlier sections with automatic transposition.</p>
-</div>
-<div class="card">
-<p><span class="ico">🎵</span></p>
-<h3 id="real-notes-where-needed">Real notes where needed<a class="headerlink" href="#real-notes-where-needed">#</a></h3>
-<p>Intros, riffs and heads written right in the song (<code>G8 Bb D F</code>) or imported from MusicXML, on the same page as the chord symbols. For guitar players also as <strong>tablature</strong>, worked out by the app. New and <em>experimental</em>: notes can also be edited <strong>on the staff</strong>, with mouse and keyboard.</p>
-</div>
-<div class="card">
-<p><span class="ico">↕️</span></p>
-<h3 id="transposition-and-jazz-symbols">Transposition and jazz symbols<a class="headerlink" href="#transposition-and-jazz-symbols">#</a></h3>
-<p>One click to transpose (key signatures included); standard or jazz chord symbols (Δ, –, ø, °), with letters or Italian names (Do, Re, Mi); rhythm marks, optional chords, annotations.</p>
-</div>
-<div class="card">
-<p><span class="ico">🗂️</span></p>
-<h3 id="song-library">Song library<a class="headerlink" href="#song-library">#</a></h3>
-<p>Cards with title, artist, key, time and tags, A–Z groups, sorting, search with <code>A*</code>, <code>*text*</code>, <code>&amp;</code> and <code>|</code>, folders.</p>
-</div>
-<div class="card">
-<p><span class="ico">🖥️</span></p>
-<h3 id="editor-with-live-preview">Editor with live preview<a class="headerlink" href="#editor-with-live-preview">#</a></h3>
-<p>Syntax highlighting, directive suggestions, tabs for MusicXML files, a preview that follows your typing, full screen for the stage. New and <em>experimental</em>: chords and notes can also be edited <strong>right on the sheet</strong>.</p>
-</div>
-<div class="card">
-<p><span class="ico">☁️</span></p>
-<h3 id="always-with-you-even-offline">Always with you, even offline<a class="headerlink" href="#always-with-you-even-offline">#</a></h3>
-<p>The library is local and syncs with Google Drive or a folder (iCloud, Dropbox…). No song gets lost: conflicts and deletions go through the trash.</p>
-</div>
-<div class="card">
-<p><span class="ico">📤</span></p>
-<h3 id="share-and-export">Share and export<a class="headerlink" href="#share-and-export">#</a></h3>
-<p>PDFs to print or send, songs with their MusicXML files in a <code>.zip</code>, a backup of the whole library in one file.</p>
-</div>
-</div>
-<div class="band two">
-<div>
-<h3 id="this-is-how-you-write">This is how you write…<a class="headerlink" href="#this-is-how-you-write">#</a></h3>
-<pre><code>{title: Blues del lunedì}
-{subtitle: con intro e tema scritti}
+<div class="showcase">
+<div class="example"><pre><code class="language-chs">{title: Monday Blues}
 {key: F}
 {time: 4/4}
 {tempo: 132}
 
 {start_of_intro: Intro}
-{musicxml: blues_intro_riff.musicxml}
+{start_of_notes}
+| [F7] F8 A C Eb D C A F | [Bb7] D4 F Ab2 |
+{end_of_notes}
 {end_of_intro}
 
-{start_of_verse: Strofa 1}
-| [F7]Il lunedì mattina | [Bb7]no, | [F7]la sveglia | [Cm7]suona [F7]forte |
+{start_of_verse: Verse}
+|: [F7]Monday mor- | [Bb7]ning |
+| [F7]the alarm | [C7]rings :|
 {end_of_verse}
-</code></pre>
+</code></pre><figure class="render" aria-label="The sheet Modern Sheet draws for this example"><svg xmlns="http://www.w3.org/2000/svg" viewBox="34.0 35.3 372.0 270.4" width="402" height="292" role="img">
+<rect x="34.0" y="35.3" width="372.0" height="270.4" fill="#ffffff"/>
+<text x="42.00" y="64.10" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="1.17" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:26.00px" xml:space="preserve">Monday Blues</text>
+<text x="375.74" y="64.10" fill="#737373" style="font-family:'ms-Petaluma Script';font-size:10.00px" xml:space="preserve">Key F</text>
+<text x="344.72" y="78.10" fill="#737373" style="font-family:'ms-Petaluma Script';font-size:10.00px" xml:space="preserve">4/4   </text>
+<text x="369.59" y="78.10" fill="#737373" style="font-family:'ms-Petaluma';font-size:16.00px" xml:space="preserve"></text>
+<text x="374.55" y="78.10" fill="#737373" style="font-family:'ms-Petaluma Script';font-size:10.00px" xml:space="preserve"> = 132</text>
+<line x1="42.00" y1="90.10" x2="398.00" y2="90.10" stroke="#cccccc" stroke-width="0.60" stroke-linecap="butt"/>
+<rect x="42.00" y="105.10" width="45.95" height="21.00" rx="4.00" fill="#0066cc"/>
+<text x="49.00" y="121.10" fill="#ffffff" stroke="#ffffff" stroke-width="0.58" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:13.00px" xml:space="preserve">Intro</text>
+<text x="43.00" y="192.90" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<text x="68.00" y="187.30" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<text x="82.60" y="181.70" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:11.65px" xml:space="preserve"></text>
+<text x="82.60" y="192.90" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:11.65px" xml:space="preserve"></text>
+<line x1="42.00" y1="176.10" x2="323.05" y2="176.10" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="181.70" x2="323.05" y2="181.70" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="187.30" x2="323.05" y2="187.30" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="192.90" x2="323.05" y2="192.90" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="198.50" x2="323.05" y2="198.50" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<text x="108.40" y="195.70" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="108.85" y1="195.70" x2="108.85" y2="215.30" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="123.63" y="190.10" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="124.08" y1="190.10" x2="124.08" y2="213.47" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="138.86" y="184.50" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="139.31" y1="184.50" x2="139.31" y2="211.64" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="154.09" y="178.90" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<text x="148.04" y="178.90" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="154.54" y1="178.90" x2="154.54" y2="209.82" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="174.99" y="181.70" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="182.02" y1="181.70" x2="182.02" y2="162.10" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="190.22" y="184.50" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="197.26" y1="184.50" x2="197.26" y2="163.93" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="205.46" y="190.10" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="212.49" y1="190.10" x2="212.49" y2="165.76" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="220.69" y="195.70" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="227.72" y1="195.70" x2="227.72" y2="167.58" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<path d="M108.45 215.35 L154.94 209.77 L154.94 206.97 L108.45 212.55 Z" fill="#0f0f0f"/>
+<path d="M181.62 162.05 L228.12 167.63 L228.12 170.43 L181.62 164.85 Z" fill="#0f0f0f"/>
+<line x1="248.40" y1="176.10" x2="248.40" y2="198.50" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<text x="257.40" y="201.30" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="264.43" y1="201.30" x2="264.43" y2="181.70" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="272.08" y="195.70" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="279.11" y1="195.70" x2="279.11" y2="176.10" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<text x="286.75" y="190.10" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<text x="280.69" y="190.10" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="293.78" y1="190.10" x2="293.78" y2="170.50" stroke="#0f0f0f" stroke-width="0.85" stroke-linecap="butt"/>
+<line x1="323.05" y1="176.10" x2="323.05" y2="198.50" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<text x="107.40" y="157.10" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:17.00px" xml:space="preserve">F</text>
+<text x="116.07" y="150.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:10.54px" xml:space="preserve">7</text>
+<text x="256.40" y="157.10" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:17.00px" xml:space="preserve">B</text>
+<text x="266.24" y="152.00" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.55" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:12.24px" xml:space="preserve">♭</text>
+<text x="270.04" y="150.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:10.54px" xml:space="preserve">7</text>
+<rect x="42.00" y="224.70" width="43.65" height="21.00" rx="4.00" fill="#0066cc"/>
+<text x="49.00" y="240.70" fill="#ffffff" stroke="#ffffff" stroke-width="0.58" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:13.00px" xml:space="preserve">Verse</text>
+<text x="43.00" y="286.50" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<text x="68.00" y="280.90" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<line x1="42.00" y1="269.70" x2="398.00" y2="269.70" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="275.30" x2="398.00" y2="275.30" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="280.90" x2="398.00" y2="280.90" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="286.50" x2="398.00" y2="286.50" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="42.00" y1="292.10" x2="398.00" y2="292.10" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
+<line x1="82.00" y1="269.70" x2="82.00" y2="292.10" stroke="#0f0f0f" stroke-width="3.20" stroke-linecap="butt"/>
+<line x1="85.60" y1="269.70" x2="85.60" y2="292.10" stroke="#0f0f0f" stroke-width="1.20" stroke-linecap="butt"/>
+<circle cx="89.60" cy="278.10" r="1.60" fill="#0f0f0f"/>
+<circle cx="89.60" cy="283.70" r="1.60" fill="#0f0f0f"/>
+<rect x="92.90" y="271.55" width="18.04" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="94.40" y="286.68" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:17.00px" xml:space="preserve">F</text>
+<text x="103.07" y="280.56" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:10.54px" xml:space="preserve">7</text>
+<text x="94.40" y="263.70" fill="#333333" style="font-family:'ms-Petaluma Script';font-size:9.50px" xml:space="preserve">Monday mor-</text>
+<line x1="165.65" y1="269.70" x2="165.65" y2="292.10" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<rect x="170.15" y="271.55" width="23.00" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="171.65" y="286.68" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:17.00px" xml:space="preserve">B</text>
+<text x="181.50" y="281.58" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.55" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:12.24px" xml:space="preserve">♭</text>
+<text x="185.29" y="280.56" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:10.54px" xml:space="preserve">7</text>
+<text x="171.65" y="263.70" fill="#333333" style="font-family:'ms-Petaluma Script';font-size:9.50px" xml:space="preserve">ning</text>
+<line x1="243.10" y1="269.70" x2="243.10" y2="292.10" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<rect x="247.60" y="271.55" width="18.04" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="249.10" y="286.68" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:17.00px" xml:space="preserve">F</text>
+<text x="257.77" y="280.56" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:10.54px" xml:space="preserve">7</text>
+<text x="249.10" y="263.70" fill="#333333" style="font-family:'ms-Petaluma Script';font-size:9.50px" xml:space="preserve">the alarm</text>
+<line x1="320.55" y1="269.70" x2="320.55" y2="292.10" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<rect x="325.05" y="271.55" width="19.96" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="326.55" y="286.68" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:17.00px" xml:space="preserve">C</text>
+<text x="337.14" y="280.56" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:10.54px" xml:space="preserve">7</text>
+<text x="326.55" y="263.70" fill="#333333" style="font-family:'ms-Petaluma Script';font-size:9.50px" xml:space="preserve">rings</text>
+<line x1="396.40" y1="269.70" x2="396.40" y2="292.10" stroke="#0f0f0f" stroke-width="3.20" stroke-linecap="butt"/>
+<line x1="392.80" y1="269.70" x2="392.80" y2="292.10" stroke="#0f0f0f" stroke-width="1.20" stroke-linecap="butt"/>
+<circle cx="388.80" cy="278.10" r="1.60" fill="#0f0f0f"/>
+<circle cx="388.80" cy="283.70" r="1.60" fill="#0f0f0f"/>
+</svg></figure></div>
+<p class="caption">The file and the sheet Modern Sheet makes of it: this one is drawn by the app itself, it is not a picture.</p>
+</div>
+<h2 id="what-it-does">What it does<a class="headerlink" href="#what-it-does">#</a></h2>
+<div class="features">
+<div>
+<h3 id="a-text-file-that-reads-on-its-own">A text file that reads on its own<a class="headerlink" href="#a-text-file-that-reads-on-its-own">#</a></h3>
+<p>Chords in square brackets, bar lines, sections and lyrics. Write it with any editor; it stays yours, no closed formats.</p>
 </div>
 <div>
-<h3 id="and-this-is-how-it-reads">…and this is how it reads<a class="headerlink" href="#and-this-is-how-it-reads">#</a></h3>
-<p><img class="shot" src="/assets/img/sheet-blues-con-melodia.png" alt="The blues laid out, with the intro in notation from MusicXML"></p>
+<h3 id="the-whole-chart">The whole chart<a class="headerlink" href="#the-whole-chart">#</a></h3>
+<p>Repeats, endings, Segno and Coda, D.C. and D.S., references to sections already written. Transpose with one tap, standard or jazz chord symbols, note names in letters or in Do Re Mi.</p>
+</div>
+<div>
+<h3 id="notes-and-tablature-where-needed">Notes and tablature where needed<a class="headerlink" href="#notes-and-tablature-where-needed">#</a></h3>
+<p>Intros, riffs and heads written in the song, on the same page as the chord symbols; for guitar also as tablature, worked out by the app. Notes can also be entered on the staff or from a MIDI keyboard (experimental).</p>
+</div>
+<div>
+<h3 id="ready-for-the-stage">Ready for the stage<a class="headerlink" href="#ready-for-the-stage">#</a></h3>
+<p>Library with search and folders, full screen, page turns with a Bluetooth pedal. A song can set up the sounds of keyboards and sound modules when you open it.</p>
+</div>
+<div>
+<h3 id="your-songs-stay-yours">Your songs stay yours<a class="headerlink" href="#your-songs-stay-yours">#</a></h3>
+<p>The library lives on your device and works offline; it syncs with Google Drive or a folder (iCloud, Dropbox…). PDFs to print, a <code>.zip</code> with the MusicXML files, a backup of the whole library.</p>
 </div>
 </div>
 <h2 id="the-app">The app<a class="headerlink" href="#the-app">#</a></h2>
@@ -129,8 +183,7 @@
 <p class="tag">The screenshots show the Italian interface; the app is also available in English.</p>
 
 <h2 id="project-status">Project status<a class="headerlink" href="#project-status">#</a></h2>
-<p>Modern Sheet is under active development. The apps for <strong>macOS, Windows and Linux</strong> can be <a href="/en/download/">downloaded here</a> (the Mac one is signed by Apple, the Windows one is on the Microsoft Store); iPad and iPhone are in beta on TestFlight, Android in testing.</p>
-<p>The code is on <a href="https://github.com/supermariolabs/modernsheet">GitHub</a> under the <strong>GPL-3.0</strong> license. Reports and ideas are welcome in the <em>Issues</em>.</p>
+<p>Modern Sheet is under active development: what is new in each version is in the <a href="/en/changelog/">changelog</a>. The code is on <a href="https://github.com/supermariolabs/modernsheet">GitHub</a> under the GPL-3.0 license; reports and ideas are welcome in the <em>Issues</em>.</p>
 </main>
 <footer class="foot">
   <div class="wrap">
