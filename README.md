@@ -52,7 +52,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - Library with cards, A–Z groups, sorting, folders (with renaming), search with `A*`, `*text*`, `#tag`, `&`, `|`.
 - View mode, full screen for the stage, page turning with keyboard or pedal.
 - Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
-- Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**.
+- Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**; notes can be played on a **MIDI keyboard**, with pads and buttons mapped to durations, chords and editing commands (MIDI learn).
 - **Local-first** sync with Google Drive or a folder (iCloud, Dropbox…): works offline, loses nothing.
 - Import of single `.chs` files; songs from **chordsheet.com** are converted with the command line tool `chordsheet_cli.py`.
 - Interface in English and Italian.

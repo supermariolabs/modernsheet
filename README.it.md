@@ -51,7 +51,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Libreria con card, gruppi A–Z, ordinamenti, cartelle (con rinomina), ricerca con `A*`, `*testo*`, `#tag`, `&`, `|`.
 - Modalità vista, schermo intero per il palco, pagine girate con tastiera o pedaliera.
 - Editor scuro con evidenziazione, parti modificate in verde fino al salvataggio, annulla/ripristina, suggerimenti delle direttive, schede per i MusicXML in sola lettura (con conversione in note nel `.chs`), anteprima dal vivo con il blocco del cursore incorniciato.
-- Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**.
+- Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
 - Dimensioni di pentagramma, accordi, testo e annotazioni regolabili, per tutti i brani o per un singolo brano.
 - Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
 - Importazione di singoli file `.chs`; i brani di **chordsheet.com** si convertono con lo strumento a riga di comando `chordsheet_cli.py`.
