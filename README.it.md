@@ -54,7 +54,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
 - Dimensioni di pentagramma, accordi, testo e annotazioni regolabili, per tutti i brani o per un singolo brano.
 - Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
-- Importazione di singoli file `.chs`; i brani di **chordsheet.com** e di **iReal Pro** (link `irealb://`, brani e playlist) si convertono con gli strumenti a riga di comando `chordsheet_cli.py` e `ireal_cli.py`.
+- Importazione di file `.chs` e di brani e playlist di **iReal Pro** (link `irealb://` o pagina HTML esportata; anche a riga di comando con `ireal_cli.py`); brani di **chordsheet.com** da un file di testo o da un link pubblico (tutto l'account con lo strumento a riga di comando `chordsheet_cli.py`).
 - Interfaccia in italiano e inglese.
 
 <p align="center">

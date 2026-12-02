@@ -20,6 +20,10 @@ import re
 import urllib.parse
 from dataclasses import dataclass, field
 from fractions import Fraction
+from pathlib import Path
+
+from .library import new_song_path, safe_filename
+from .parser import parse
 
 MUSIC_PREFIX = "1r34LbKcu7"
 LINK_RE = re.compile(r"irealb(?:ook)?://[^\s\"'<>]+")
@@ -594,3 +598,40 @@ def to_chs(tune: Tune, literal: bool = False) -> Conversion:
         body.append(" ".join(line))
         body.append(f"{{end_of_{sec.kind}}}")
     return Conversion("\n".join(head) + "\n\n" + "\n".join(body) + "\n", r.notes)
+
+
+# ---- into the library (the app's import)
+@dataclass
+class Imported:
+    songs: list[Path]
+    folder: Path | None             # the new folder of a playlist, None for one song
+    to_check: int                   # songs with conversion notes or warnings (tag import_warn)
+
+
+def read(text: str) -> list[Tune]:
+    """The songs of every iReal Pro link in `text`."""
+    return [t for link in links(text) for t in parse_link(link)]
+
+
+def import_text(dest: Path, text: str, literal: bool = False) -> Imported:
+    """Save the songs of the iReal Pro links in `text` (a pasted link, or the HTML page iReal Pro exports) under
+    `dest`, never overwriting: one song in `dest`, several in a new folder named after the playlist."""
+    tunes = read(text)
+    folder = None
+    if len(tunes) > 1:
+        base = safe_filename(tunes[0].playlist or "iReal Pro")
+        folder, n = dest / base, 2
+        while folder.exists():
+            folder, n = dest / f"{base} {n}", n + 1
+        folder.mkdir(parents=True)
+    out = Imported([], folder, 0)
+    for t in tunes:
+        conv = to_chs(t, literal=literal)
+        chs = conv.chs
+        if not conv.notes and parse(chs).warnings:
+            chs = chs.replace("{tags: ireal}", "{tags: ireal, import_warn}", 1)
+        out.to_check += "import_warn" in chs
+        path = new_song_path(folder or dest, t.title or "iReal Pro")
+        path.write_text(chs, encoding="utf-8")
+        out.songs.append(path)
+    return out

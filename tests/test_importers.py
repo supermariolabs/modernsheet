@@ -87,6 +87,23 @@ class FakeChordsheet:
                "12": ("L'amore · C. Baglioni · View Source", "= Strofa\nC Am F G\n- piano"),
                "13": ("Vuoto · - · View Source", "")}
 
+    # the "advanced edit" form: 12 filled in, 11 and 13 with everything empty
+    _FORM = ('<input type="text" id="appbundle_song_style" name="appbundle_song[style]" value="{style}">'
+             '<input type="text" name="appbundle_song[annotation]" placeholder="x" value="{ann}">'
+             '<select name="appbundle_song[transpose]"><option value="0"{t0}>do not transpose</option>'
+             '<option value="2"{t2}>up a major second (2 half steps)</option></select>'
+             '<select name="appbundle_song[its_key]"><option value="0"{k0}>-</option>'
+             '<option value="20"{k1}>A Minor</option><option value="1">Gb Major (6 b)</option></select>'
+             '<input type="text" name="appbundle_song[bpm]" placeholder="enter BPM" value="{bpm}">'
+             '<select name="appbundle_song[bpm_options]"><option value="4" selected="selected">♩ = quarter note</option></select>'
+             '<select name="appbundle_song[time_signature]"><option value="0"{k0}>-</option>'
+             '<option value="4"{k1}>3:4</option></select>'
+             '<input type="text" name="appbundle_song[tags]" value="{tags}">')
+    _ON = ' selected="selected"'
+    EDIT = {"12": _FORM.format(style="Slow", ann="Capo V", t0="", t2=_ON, k0="", k1=_ON, bpm="126", tags="pop, live"),
+            "11": _FORM.format(style="", ann="", t0=_ON, t2="", k0=_ON, k1="", bpm="", tags=""),
+            "13": _FORM.format(style="", ann="", t0=_ON, t2="", k0=_ON, k1="", bpm="", tags="")}
+
     def __init__(self):
         self.logged, self.posts, self.requests = False, [], []
 
@@ -120,6 +137,8 @@ class FakeChordsheet:
             return self._R("https://chordsheet.test/login", '<input name="_password">')
         if path == "/song/":
             return self._R(url, self.LIST)
+        if m := re.match(r"/song/advanced-edit/(\d+)$", path):
+            return self._R(url, self.EDIT.get(m.group(1), "<p>moved</p>"))
         m = re.match(r"/song/source/(\d+)\?slug=", path)
         title, src = self.SOURCES[m.group(1)]
         return self._R(url, f'<html><head><title>{_html.escape(title)}· Chord Sheet Maker</title></head>'
@@ -139,7 +158,11 @@ def test_chordsheet_account_import():
     got = list(client.fetch_all(songs))
     assert [type(f).__name__ for _, f in got] == ["Fetched", "Fetched", "Fetched"]
     blue, amore, vuoto = (A.to_chs(f) for _, f in got)
-    assert not amore.problems and "{tags: import_warn}" not in amore.text and "# chordsheet.com: /song/12/l-amore" in amore.text
+    assert len(amore.problems) == 1 and "trasposto" in amore.problems[0]            # transposed on the site: reported
+    assert "# chordsheet.com: /song/12/l-amore" in amore.text
+    for line in ("{key: Am}", "{tempo: 126}", "{time: 3/4}", "{subtitle: Slow - Capo V}", "{tags: pop, live, import_warn}"):
+        assert line in amore.text.split("\n")
+    assert "{key:" not in blue.text and "{tempo:" not in blue.text
     assert '[G "1°"]' in blue.text and "{ds: al Coda}" in blue.text
     assert vuoto.problems == ["empty"] and "{tags: import_warn}" in vuoto.text
     assert A.imported_ids([amore.text, vuoto.text, "x"]) == {"12", "13"}
@@ -153,8 +176,9 @@ def test_chordsheet_tool_outside_the_app(tmp_path, capsys):
     from chordsheet_import import account as A
     from chordsheet_import.cli import main
     assert importlib.util.find_spec("modernsheet.importers") is None          # nothing of it in the app
-    assert "chordsheet" not in (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text().replace(
-        "chordsheet.settings", "").replace("chordsheet.library_root", "")
+    src = Path(__file__).resolve().parents[1] / "src"
+    for f in src.rglob("*.py"):                       # the login to the site never enters the app
+        assert "chordsheet_import" not in f.read_text() and "_csrf_token" not in f.read_text()
     txt = tmp_path / "blue.txt"
     txt.write_text("Title: Blue\nA B C D", encoding="utf-8")
     assert main(["convert", str(txt), "-o", str(tmp_path / "out"), "--pdf"]) == 0
@@ -229,7 +253,6 @@ def test_ireal_tool_outside_the_app(tmp_path, capsys):
     overwriting; nothing of it is in the app's package."""
     import importlib.util
     from ireal_import.cli import main
-    assert importlib.util.find_spec("modernsheet.ireal") is None
     music = "{*AT44C^7   |A-7   |D-7 G7 |C^7   Z"
     link = _ireal_link(music)
     assert main([link, "--list"]) == 0
@@ -356,7 +379,7 @@ def test_ireal_fermata_verse_and_leading_alternates():
 def test_csm_endings_and_quotes_from_real_songs():
     """Found by comparing 234 real songs with their source: a lone 1st ending goes back (:|), an ending over two
     lines adds no empty bar, an X-indented line after "1." is the 2nd ending, an unclosed quote keeps the chords."""
-    from chordsheet_import.convert import convert
+    from modernsheet.chordsheet_com import convert
     from modernsheet import parse
 
     def bars(text):
@@ -378,7 +401,7 @@ def test_csm_endings_and_quotes_from_real_songs():
 def test_csm_titles_without_music_and_notes():
     """Found by comparing with the charts chordsheet.com draws: a title without music is kept (the song's form), a
     copied bar does not repeat its annotation, and a quoted note before "_" does not split the bar."""
-    from chordsheet_import.convert import convert
+    from modernsheet.chordsheet_com import convert
     from modernsheet import parse
     c = convert('=A\nC"uno"_F % G\n=A + Chorus\n=End\nC')
     song = parse(c.chs)
@@ -386,3 +409,137 @@ def test_csm_titles_without_music_and_notes():
     assert c.chs.count('"uno"') == 1
     song = parse(convert('=A\nr2_* "D E D A"_*\nF').chs)
     assert len(song.sections[0].bars) == 2 and song.warnings == []
+
+
+def test_chordsheet_convert_text_or_url(tmp_path, capsys):
+    """`convert` takes source texts (no properties) or song addresses (source and properties, with the login);
+    the edit page is only read, and a page without the form leaves a note instead of failing."""
+    from chordsheet_import import account as A
+    from chordsheet_import.cli import main
+    for u in ("https://www.chordsheet.com/song/12/l-amore", "https://chordsheet.com/song/png/12/l-amore",
+              "https://www.chordsheet.com/song/12/l-amore.pdf", "https://www.chordsheet.com/song/source/12?slug=x"):
+        assert A.song_from_url(u).id == "12"
+    assert A.song_from_url("https://example.com/song/12/x") is None
+    site = FakeChordsheet()
+    client = A.Client("https://chordsheet.test", site, sleep=lambda s: None)
+    url = "https://www.chordsheet.com/song/12/l-amore"
+    assert main(["convert", url, "-o", str(tmp_path)], client=client) == 1                     # no --email
+    assert main(["convert", "https://example.com/song/12/x", "--email", "me@example.com"], client=client) == 1
+    assert site.requests == []
+    assert main(["convert", url, "--email", "me@example.com", "-o", str(tmp_path)], client=client,
+                ask_password=lambda p: "secret") == 0
+    text = (tmp_path / "L'amore.chs").read_text()
+    assert "{key: Am}" in text and "{tempo: 126}" in text and "{time: 3/4}" in text
+    assert len(site.posts) == 1                                          # the login is the only thing ever sent
+    txt = tmp_path / "solo.txt"
+    txt.write_text("= Strofa\nC Am F G", encoding="utf-8")
+    assert main(["convert", str(txt)]) == 0
+    plain = (tmp_path / "solo.chs").read_text()
+    assert "{key:" not in plain and "{tempo:" not in plain
+    site.EDIT = {}
+    got = client.fetch(A.song_from_url(url))
+    assert got.props == {} and "non lette" in got.notes[0] and "C" in got.source
+
+
+def test_ireal_import_into_the_library(tmp_path):
+    """The app's import: a pasted link or the exported HTML page; one song in the folder, a playlist in a new folder
+    named after it, nothing overwritten."""
+    from modernsheet import ireal, library
+    music = "[*AT44C6   |F7   |D-7   |G7   Z "
+    one = ireal.import_text(tmp_path, _ireal_link(music, playlist=""))
+    assert one.folder is None and [p.name for p in one.songs] == ["Lunedì in Do.chs"] and one.to_check == 0
+    assert ireal.import_text(tmp_path, _ireal_link(music, playlist="")).songs[0].name == "Lunedì in Do 2.chs"
+    page = '<a href="' + _ireal_link(music, "C", "Prove", _ireal_song(music, title="Martedì")) + '">x</a>'
+    for name in ("Prove", "Prove 2"):
+        many = ireal.import_text(tmp_path, page)
+        assert many.folder == tmp_path / name and len(many.songs) == 2
+    assert len(list(tmp_path.rglob("*.chs"))) == 6 and library.scan(tmp_path)
+    assert ireal.import_text(tmp_path, "no link here").songs == []
+
+
+def test_ireal_dialog_takes_one_source():
+    """The import window: a file or a link; filling one disables the other, and Import needs songs to import."""
+    from import_dialog import IREAL, ImportDialog
+
+    class Page:
+        def update(self, *a):
+            pass
+    d = ImportDialog(Page(), None, IREAL)
+    music = "[*AT44C6   |F7   |D-7   |G7   Z "
+
+    def state():
+        return d.choose.disabled, d.link.disabled, d.ok.disabled
+    d.refresh()
+    assert state() == (False, False, True) and d.status.value == ""
+    d.link.value = "hello"
+    d.refresh()
+    assert state() == (True, False, True) and d.status.value
+    d.link.value = _ireal_link(music, playlist="")
+    d.refresh()
+    assert state() == (True, False, False) and "Lunedì in Do" in d.status.value and d.picked.text == d.link.value and d.picked.file_name is None
+    d.clear_link()
+    assert state() == (False, False, True)
+    d.set_file("Prove.html", '<a href="' + _ireal_link(music, "C", "Prove", _ireal_song(music, title="Martedì")) + '">')
+    assert state() == (False, True, False) and "2" in d.status.value and "Prove" in d.status.value
+    d.clear_file()
+    assert state() == (False, False, True) and d.file_text is None
+
+
+def test_chordsheet_public_link_and_text_into_the_library(tmp_path):
+    """The app's import from chordsheet.com: a public link (one request to an address made from its code, no login) or a
+    source text; nothing overwritten."""
+    import io
+    import urllib.error
+    from modernsheet import chordsheet_com as C
+    for u in ("https://www.chordsheet.com/public/ABCDEF", "chordsheet.com/public/ABCDEF", "https://www.chordsheet.com/public/png/ABCDEF",
+              " https://www.chordsheet.com/public/source/ABCDEF ", "https://www.chordsheet.com/public/ABCDEF.pdf"):
+        assert C.public_code(u) == "ABCDEF"
+    for u in ("https://www.chordsheet.com/song/12/x", "https://example.com/public/ABCDEF", "https://evil.test/?u=https://www.chordsheet.com/public/ABCDEF",
+              "https://www.chordsheet.com.evil.test/public/ABCDEF", "https://www.chordsheet.com/public/../song", ""):
+        assert C.public_code(u) == ""
+    asked = []
+
+    def site(page):
+        def open_url(req, timeout=None):
+            asked.append(req.full_url)
+            return io.BytesIO(page.encode())
+        return open_url
+    page = "<title>Prova · Band&middot; Chord Sheet Maker Online</title><pre class='x'>= Strofa\nC Am F G</pre>"
+    text, title, artist = C.fetch_public("https://www.chordsheet.com/public/ABCDEF", site(page))
+    assert asked == ["https://www.chordsheet.com/public/source/ABCDEF"] and (title, artist) == ("Prova", "Band")
+    with pytest.raises(C.SiteError):
+        C.fetch_public("https://www.chordsheet.com/public/ZZZZZZ", site("<p>nothing</p>"))     # an unknown code
+    with pytest.raises(C.SiteError):
+        C.fetch_public("https://example.com/x", site(page))
+
+    def down(req, timeout=None):
+        raise urllib.error.URLError("no network")
+    with pytest.raises(C.SiteError):
+        C.fetch_public("https://www.chordsheet.com/public/ABCDEF", down)
+    path, problems = C.import_text(tmp_path, text, title, artist, "https://www.chordsheet.com/public/ABCDEF")
+    chs = path.read_text()
+    assert path.name == "Prova.chs" and problems == [] and "{artist: Band}" in chs and "/public/ABCDEF" in chs
+    assert "{key:" not in chs and "{tempo:" not in chs
+    assert C.import_text(tmp_path, text, title)[0].name == "Prova 2.chs"
+    assert C.import_text(tmp_path, "Title: Mio\nC F", "nome file")[0].name == "Mio.chs"         # its own title wins
+    assert C.bar_count("= A\nC F G") == 3 and C.bar_count("") == 0 == C.bar_count("hello world, this is not one")
+
+
+def test_chordsheet_dialog():
+    from import_dialog import CHORDSHEET, ImportDialog
+
+    class Page:
+        def update(self, *a):
+            pass
+    d = ImportDialog(Page(), None, CHORDSHEET)
+    d.link.value = "https://www.chordsheet.com/public/ABCDEF"
+    d.refresh()
+    assert (d.choose.disabled, d.ok.disabled) == (True, False) and "ABCDEF" in d.status.value
+    d.link.value = "https://www.chordsheet.com/song/12/x"
+    d.refresh()
+    assert d.ok.disabled
+    d.clear_link()
+    d.set_file("x.txt", "= A\nC F G")
+    assert (d.link.disabled, d.ok.disabled) == (True, False) and "3" in d.status.value
+    d.set_file("x.txt", "")
+    assert d.ok.disabled

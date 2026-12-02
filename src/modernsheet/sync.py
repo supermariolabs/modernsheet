@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shutil
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -69,12 +70,17 @@ class Report:
     errors: list[str] = field(default_factory=list)
     offline: bool = False
     auth_required: bool = False
+    stopped: bool = False           # interrupted (the app is closing): the next sync goes on from there
     remote_reset: bool = False      # the remote was new or empty although files were synced before
     removed_folders: list[str] = field(default_factory=list)   # folders emptied by this sync and removed
 
     @property
     def changed_local(self) -> bool:
         return bool(self.downloaded or self.deleted_local or self.conflicts)
+
+
+def _is_song(rel: str) -> bool:
+    return rel.lower().endswith(".chs") and is_synced(rel)
 
 
 def is_synced(rel: str) -> bool:
@@ -129,6 +135,9 @@ class Manifest:
         _write_atomic(self.file, json.dumps(data, ensure_ascii=False).encode("utf-8"))
 
 
+SAVE_EVERY = 25                     # files: a long sync records its progress, so one cut short does not start over
+
+
 class Syncer:
     def __init__(self, local: Path, provider: Provider, manifest: Manifest, trash: Path | None = None,
                  device: str = "", clock=time.time):
@@ -138,6 +147,10 @@ class Syncer:
         self.trash = trash
         self.device = device or tr("sync.this_device")
         self.clock = clock
+        # (songs, total) to show while it runs (gone through so far) and after (songs in step with the remote);
+        # read from the app's thread. None: nothing to say yet
+        self.progress: tuple[int, int] | None = None
+        self.stop = threading.Event()         # set from another thread: sync() ends after the file in hand
 
     # ---- local side
     def local_files(self) -> dict[str, str]:
@@ -287,7 +300,18 @@ class Syncer:
             self.manifest.files = {}
             report.remote_reset = True
         local = self.local_files()
-        for rel in sorted(set(local) | set(remote) | set(self.manifest.files)):
+        rels = sorted(set(local) | set(remote) | set(self.manifest.files))
+        songs, seen = sum(_is_song(rel) for rel in rels), 0
+        self.progress = (0, songs)
+        for n, rel in enumerate(rels, 1):
+            if self.stop.is_set():
+                report.stopped = True
+                break
+            if n % SAVE_EVERY == 0:
+                self.manifest.save()
+            if _is_song(rel):
+                self.progress = (seen, songs)
+                seen += 1
             if not is_synced(rel):
                 continue
             if rel in busy:
@@ -309,10 +333,12 @@ class Syncer:
                 break
             except OSError as err:
                 report.errors.append(f"{rel}: {err}")
-        if not report.offline:
+        if not report.offline and not report.stopped:
             self.manifest.last_sync = self.clock()
             self._remove_emptied(report)
         self.manifest.save()
+        here = [rel for rel in self.local_files() if _is_song(rel)]
+        self.progress = (sum(rel in self.manifest.files for rel in here), len(here))
         return report
 
     def _remove_emptied(self, report: Report) -> None:

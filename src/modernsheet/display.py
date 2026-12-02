@@ -18,7 +18,7 @@ that the layout code uses, so the layout reads like ordinary drawing code.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 
 @dataclass
@@ -33,6 +33,33 @@ class DisplayList:
     # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1), "note" or "chord"; bar = index in
     # song.bars, stem = index of the stem (a note, notes on one stem, or a rest) or of the chord event in the bar
     hits: list[tuple] = field(default_factory=list)
+
+    def on_sheet(self, k: float, sheet: tuple[float, float], across: int = 1) -> "DisplayList":
+        """The same drawing with every coordinate, size and line width times k, on sheets of size `sheet` that
+        hold `across` pages side by side."""
+        step = sheet[0] / across
+
+        def move(o, dx):
+            def xy(v):                                   # x, y, x, y … (path segments and lines)
+                return [c * k + (dx if i % 2 == 0 else 0) for i, c in enumerate(v)]
+            kind = o[0]
+            if kind == "line":
+                return (kind, *xy(o[1:5]), o[5], o[6] * k, o[7])
+            if kind == "rect":
+                return (kind, *xy(o[1:3]), *(v * k for v in o[3:6]), o[6], o[7], o[8] * k)
+            if kind == "circle":
+                return (kind, *xy(o[1:3]), o[3] * k, o[4], o[5], o[6] * k)
+            if kind == "path":
+                return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3], o[4] * k)
+            return (kind, *xy(o[1:3]), o[3], o[4], o[5] * k, o[6], o[7] * k)
+        pages: list[list[tuple]] = []
+        for i, page in enumerate(self.pages):
+            if i % across == 0:
+                pages.append([])
+            pages[-1] += [move(o, i % across * step) for o in page]
+        hits = [(h[0] // across, *h[1:4], h[4] * k + h[0] % across * step, h[5] * k,
+                 h[6] * k + h[0] % across * step, h[7] * k) for h in self.hits]
+        return replace(self, page_size=sheet, pages=pages, hits=hits)
 
 
 class _Path:

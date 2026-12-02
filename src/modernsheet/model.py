@@ -95,6 +95,7 @@ class Section:
     short: bool = False              # a {ref … short}: just the box (no bars: they are printed further up)
     ref_key: str = ""                # a short {ref} in another key than the original: that key
     times: int = 1
+    break_before: bool = False       # {br} before it: a box without bars starts a new line of boxes
 
 
 @dataclass

@@ -84,7 +84,7 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 |---|---|
 | `{ref: Strofa}` | ripete qui una sezione **già scritta più sopra** |
 | `{ref: Ritornello x2}` | la ripete due volte (nel box: `x2`) |
-| `{ref: chorus \| tutti insieme}` | con una nota accanto al box ("reprise – tutti insieme") |
+| `{ref: chorus \| tutti insieme}` | con una nota accanto al box ("tutti insieme"); il nome di un richiamo comincia con **[R]** |
 | `{ref: Strofa 1 = Strofa finale}` | mostrata con un **altro nome** (si combina: `{ref: Ritornello x2 = Finale \| tutti}`) |
 | `{ref: Ritornello $volta 2}` | **un giro solo, dritto alla 2ª volta**: battute comuni e 2ª volta, senza ritornello né 1ª volta |
 | `{ref: Strofa $once}` | **senza ritornelli**: ogni parte ripetuta una volta sola; dove ci sono volte, l'ultima (o quella scelta con `$volta N`) |
@@ -226,6 +226,7 @@ Gli a capo del file **non** decidono gli a capo dello spartito: contano le battu
 | `{bars_per_line: 6}` fra due sezioni | 6 battute per riga da lì in avanti (lo stesso per `{bar_width}` e `{notation}`) |
 | `{bars_per_line}` (senza valore) | torna al valore delle impostazioni (4) |
 | `{br}` in una riga di battute | la battuta in cui compare comincia una nuova riga |
+| `{br}` fra due sezioni senza battute (o `{ref: … $short}`) | il box che segue comincia una nuova riga, invece di stare accanto al precedente |
 | `{bar_width: uniform}` | **Griglia**: battute tutte larghe uguali e allineate in colonna anche fra sezioni diverse; una battuta affollata occupa due posti invece di rimpicciolire le sigle |
 | `{bar_width: fit}` | **Riempi**: ogni battuta larga quanto le serve (in proporzione ai movimenti); si va a capo solo quando le battute non ci stanno |
 | `{row_spacing: wide}` | più spazio fra le righe (`compact`, `normal`, `wide`, `extra`, o `50%`–`300%`) |

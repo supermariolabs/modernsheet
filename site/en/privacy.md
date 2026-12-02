@@ -7,7 +7,7 @@ description: Privacy policy of Modern Sheet and the modernsheet.app website.
 
 # Privacy policy
 
-*Last updated: 30 November 2026*
+*Last updated: 2 December 2026*
 
 Modern Sheet is an application that runs on your device. **We have no servers**; the app collects no personal data and uses no advertising, analytics or tracking. The website uses visit statistics only if you accept them (see [Site statistics](#site-statistics)).
 
@@ -15,7 +15,7 @@ Modern Sheet is an application that runs on your device. **We have no servers**;
 
 Songs, settings, the library index and the local copy of a synced library stay on your device, in the app's data folder (on iPad and iPhone the library is in the app's folder that you see in the **Files** app). None of this data is sent to us.
 
-The app does not ask for access to the camera, microphone, location, contacts or photos. It uses the network only if you connect Google Drive.
+The app does not ask for access to the camera, microphone, location, contacts or photos. It uses the network only if you connect Google Drive or import a song from a public chordsheet.com link.
 
 ## Files you share or export
 
@@ -34,7 +34,7 @@ The use of information received from Google APIs adheres to the [Google API Serv
 
 ## chordsheet.com (optional)
 
-The app **does not connect to chordsheet.com**. The [command-line tool](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) that imports songs runs on your computer: the email and password are sent **only to chordsheet.com** to log in and the **password is never stored**.
+If you import a song from its **public link**, the app asks chordsheet.com for **that page only**, when you press *Import*, with no login and sending no other data; as with any visit to a website, chordsheet.com sees the IP address. Importing a `.txt` file connects to nothing. The [command-line tool](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) that imports the songs of your account runs on your computer: the email and password are sent **only to chordsheet.com** to log in and the **password is never stored**.
 
 ## The modernsheet.app website
 

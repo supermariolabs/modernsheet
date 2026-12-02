@@ -1,9 +1,11 @@
 """Command line of the chordsheet.com import (SPEC §9):
 
   python chordsheet_cli.py convert song.txt … [-o DIR] [--title …] [--pdf]
+  python chordsheet_cli.py convert https://www.chordsheet.com/song/… --email EMAIL [-o DIR] [--pdf]
   python chordsheet_cli.py account EMAIL [-o DIR] [--list] [--match TEXT] [--again]
 
-`convert` reads the text of the "Chords" field saved in .txt files; `account` logs in (the password is
+`convert` takes source texts (the "Chords" field saved in .txt files: the music only, the site's properties are
+not in it) or addresses of songs (source and properties: key, BPM, time, caption, tags); `account` logs in (the password is
 asked on the terminal and never stored), then downloads the account's songs not yet in the folder."""
 from __future__ import annotations
 
@@ -16,16 +18,18 @@ from modernsheet import parse, render_pdf
 from modernsheet.library import new_song_path
 
 from . import account as A
-from .convert import convert
+from modernsheet.chordsheet_com import convert
 
 
 def main(argv=None, *, client=None, ask_password=getpass.getpass) -> int:
     ap = argparse.ArgumentParser(prog="chordsheet_cli.py",
                                  description="Import from Chord Sheet Maker (chordsheet.com) into Modern Sheet .chs files.")
     sub = ap.add_subparsers(dest="command", required=True)
-    c = sub.add_parser("convert", help="convert chordsheet.com texts (.txt) into .chs")
-    c.add_argument("files", nargs="+", help="text files with the content of the Chords field")
-    c.add_argument("-o", "--output", help="output folder (default: next to each input)")
+    c = sub.add_parser("convert", help="convert source texts (.txt) or chordsheet.com song addresses into .chs")
+    c.add_argument("files", nargs="+", metavar="FILE_OR_URL",
+                   help="text files with the content of the Chords field, or https://www.chordsheet.com/song/… addresses")
+    c.add_argument("--email", default="", help="the account's e-mail, for addresses (the password is asked, never stored)")
+    c.add_argument("-o", "--output", help="output folder (default: next to each input; for addresses, the current folder)")
     for opt in ("title", "artist", "key", "tempo", "time"):
         c.add_argument(f"--{opt}", default="", help=f"{opt} (chordsheet.com keeps it outside the chords text)")
     c.add_argument("--pdf", action="store_true", help="also render each converted song as PDF")
@@ -36,7 +40,51 @@ def main(argv=None, *, client=None, ask_password=getpass.getpass) -> int:
     a.add_argument("--match", default="", help="only songs whose title or artist contains this text")
     a.add_argument("--again", action="store_true", help="also songs already imported into the folder (as new files)")
     args = ap.parse_args(argv)
-    return convert_files(args) if args.command == "convert" else import_account(args, client, ask_password)
+    if args.command == "account":
+        return import_account(args, client, ask_password)
+    urls = [f for f in args.files if "://" in f]
+    if urls and any((args.title, args.artist, args.key, args.tempo, args.time)):
+        ap.error("--title, --artist, --key, --tempo and --time are for texts: an address has its own properties")
+    args.files = [f for f in args.files if "://" not in f]
+    code = convert_files(args) if args.files else 0
+    return (convert_urls(urls, args, client, ask_password) or code) if urls else code
+
+
+def convert_urls(urls, args, client=None, ask_password=getpass.getpass) -> int:
+    songs = [(u, A.song_from_url(u)) for u in urls]
+    for u, s in songs:
+        if s is None:
+            print(f"{u}: not the address of a chordsheet.com song (https://www.chordsheet.com/song/…)", file=sys.stderr)
+            return 1
+    if not args.email:
+        print("an address needs the account's e-mail: --email EMAIL", file=sys.stderr)
+        return 1
+    client = client or A.Client()
+    try:
+        client.login(args.email, ask_password(f"chordsheet.com password for {args.email}: "))
+    except A.LoginFailed:
+        print("login failed: wrong e-mail or password", file=sys.stderr)
+        return 1
+    except A.SiteError as err:
+        print(f"chordsheet.com: {err}", file=sys.stderr)
+        return 1
+    dest = Path(args.output or ".")
+    dest.mkdir(parents=True, exist_ok=True)
+    failed = 0
+    for s, got in client.fetch_all([s for _, s in songs]):
+        if isinstance(got, Exception):
+            failed += 1
+            print(f"{s.id}: error {got}", file=sys.stderr)
+            continue
+        conv = A.to_chs(got)
+        path = new_song_path(dest, got.song.title or s.id)          # never overwrites
+        path.write_text(conv.text, encoding="utf-8")
+        print(f"{got.song.title} -> {path}")
+        for n in conv.problems:
+            print(f"  note: {n}", file=sys.stderr)
+        if args.pdf:
+            render_pdf(parse(conv.text, base_dir=dest), str(path.with_suffix(".pdf")))
+    return 1 if failed else 0
 
 
 def convert_files(args) -> int:

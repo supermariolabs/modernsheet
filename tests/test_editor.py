@@ -21,6 +21,7 @@ def test_settings_roundtrip_and_validation():
     assert s.layout_options() == dict(theme="clean", bar_width="fit", row_spacing="wide", notation="both",
                                       chord_symbols="jazz", note_names="letters", label_colors="by_type",
                                       staff_size=100, chord_size=100, lyric_size=100, note_size=100)
+    assert "page_fit" not in s.layout_options() and "page_fit" not in s.to_json()      # a view option, never saved
     bad = Settings.from_json('{"theme": "neon", "row_spacing": "huge", "pdf_dir": 3, "library_root": "  ", "extra": 1}')
     assert bad == Settings()
     assert Settings.from_json(None) == Settings() == Settings.from_json("not json") == Settings.from_json("[1]")
@@ -695,3 +696,36 @@ def test_fullscreen_pinch_zoom_only_on_touch_devices():
         assert main.fullscreen_pages(pages, platform) is not viewer        # each time at the page width
     for platform in main.DESKTOP:
         assert main.fullscreen_pages(pages, platform) is pages
+
+
+def test_single_page_fullscreen():
+    """Full screen, single page (Settings, saved): a tap above the middle of the screen goes back, below it ahead;
+    the page is whole on screen, inside the safe areas, and starts from the one in view."""
+    import flet as ft
+    import main
+    assert Settings().page_turn == "scroll" and "page_turn" not in Settings().layout_options()
+    assert Settings.from_json(Settings(page_turn="single").to_json()).page_turn == "single"
+    assert Settings.from_json('{"page_turn": "flip"}').page_turn == "scroll"
+    assert [main.tap_turn(y, 800) for y in (0, 399, 400, 799)] == [-1, -1, 1, 1]
+    for w, h in ((1194, 834), (834, 1194), (390, 844)):
+        for insets in (None, ft.Padding(left=0, top=47, right=0, bottom=34)):
+            for size in ((595.3, 841.9), (841.9, 595.3)):
+                k = main.single_page_scale(size, w, h, insets)
+                assert size[0] * k <= w and size[1] * k <= h - (81 if insets else 0)
+    assert [main.visible_page(o, 800, 1000, 3) for o in (0, 700, 1018, 2100, 9999)] == [0, 1, 1, 2, 2]
+
+
+def test_sync_icon_colours():
+    """Sync button: orange while running, green when complete, red for problems, grey when out of reach or never run."""
+    import main
+    from modernsheet import sync as S
+    from modernsheet import ui_icons as ic
+    R = S.Report
+    for syncing, report, want in (
+            (True, None, ("refresh-cw", main.SYNC_RUNNING)), (True, R(conflicts=["x"]), ("refresh-cw", main.SYNC_RUNNING)),
+            (False, None, ("cloud", ic.COLOR)), (False, R(), ("cloud-check", main.SYNC_DONE)),
+            (False, R(offline=True, errors=["no network"]), ("cloud-off", ic.COLOR)),
+            (False, R(errors=["x"]), ("cloud-alert", main.SYNC_PROBLEM)),
+            (False, R(conflicts=["x"]), ("cloud-alert", main.SYNC_PROBLEM)),
+            (False, R(auth_required=True, errors=["x"]), ("cloud-alert", main.SYNC_PROBLEM))):
+        assert main.sync_look(syncing, report) == want and want[0] in ic.NAMES

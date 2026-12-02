@@ -7,7 +7,7 @@ description: Informativa sulla privacy di Modern Sheet e del sito modernsheet.ap
 
 # Informativa sulla privacy
 
-*Ultimo aggiornamento: 30 novembre 2026*
+*Ultimo aggiornamento: 2 dicembre 2026*
 
 Modern Sheet è un'applicazione che funziona sul tuo dispositivo. **Non abbiamo server**; l'app non raccoglie dati personali e non usa pubblicità, analisi statistiche o tracciamento. Il sito usa statistiche di visita solo se le accetti (vedi [Statistiche del sito](#statistiche-del-sito)).
 
@@ -15,7 +15,7 @@ Modern Sheet è un'applicazione che funziona sul tuo dispositivo. **Non abbiamo 
 
 I brani, le impostazioni, l'indice della libreria e la copia locale della libreria sincronizzata restano sul tuo dispositivo, nella cartella dei dati dell'app (su iPad e iPhone la libreria sta nella cartella dell'app che vedi nell'app **File**). Nessuno di questi dati viene inviato a noi.
 
-L'app non chiede l'accesso a fotocamera, microfono, posizione, contatti o foto. Usa la rete solo se colleghi Google Drive.
+L'app non chiede l'accesso a fotocamera, microfono, posizione, contatti o foto. Usa la rete solo se colleghi Google Drive o se importi un brano da un link pubblico di chordsheet.com.
 
 ## File che condividi o esporti
 
@@ -34,7 +34,7 @@ L'uso dei dati ricevuti dalle API di Google rispetta le [Google API Services Use
 
 ## chordsheet.com (facoltativo)
 
-L'app **non si collega a chordsheet.com**. Lo [strumento a riga di comando](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) per importare i brani gira sul tuo computer: email e password vengono inviate **soltanto a chordsheet.com** per l'accesso e la **password non viene mai salvata**.
+Se importi un brano dal suo **link pubblico**, l'app chiede a chordsheet.com **solo quella pagina**, quando premi *Importa*, senza login e senza inviare altri dati; come in ogni visita a un sito, chordsheet.com vede l'indirizzo IP. Importando un file `.txt` l'app non si collega a niente. Lo [strumento a riga di comando](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) per importare i brani del tuo account gira sul tuo computer: email e password vengono inviate **soltanto a chordsheet.com** per l'accesso e la **password non viene mai salvata**.
 
 ## Il sito modernsheet.app
 

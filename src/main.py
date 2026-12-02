@@ -30,7 +30,7 @@ import flet.canvas as cv
 
 from dataclasses import dataclass, field
 
-from modernsheet import blocks, chords_edit, edits, formats, gdrive, layout, library, notes_edit, parse, sync, syntax, xml_syntax
+from modernsheet import blocks, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, sync, syntax, xml_syntax
 from modernsheet import midi_out
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
@@ -42,6 +42,7 @@ from modernsheet.theory import pretty_chord
 from modernsheet.model import row_spacing_factor
 from note_editor import NoteDialog, experimental_badge
 from chord_editor import ChordDialog
+from import_dialog import CHORDSHEET, IREAL, ImportDialog
 from midi_mapping import MappingDialog
 
 HERE = Path(__file__).resolve().parent
@@ -60,6 +61,48 @@ def fullscreen_pages(pages: ft.Control, platform) -> ft.Control:
         return pages
     return ft.InteractiveViewer(content=pages, expand=True, min_scale=1.0, max_scale=FULLSCREEN_MAX_ZOOM,
                                 boundary_margin=ft.Margin.all(0))
+
+
+SINGLE_MARGIN = 8              # free points around the page in single page full screen
+
+
+SYNC_RUNNING, SYNC_DONE, SYNC_PROBLEM = ft.Colors.ORANGE_700, ft.Colors.GREEN_600, ft.Colors.RED_700
+SPIN_SECONDS = 1.0             # one turn of the sync icon while a sync is running
+
+
+def sync_look(syncing: bool, report) -> tuple[str, str]:
+    """(icon, colour) of the sync button: orange while running (it also turns), green when complete, red for
+    conflicts, errors or an expired login, grey when the remote is out of reach or nothing was synced yet."""
+    if syncing:
+        return "refresh-cw", SYNC_RUNNING
+    if report is None:
+        return "cloud", ic.COLOR
+    if report.auth_required or report.conflicts or (report.errors and not report.offline):
+        return "cloud-alert", SYNC_PROBLEM
+    if report.offline:
+        return "cloud-off", ic.COLOR
+    return "cloud-check", SYNC_DONE
+
+
+def single_page_scale(page_size, width: float, height: float, insets=None) -> float:
+    """Scale that shows a whole page in the window, without scrolling: `insets` are the system's safe areas."""
+    if insets is not None:
+        width -= (insets.left or 0) + (insets.right or 0)
+        height -= (insets.top or 0) + (insets.bottom or 0)
+    return max(0.2, min((width - 2 * SINGLE_MARGIN) / page_size[0], (height - 2 * SINGLE_MARGIN) / page_size[1]))
+
+
+def tap_turn(y: float, height: float) -> int:
+    """Single page full screen: a tap above the middle of the screen goes back one page, below it one ahead."""
+    return -1 if y < height / 2 else 1
+
+
+def visible_page(offset: float, viewport: float, page_height: float, count: int) -> int:
+    """The page at the middle of the scrolling preview: where single page full screen starts."""
+    at = (offset + viewport / 2 - 16) / (page_height + PAGE_GAP)
+    return max(0, min(count - 1, int(at)))
+
+
 PREVIEW_DELAY = 0.35            # seconds of typing pause before the preview is redrawn
 SYNC_EVERY = 300                # seconds between automatic syncs while the app is open
 PREF_SETTINGS = "modernsheet.settings"
@@ -306,6 +349,9 @@ class App:
         self.ac_index = 0
         self.ac_caret = 0                         # caret offset the suggestions were computed for
         self._nav_until = 0.0                     # ignore caret moves caused by popup navigation keys
+        self._spinning = False                    # the sync icon is turning
+        self._closing = False                     # the window is going away: no new sync
+        self._running_syncer: sync.Syncer | None = None
         self._undo_key: tuple[str, float] | None = None   # ⌘Z / ⌘⇧Z just pressed: (action, when)
 
         self.build_library()
@@ -474,6 +520,8 @@ class App:
     async def sync_now(self, e=None):
         """One sync in the background. Files open with unsaved changes wait for the next one; files
         open in the editor without changes are reloaded if a newer version arrives."""
+        if self._closing:
+            return
         if self._syncing or getattr(self, "_renaming", False):
             self._sync_again = True              # asked while one is running: run again right after
             return
@@ -486,10 +534,16 @@ class App:
         root = syncer.local
         busy = {d.path.resolve().relative_to(root.resolve()).as_posix() for d in self.docs
                 if d.path and d.dirty and d.path.resolve().is_relative_to(root.resolve())}
+        self._running_syncer = syncer
         try:
             report = await asyncio.to_thread(syncer.sync, busy)
         finally:
+            # cancelled (the window was closed some other way, e.g. quitting from the Dock): without this the
+            # thread would go on to the last file and Python would wait for it, with no window
+            syncer.stop.set()
             self._syncing = False
+        if self._closing:
+            return
         self.sync_report = report
         if report.changed_local:
             await self.reload_after_sync(root, report)
@@ -533,8 +587,10 @@ class App:
             await self.sync_now()
 
     def sync_status_text(self) -> str:
+        songs = self._running_syncer.progress if self._running_syncer else None
+        count = tr("sync.songs", done=songs[0], total=songs[1]) if songs and songs[1] else ""
         if self._syncing:
-            return tr("sync.running")
+            return tr("sync.running") + (f" {count}" if count else "")
         r = self.sync_report
         if r and r.auth_required:
             return tr("gd.auth_required")
@@ -543,6 +599,8 @@ class App:
         state = self.sync_state()
         last = sync.Manifest(state / "manifest.json").last_sync if state else None
         text = tr("sync.last", when=time.strftime("%H:%M", time.localtime(last))) if last else tr("sync.never")
+        if count:
+            text += f" · {count}"
         if r and r.conflicts:
             text += " · " + tr("sync.conflicts", n=len(r.conflicts), first=r.conflicts[0])
         return text
@@ -551,16 +609,38 @@ class App:
         on = self.syncer() is not None
         self.sync_btn.visible = on
         if on:
-            r = self.sync_report
-            problem = bool(r and (r.conflicts or r.errors or r.auth_required))
-            ic.set_icon(self.sync_btn, "refresh-cw" if self._syncing else "cloud-off" if r and r.offline
-                        else "cloud-alert" if problem else "cloud-check",
-                        color=ft.Colors.ORANGE_800 if problem and not self._syncing else ic.COLOR)
+            name, color = sync_look(self._syncing, self.sync_report)
+            ic.set_icon(self.sync_btn, name, color=color)
+            if self._syncing and not self._spinning:
+                self._spinning = True
+                self.run(self.spin_sync_icon())
             self.sync_btn.tooltip = self.sync_status_text() + "\n" + tr("sync.now")
         if self.screen == "settings":
             self.draw_settings()
         else:
             self.page.update()
+
+    async def spin_sync_icon(self):
+        """Turn the sync icon while a sync is running: one animated turn at a time."""
+        img = self.sync_btn.icon
+        turns = 0
+        try:
+            img.animate_rotation = ft.Animation(int(SPIN_SECONDS * 1000), ft.AnimationCurve.LINEAR)
+            while self._syncing and not self._closing:
+                if self.screen == "library":
+                    turns += 1
+                    img.rotate = turns * 2 * math.pi
+                    self.sync_btn.tooltip = self.sync_status_text() + "\n" + tr("sync.now")
+                    self.page.update(img, self.sync_btn)
+                elif self.screen == "settings":
+                    self.sync_info.value = self.sync_status_text()
+                    self.page.update(self.sync_info)
+                await asyncio.sleep(SPIN_SECONDS)
+        finally:
+            self._spinning = False
+            img.animate_rotation, img.rotate = None, 0          # straight again, without turning back
+            if not self._closing:
+                self.page.update()
 
     async def pick_sync_folder(self, e=None):
         if not os.environ.get("FLET_APP_STORAGE_DATA"):
@@ -707,7 +787,14 @@ class App:
             actions=[
                 self.sync_btn,
                 ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
-                ic.button("file-input", tr("lib.open_file"), self.pick_file),
+                ft.PopupMenuButton(
+                    icon=ic.icon("file-input"), tooltip=tr("lib.import"), menu_position=ft.PopupMenuPosition.UNDER,
+                    items=[ft.PopupMenuItem(icon=ic.icon("file-text", ic.SMALL + 2), content=ft.Text(tr("lib.import_file")),
+                                            on_click=self.pick_file),
+                           ft.PopupMenuItem(icon=ic.icon("music", ic.SMALL + 2), content=ft.Text(tr("ireal.title")),
+                                            on_click=self.open_ireal),
+                           ft.PopupMenuItem(icon=ic.icon("list-music", ic.SMALL + 2), content=ft.Text(tr("csm.title")),
+                                            on_click=self.open_chordsheet)]),
                 ic.button("settings", tr("settings"), self.show_settings),
                 ft.Container(width=4),
             ])
@@ -1225,6 +1312,10 @@ class App:
             segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.spacing.{v}")))
                       for v in ("compact", "normal", "wide", "extra")],
             on_change=lambda e: self.set_default("row_spacing", e.control.selected[0]))
+        self.set_turn = ft.SegmentedButton(
+            selected=["scroll"], show_selected_icon=False,
+            segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.turn.{v}"))) for v in ("scroll", "single")],
+            on_change=lambda e: self.set_default("page_turn", e.control.selected[0]))
         self.set_chords = ft.SegmentedButton(
             selected=["text"], show_selected_icon=False,
             segments=[ft.Segment(value="text", label=ft.Text(tr("opt.standard"))),
@@ -1296,6 +1387,7 @@ class App:
                            self.set_chords),
                     option(tr("set.note_names"), tr("set.note_names_help"), self.set_names),
                     option(tr("set.colors"), tr("set.colors_help"), self.set_colors),
+                    option(tr("set.page_turn"), tr("set.page_turn_help"), self.set_turn),
                     ft.Divider(height=24),
                     heading(tr("midi.section")),
                     ft.Container(ft.Text(tr("midi.help"), size=12, color=ft.Colors.BLUE_GREY_600),
@@ -1386,6 +1478,7 @@ class App:
         self.set_notation.selected = [st.notation]
         self.set_chords.selected = [st.chord_symbols]
         self.set_names.selected = [st.note_names]
+        self.set_turn.selected = [st.page_turn]
         self.set_colors.value = st.label_colors == "by_type"
         self.set_lang.selected = [st.language]
         self.draw_midi_ports()
@@ -1614,6 +1707,12 @@ class App:
             "note_names", "italian" if e.control.value else "letters"))
         self.colors_sw = ft.Switch(value=False, on_change=lambda e: self.set_opt(
             "label_colors", "by_type" if e.control.value else "theme"))
+        # how the song sits on the sheet: a choice for this view only, never saved
+        self.fit_seg = ft.SegmentedButton(
+            selected=["none"], show_selected_icon=False,
+            segments=[ft.Segment(value=v, label=ft.Text(tr(f"ed.fit.{v}")), tooltip=tr(f"ed.fit_tip.{v}"))
+                      for v in ("none", "one", "two")],
+            on_change=lambda e: self.set_opt("page_fit", e.control.selected[0]))
         self.tr_label = ft.Text("0", width=34, text_align=ft.TextAlign.CENTER, weight=ft.FontWeight.W_600)
         toolbar = ft.Row(
             wrap=True, spacing=14, run_spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -1626,6 +1725,8 @@ class App:
                     ft.Row(spacing=4, tight=True, controls=[self.jazz_sw, ft.Text(tr("ed.jazz"))]),
                     ft.Row(spacing=4, tight=True, controls=[self.names_sw, ft.Text(tr("ed.italian"))]),
                     ft.Row(spacing=4, tight=True, controls=[self.colors_sw, ft.Text(tr("ed.colors"))])]),
+                ft.Row(spacing=8, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    ft.Text(tr("ed.fit"), size=13, color=ft.Colors.BLUE_GREY_700), self.fit_seg]),
             ])
         # sizes: staff and notes, chords, lyrics, annotations, row spacing (− 100 % +): a trial on this view,
         # over the song's own sizes and the preferences; "Save in the song" writes them into its header
@@ -1751,6 +1852,7 @@ class App:
                              padding=ft.Padding.symmetric(horizontal=12, vertical=4))]))
         self.pages = ft.ListView(expand=True, spacing=PAGE_GAP, padding=ft.Padding.all(16),
                                  on_scroll=self.on_preview_scroll)
+        self.single_page = ft.Container(expand=True, alignment=ft.Alignment.CENTER)     # full screen, one page at a time
         self.preview_view = (0.0, 0.0)        # visible part of the preview: scroll offset and height
         self.error_box = ft.Container(visible=False, bgcolor=ft.Colors.RED_50,
                                       padding=ft.Padding.symmetric(horizontal=12, vertical=6))
@@ -2005,13 +2107,64 @@ class App:
         self.toolbar_box.visible = not on
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
-        self.preview_panel.controls[-1] = fullscreen_pages(self.pages, self.page.platform) if on else self.pages
+        single = self.settings.page_turn == "single"
+        if on and single and self.dl:         # start from the page on screen
+            self.current_page = visible_page(*self.preview_view, self.dl.page_size[1] * self.scale, len(self.dl.pages))
+        if on and single:
+            self.preview_panel.controls[-1] = ft.GestureDetector(
+                expand=True, content=self.single_page, on_tap_up=self.on_single_tap)
+        else:
+            self.preview_panel.controls[-1] = fullscreen_pages(self.pages, self.page.platform) if on else self.pages
         if self.screen == "editor" and redraw:
             self.page.appbar = None if on else self.ed_appbar
             body = ft.SafeArea(expand=True, content=self.ed_body)
             self.page.controls = [ft.Stack(expand=True, controls=[body, self.exit_fullscreen_btn])] if on else [body]
             self.update_chrome()
             self.draw()
+            if not on and single:
+                self.run(self.show_current_page())
+
+    def single_mode(self) -> bool:
+        """Full screen with one page at a time (Settings): no scrolling, taps, keys and pedal turn the page."""
+        return self.fullscreen and self.settings.page_turn == "single"
+
+    async def show_current_page(self):
+        """Back from single page full screen: the scrolling preview shows the page reached there."""
+        await asyncio.sleep(0.3)                    # the list has to be on screen again
+        if self.dl and not self.fullscreen and self.screen == "editor":
+            await self.scroll_to_page(self.current_page, 1)
+
+    async def on_single_tap(self, e: ft.TapEvent):
+        at = e.global_position or e.local_position
+        if at is not None:
+            await self.turn_page(tap_turn(at.y, self.page.height or 800))
+
+    async def turn_page(self, d: int):
+        """One page ahead or back (keys, pedal, taps): scrolled to, or shown alone in single page full screen."""
+        if not self.dl:
+            return
+        at = max(0, min(len(self.dl.pages) - 1, self.current_page + d))
+        if self.single_mode():
+            if at != self.current_page:
+                self.current_page = at
+                self.draw_single()
+                self.page.update()
+            return
+        self.current_page = at
+        await self.scroll_to_page(at, 250)
+
+    async def scroll_to_page(self, page: int, duration: int):
+        """By offset, not by key: the list builds only the pages near the visible ones, so it does not know the
+        key of a page further on."""
+        await self.pages.scroll_to(offset=page * (self.dl.page_size[1] * self.scale + PAGE_GAP), duration=duration)
+
+    def draw_single(self):
+        """The current page alone, as built by draw(). On phones and tablets in a new zoom viewer, so every page
+        starts whole."""
+        self.current_page = max(0, min(len(self.page_views) - 1, self.current_page))
+        self.single_page.content = fullscreen_pages(
+            ft.Container(self.page_views[self.current_page], expand=True, alignment=ft.Alignment.CENTER),
+            self.page.platform)
 
     def toggle_look(self, e=None):
         """Show or hide the display options under the transposition (kept while the app is open)."""
@@ -2544,19 +2697,27 @@ class App:
             if self.show_editor and not self.fullscreen:
                 width = (width - 1) / 2
             self.scale = max(0.3, min(MAX_SCALE, (width - 2 * 16 - 8) / pw))
+            if self.single_mode():
+                media = getattr(self.page, "media", None)
+                self.scale = single_page_scale((pw, ph), width, self.page.height or 800, media and media.padding)
             # the same metrics the layout measured with: page_shapes positions text by them
             metrics = registry(self.opts["theme"])
-            self.pages.controls = [
-                ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[
-                    ft.Container(
-                        key=ft.ScrollKey(f"p{i}"),
-                        width=pw * self.scale, height=ph * self.scale, bgcolor=ft.Colors.WHITE,
-                        shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.25, ft.Colors.BLACK)),
-                        content=ft.Stack([
-                            cv.Canvas(shapes=page_shapes(self.dl, i, metrics, self.scale),
-                                      width=pw * self.scale, height=ph * self.scale),
-                            self.frame_canvas(i, pw * self.scale, ph * self.scale)]))])
+            self.page_views = [
+                ft.Container(
+                    width=pw * self.scale, height=ph * self.scale, bgcolor=ft.Colors.WHITE,
+                    shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.25, ft.Colors.BLACK)),
+                    content=ft.Stack([
+                        cv.Canvas(shapes=page_shapes(self.dl, i, metrics, self.scale),
+                                  width=pw * self.scale, height=ph * self.scale),
+                        self.frame_canvas(i, pw * self.scale, ph * self.scale)]))
                 for i in range(len(self.dl.pages))]
+            if self.single_mode():
+                self.pages.controls = []
+                self.draw_single()
+            else:
+                self.single_page.content = None
+                self.pages.controls = [ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[v])
+                                       for v in self.page_views]
             self._frame_key = None
             self.update_frames(redraw=False, scroll=False)
         self.page.update()
@@ -2683,6 +2844,7 @@ class App:
         self.jazz_sw.value = self.opts["chord_symbols"] == "jazz"
         self.names_sw.value = self.opts["note_names"] == "italian"
         self.colors_sw.value = self.opts["label_colors"] == "by_type"
+        self.fit_seg.selected = [self.opts.get("page_fit", "none")]      # never saved: normal again for every song opened
         self.sync_size_texts()
 
     ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
@@ -2982,6 +3144,9 @@ class App:
         changes first; the window is destroyed only once that is settled."""
         if e.type == ft.WindowEventType.CLOSE:
             if await self.confirm_discard():
+                self._closing = True
+                if self._running_syncer:
+                    self._running_syncer.stop.set()      # the next start goes on from there
                 await self.page.window.destroy()
 
     # ---- opening and importing single files
@@ -3018,6 +3183,65 @@ class App:
             msg += tr("lib.imported_missing", names=", ".join(result.missing))
         self.rescan()
         self.open_song(result.path)
+        self.toast(msg)
+        self.run(self.sync_now())
+
+    async def open_ireal(self, e=None):
+        """Import from iReal Pro: its exported HTML page or a pasted link, in one window (import_dialog.py)."""
+        if not self.root:
+            return
+        picked = await ImportDialog(self.page, self.picker, IREAL).run()
+        if picked:
+            await self.import_ireal(picked.text)
+
+    async def open_chordsheet(self, e=None):
+        """Import one song from chordsheet.com: its source text (.txt) or its public link, in the same window."""
+        if not self.root:
+            return
+        picked = await ImportDialog(self.page, self.picker, CHORDSHEET).run()
+        if picked:
+            await self.import_chordsheet(picked.text, picked.file_name)
+
+    async def import_chordsheet(self, text: str, file_name: str | None):
+        """A source text, or (no file name) a public link, read from the site now and only once; then opened."""
+        dest = self.cwd if self.cwd and not self.query.strip() else self.root
+        title, artist, origin = Path(file_name or "").stem, "", ""
+        try:
+            if file_name is None:
+                origin = text
+                text, title, artist = await asyncio.to_thread(chordsheet_com.fetch_public, text)
+                if not text.strip():
+                    raise chordsheet_com.SiteError(tr("csm.empty"))
+            path, problems = await asyncio.to_thread(chordsheet_com.import_text, dest, text, title, artist, origin)
+        except (chordsheet_com.SiteError, OSError, ValueError) as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        self.rescan()
+        self.open_song(path)
+        self.toast(tr("lib.imported_chs", name=path.name, folder=self.place_label(dest)) +
+                   (tr("ireal.to_check", n=1) if problems else ""))
+        self.run(self.sync_now())
+
+    async def import_ireal(self, text: str):
+        """The songs of the iReal Pro links in `text` into the open folder (ireal.import_text): one song is then
+        opened, a playlist goes into a new folder."""
+        dest = self.cwd if self.cwd and not self.query.strip() else self.root
+        try:
+            result = await asyncio.to_thread(ireal.import_text, dest, text)
+        except (OSError, ValueError, IndexError) as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        if not result.songs:
+            self.toast(tr("ireal.none"))
+            return
+        self.rescan()
+        if result.folder is None:
+            self.open_song(result.songs[0])
+            msg = tr("lib.imported_chs", name=result.songs[0].name, folder=self.place_label(dest))
+        else:
+            msg = tr("lib.zip_imported", n=len(result.songs), folder=self.place_label(result.folder))
+        if result.to_check:
+            msg += tr("ireal.to_check", n=result.to_check)
         self.toast(msg)
         self.run(self.sync_now())
 
@@ -3116,12 +3340,9 @@ class App:
         if self.editor_focused or not self.dl:
             return                         # arrows and space belong to the editor while typing
         if e.key in ("Page Down", "Arrow Right", "Arrow Down", " "):
-            self.current_page = min(self.current_page + 1, len(self.dl.pages) - 1)
+            await self.turn_page(1)
         elif e.key in ("Page Up", "Arrow Left", "Arrow Up"):
-            self.current_page = max(self.current_page - 1, 0)
-        else:
-            return
-        await self.pages.scroll_to(scroll_key=f"p{self.current_page}", duration=250)
+            await self.turn_page(-1)
 
     # ---- PDF export (same DisplayList as on screen)
     async def export_pdf(self, e):

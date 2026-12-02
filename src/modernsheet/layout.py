@@ -143,7 +143,7 @@ class Layout:
                  paper: str = "A4", theme: str = "realbook", chord_symbols: str = "text",
                  note_names: str = "letters", label_colors: str = "theme", style: Style | None = None,
                  staff_size: float = 100, chord_size: float = 100, lyric_size: float = 100,
-                 note_size: float = 100, view_force: bool = False):
+                 note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None):
         self.metrics = fonts.registry(theme)
         self.theme_name = theme
         self.song = song
@@ -193,7 +193,8 @@ class Layout:
         self.TAB_H = (self.tab_n - 1) * self.TAB_SP        # as many lines as strings
         if any(self.section_notation(s) != "staff" for s in song.sections):
             self.assign_tab()
-        self.page_w, self.page_h = PAGE_SIZES.get(paper.lower(), PAGE_SIZES["a4"])
+        # page: a page of another size, larger than the paper, which the layouts of layout_fitted then shrink to it
+        self.page_w, self.page_h = page or PAGE_SIZES.get(paper.lower(), PAGE_SIZES["a4"])
         self.c = Surface((self.page_w, self.page_h), self.metrics)
         self.bar_index = {id(b): i for i, b in enumerate(song.bars)}
         self.c.setTitle(song.meta.get("title", "Chord sheet"))
@@ -1468,12 +1469,17 @@ class Layout:
         self.header()
         first_row = True
         last_bar = self.song.bars[-1] if self.song.bars else None
+        boxes = None                         # the line of boxes being filled: (its top, next x, a short {ref} in it)
         for sec, rows, bpl in self.layout:
             self.bar_width = self.section_mode(sec)
             self.notation_mode = self.section_notation(sec)
+            if not rows and not sec.text_after and len(self.header_lines(sec)[0]) == 1:
+                boxes = self.draw_box(sec, boxes)
+                continue
+            boxes = None
             first_h = (self.texts_height(rows[0][0].text_before) + self.row_height(rows[0])) if rows else \
-                self.texts_height(sec.text_after) or (0 if sec.short else self.st.row_height)   # a short {ref}: its box only
-            self.ensure(self.st.section_height + first_h)
+                self.texts_height(sec.text_after)     # a section without bars, or a short {ref}: its box only
+            self.ensure(self.header_height(sec) + first_h)
             self.section_header(sec)
             for row in rows:
                 h = self.row_height(row)
@@ -1518,24 +1524,69 @@ class Layout:
             return hex_rgb(self.label_colors)
         return self.th.accent
 
-    def section_header(self, sec: Section):
-        th, L = self.th, self.st.margin
-        label = sec.label + (f"  x{sec.times}" if sec.times > 1 else "")
-        lw = self.text_width(label, th.label, th.label_size)
+    def header_lines(self, sec: Section) -> tuple[list[str], str, bool]:
+        """(lines of the label, note beside it, note on a line of its own). A label wider than the page
+        goes on over more lines of the same box; a note that does not fit beside it goes below."""
+        th = self.th
+        label = ("[R] " if sec.is_ref else "") + sec.label + (f"  x{sec.times}" if sec.times > 1 else "")
+        pad = 14 if th.boxed_labels else 0
+        room = self.page_w - 2 * self.st.margin - pad
+        lines = [label]
+        if self.text_width(label, th.label, th.label_size) > room:
+            lines = self.wrap(label, th.label, th.label_size, room) or [label]
+        key = self.key_text(sec.ref_key) if sec.ref_key else ""   # a short {ref}: its key, no bar shows it
+        note = " - ".join(p for p in (key, sec.note) if p)
+        below = bool(note) and len(lines) > 1
+        return lines, note, below
+
+    BOX_GAP = 10                             # between two boxes on the same line
+
+    def header_width(self, sec: Section) -> float:
+        """Width of a one-line header: the box and the note beside it."""
+        lines, note, _ = self.header_lines(sec)
+        w = self.text_width(lines[0], self.th.label, self.th.label_size) + (14 if self.th.boxed_labels else 0)
+        return w + (8 + self.text_width(note, self.th.note, 9.5) if note else 0)
+
+    def draw_box(self, sec: Section, line):
+        """A section without bars or text (a title alone, a short {ref}): beside the previous box if there is room and
+        no {br} before it, to save space; else on a new line. Returns the line of boxes it is on."""
+        w, L = self.header_width(sec), self.st.margin
+        if line is None or sec.break_before or line[1] + w > self.page_w - L:
+            self.ensure(self.header_height(sec))
+            line = (self.y, L, False)
+        top, x, short = line
+        self.y = top
+        self.section_header(sec, x)
+        short = short or sec.short
+        if short:                            # a short {ref} is just its box: keep it apart from what follows
+            self.y -= 8
+        return top, x + w + self.BOX_GAP, short
+
+    def header_height(self, sec: Section) -> float:
+        lines, _, below = self.header_lines(sec)
+        return self.st.section_height + (len(lines) - 1) * (self.th.label_size + 3) + (13 if below else 0)
+
+    def section_header(self, sec: Section, x: float | None = None):
+        th, L = self.th, self.st.margin if x is None else x
+        lines, note, below = self.header_lines(sec)
+        step = th.label_size + 3
+        lw = max(self.text_width(ln, th.label, th.label_size) for ln in lines)
         base = self.y - 17
+        last = base - (len(lines) - 1) * step
         if th.boxed_labels:
             pad_x, h = 7, th.label_size + 8
             self.c.setFillColorRGB(*self.label_color(sec))
-            self.c.roundRect(L, base - 5, lw + 2 * pad_x, h, 4, stroke=0, fill=1)
-            self.text(L + pad_x, base, label, th.label, th.label_size, label_text_color(self.label_color(sec)), bold=True)
+            self.c.roundRect(L, last - 5, lw + 2 * pad_x, h + base - last, 4, stroke=0, fill=1)
+            for i, ln in enumerate(lines):
+                self.text(L + pad_x, base - i * step, ln, th.label, th.label_size,
+                          label_text_color(self.label_color(sec)), bold=True)
             lw += 2 * pad_x
         else:
-            self.text(L, base, label, th.label, th.label_size, self.label_color(sec), bold=True)
-        key = self.key_text(sec.ref_key) if sec.ref_key else ""   # a short {ref}: its key, no bar shows it
-        note = " - ".join(p for p in (("reprise" if sec.is_ref else ""), key, sec.note) if p)
+            for i, ln in enumerate(lines):
+                self.text(L, base - i * step, ln, th.label, th.label_size, self.label_color(sec), bold=True)
         if note:
-            self.text(L + lw + 8, base, note, th.note, 9.5, th.grey)
-        self.y -= self.st.section_height
+            self.text(L if below else L + lw + 8, last - 16 if below else base, note, th.note, 9.5, th.grey)
+        self.y -= self.header_height(sec)
 
     def draw_row(self, row, bpl, first_row, is_last_row):
         """Draw one row: the row start (clef, key, time; or TAB; or nothing for a later ending),
@@ -1734,7 +1785,7 @@ class FragmentLayout(Layout):
     def footer(self):
         pass
 
-    def section_header(self, sec: Section):
+    def section_header(self, sec: Section, x: float | None = None):
         pass
 
     def run(self) -> DisplayList:
@@ -1775,3 +1826,51 @@ class FragmentLayout(Layout):
         dl = self.c.dl
         dl.warnings = list(self.song.warnings)
         return dl
+
+
+PAGE_FITS = ("none", "one", "two")
+FIT_MIN = 0.25                       # smallest scale of a song fitted on one page
+
+
+def layout_fitted(song: Song, fit: str, **opts) -> DisplayList:
+    """The "Pages" choices of the view (SPEC §4.2): "one" the whole song on a single page, "two" landscape sheets
+    with two pages side by side."""
+    return layout_two_up(song, **opts) if fit == "two" else layout_one_page(song, **opts)
+
+
+def layout_two_up(song: Song, **opts) -> DisplayList:
+    """Landscape sheets with two pages side by side, as many as the song needs (4 pages: 2 sheets). Each page is laid
+    out as wide as a normal one and shrunk to half a sheet; nothing is shrunk further to make the song fit."""
+    w, h = PAGE_SIZES.get(str(opts.get("paper", "A4")).lower(), PAGE_SIZES["a4"])
+    k = h / 2 / w
+    return Layout(song, page=(w, w / k), **opts).run().on_sheet(k, (h, w), 2)
+
+
+def layout_one_page(song: Song, **opts) -> DisplayList:
+    """The whole song on one page: everything is shrunk by the same factor, the largest that fits, never enlarged.
+    A song that does not fit even at FIT_MIN keeps its normal pages, with a warning."""
+    w, h = PAGE_SIZES.get(str(opts.get("paper", "A4")).lower(), PAGE_SIZES["a4"])
+    warnings = list(song.warnings)
+
+    def at(k: float) -> DisplayList:
+        song.warnings[:] = warnings                  # every attempt would add the same ones again
+        return Layout(song, page=(w / k, h / k), **opts).run()
+    full = at(1.0)
+    if len(full.pages) == 1:
+        return full
+    lo, hi = FIT_MIN, 1.0
+    best = at(lo)
+    if len(best.pages) > 1:
+        full = at(1.0)
+        msg = "page fit: the song is too long for one page"
+        song.warnings.append(msg)
+        full.warnings.append(msg)
+        return full
+    while hi - lo > 0.01:
+        mid = (lo + hi) / 2
+        dl = at(mid)
+        if len(dl.pages) == 1:
+            lo, best = mid, dl
+        else:
+            hi = mid
+    return best.on_sheet(lo, (w, h))

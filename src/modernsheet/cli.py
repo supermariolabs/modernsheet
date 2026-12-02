@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from . import render_pdf
-from .layout import THEMES
+from .layout import PAGE_FITS, THEMES
 from .formats import CURRENT, detect, label, upgrade
 from .parser import parse
 
@@ -40,6 +40,9 @@ def main(argv=None):
                        ("note", "annotations and text lines")):
         ap.add_argument(f"--{name}-size", type=int, default=100, metavar="PERCENT",
                         help=f"size of {what}, %% of the theme's (default 100)")
+    ap.add_argument("--page-fit", choices=PAGE_FITS, default="none",
+                    help="one: shrink everything so that the whole song is on one page; two: landscape sheets with two "
+                         "pages side by side")
     ap.add_argument("--check", action="store_true", help="only parse and report warnings")
     fmt = ap.add_argument_group(".chs format versions")
     fmt.add_argument("--format-info", action="store_true",
@@ -60,7 +63,7 @@ def main(argv=None):
             out = output_path(args, src, ".pdf")
             render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
                        staff_size=args.staff_size, chord_size=args.chord_size, lyric_size=args.lyric_size,
-                       note_size=args.note_size,
+                       note_size=args.note_size, page_fit=args.page_fit,
                        paper=args.paper, theme=args.theme, chord_symbols=args.chord_symbols,
                        note_names=args.note_names, label_colors=args.label_colors)
             print(f"{src} -> {out}")

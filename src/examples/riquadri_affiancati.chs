@@ -1,0 +1,28 @@
+{format: v1}
+{title: Riquadri affiancati}
+{subtitle: la scaletta in poco spazio}
+{composer: Modern Sheet}
+{time: 4/4}
+
+{start_of_verse: Strofa}
+| [C] | [Am] | [F] | [G] |
+{end_of_verse}
+
+{start_of_chorus: Ritornello}
+| [F] | [G] | [C] | [Am] |
+{end_of_chorus}
+
+# senza battute resta solo il box: i box consecutivi si affiancano, {br} ne manda uno a capo
+{ref: Strofa $short}
+{ref: Ritornello x2 $short | tutti}
+{ref: Strofa $short}
+{start_of_part: Assolo di chitarra}
+{end_of_part}
+{ref: Ritornello $short}
+{br}
+{ref: Strofa $short}
+{ref: Ritornello x3 $short}
+
+{start_of_outro: Finale}
+| [F] | [G] | [C] |
+{end_of_outro}

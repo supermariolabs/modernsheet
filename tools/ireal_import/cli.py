@@ -13,7 +13,7 @@ from pathlib import Path
 from modernsheet import parse, render_pdf
 from modernsheet.library import new_song_path
 
-from .convert import links, parse_link, to_chs
+from modernsheet.ireal import links, parse_link, to_chs
 
 
 def main(argv=None) -> int:

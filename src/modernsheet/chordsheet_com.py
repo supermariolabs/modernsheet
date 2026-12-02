@@ -29,11 +29,17 @@ Supported syntax (chordsheet.com manual):
 """
 from __future__ import annotations
 
+import html
 import re
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
+from pathlib import Path
 
-from modernsheet.formats import CURRENT
-from modernsheet.theory import CHORD_RE, PITCH, spelling_for
+from .formats import CURRENT, parse
+from .i18n import tr
+from .library import new_song_path
+from .theory import CHORD_RE, PITCH, spelling_for
 
 HEADER_RE = re.compile(r"^\s*(title|titolo|artist|artista|composer|compositore|key|tonalit[aà]|bpm|tempo|"
                        r"time|metro|capo|subtitle|annotation)\s*[:=]\s*(.+?)\s*$", re.I)
@@ -498,7 +504,82 @@ class _Converter:
         return "\n".join(out) + "\n"
 
 
-def convert(text: str, *, title: str = "", artist: str = "", key: str = "", tempo: str = "", time: str = "") -> Conversion:
+def convert(text: str, *, title: str = "", artist: str = "", key: str = "", tempo: str = "", time: str = "",
+            subtitle: str = "") -> Conversion:
     """chordsheet.com text → Conversion(chs, notes). Keyword arguments fill in metadata that
     chordsheet.com keeps in form fields (they win over header lines in the text)."""
-    return _Converter(text, dict(title=title, artist=artist, key=key, tempo=tempo, time=time)).run()
+    return _Converter(text, dict(title=title, artist=artist, key=key, tempo=tempo, time=time,
+                                 subtitle=subtitle)).run()
+
+
+# ---- one public sheet, or a source text, into the library (the app's import)
+PUBLIC_URL = "https://www.chordsheet.com/public/source/"
+PUBLIC_RE = re.compile(r"(?:https?://)?(?:www\.)?chordsheet\.com/public/(?:source/|png/)?([A-Za-z0-9]{4,16})(?:\.pdf)?/?(?:[?#]\S*)?", re.I)
+USER_AGENT = "ModernSheet/1.0 (chordsheet.com import)"
+
+
+class SiteError(Exception):
+    """The site could not be reached or answered something unexpected."""
+
+
+def parse_source_page(page: str) -> tuple[str, str, str]:
+    """(source, title, artist) from a song's "view source" page: the source is the first <pre>, title
+    and artist come from the page title "Title · Artist · View Source· …"."""
+    pre = re.search(r"<pre[^>]*>(.*?)</pre>", page, re.S)
+    if pre is None:
+        raise SiteError(tr("csm.no_source"))
+    source = html.unescape(pre.group(1))
+    t = re.search(r"<title>(.*?)</title>", page, re.S)
+    parts = [p.strip() for p in html.unescape(t.group(1)).split("·")] if t else []
+    title = parts[0] if parts else ""
+    artist = parts[1] if len(parts) > 2 and parts[1] != "-" else ""
+    return source.strip("\n"), title, artist
+
+
+def public_code(url: str) -> str:
+    """The code of a sheet its author made public (https://www.chordsheet.com/public/CODE), or ""."""
+    m = PUBLIC_RE.fullmatch(url.strip())
+    return m.group(1) if m else ""
+
+
+def fetch_public(url: str, open_url=urllib.request.urlopen) -> tuple[str, str, str]:
+    """(source, title, artist) of a public sheet, from the page the site links as SOURCE: one request, no login.
+    The address is made from the code alone, so nothing else is ever opened. Key, BPM and time are not on it."""
+    code = public_code(url)
+    if not code:
+        raise SiteError("not a public chordsheet.com link")
+    req = urllib.request.Request(PUBLIC_URL + code, headers={"User-Agent": USER_AGENT})
+    try:
+        with open_url(req, timeout=20) as r:
+            page = r.read(2_000_000).decode("utf-8", "replace")
+    except urllib.error.HTTPError as err:
+        raise SiteError(f"HTTP {err.code}") from err
+    except (urllib.error.URLError, OSError) as err:
+        raise SiteError(str(getattr(err, "reason", err))) from err
+    return parse_source_page(page)                   # an unknown code answers a page without a source
+
+
+def bar_count(text: str) -> int:
+    """How many bars a source text gives (0: nothing to import). Words that are not chords do not count, so a text of
+    another kind is not taken for a song."""
+    song = parse(convert(text).chs)
+    return sum(any(e.chord and CHORD_RE.match(e.chord) for e in b.events) for b in song.bars)
+
+
+def import_text(dest: Path, text: str, title: str = "", artist: str = "", origin: str = "") -> tuple[Path, list[str]]:
+    """Save a source text as a new song in `dest`, never overwriting. `title` is used when the text has no Title line
+    of its own; `origin` is the public link, kept as a comment. Returns the file and what is to check in it."""
+    conv = convert(text, artist=artist)
+    if "\n{title: " not in conv.chs:
+        conv = convert(text, title=title, artist=artist)
+    problems = list(conv.notes) + list(parse(conv.chs).warnings)
+    lines = conv.chs.split("\n")
+    at = next(i for i, line in enumerate(lines) if line.startswith("{time:")) + 1
+    if origin:
+        lines.insert(at, f"# chordsheet.com: {origin}")
+    if problems:
+        lines.insert(at, "{tags: import_warn}")
+    m = re.search(r"^\{title: (.*)\}$", conv.chs, re.M)
+    path = new_song_path(dest, (m.group(1) if m else title) or "chordsheet.com")
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path, problems

@@ -572,3 +572,56 @@ def test_drive_removes_folders_it_emptied(tmp_path):
     live = {it["name"] for it in fake.items.values() if not it["trashed"]}
     assert "Old" not in live and "New" in live and "Pdf" in live and "print.pdf" in live
     assert r.removed_folders == ["Old"]
+
+
+def test_sync_stops_and_records_its_progress(tmp_path, monkeypatch):
+    """A sync asked to stop (the app is closing) ends after the file in hand and records what it did, so the next
+    one goes on from there; a long sync also records its progress on the way, in case it is killed."""
+    remote = MemoryProvider()
+    a, sa = device(tmp_path, "A", remote)
+    for i in range(60):
+        (a / f"{i:02}.chs").write_text(f"[C] {i}")
+    upload = remote.upload
+
+    def stop_at_ten(rel, data, rev):
+        if len(remote.files) == 9:
+            sa.stop.set()
+        return upload(rel, data, rev)
+    monkeypatch.setattr(remote, "upload", stop_at_ten)
+    report = sa.sync()
+    assert report.stopped and len(report.uploaded) == 10 and len(remote.files) == 10
+    assert len(S.Manifest(tmp_path / "A.json").files) == 10 and not S.Manifest(tmp_path / "A.json").last_sync
+
+    def killed(rel, data, rev):
+        if len(remote.files) == 40:
+            raise KeyboardInterrupt
+        return upload(rel, data, rev)
+    monkeypatch.setattr(remote, "upload", killed)
+
+    def again():
+        return S.Syncer(a, remote, S.Manifest(tmp_path / "A.json"), device="A", clock=lambda: 1_700_000_000)
+    with pytest.raises(KeyboardInterrupt):
+        again().sync()
+    assert len(S.Manifest(tmp_path / "A.json").files) >= 24
+    monkeypatch.setattr(remote, "upload", upload)
+    report = again().sync()
+    assert not report.stopped and not report.conflicts and len(remote.files) == 60
+    assert len(list(a.glob("*.chs"))) == 60                                         # nothing doubled
+
+
+def test_sync_counts_the_songs(tmp_path, monkeypatch):
+    """The sync tells how many songs it has gone through, and at the end how many are in step with the remote
+    (only .chs files, not their MusicXML)."""
+    remote = MemoryProvider()
+    a, sa = device(tmp_path, "A", remote)
+    for i in range(5):
+        (a / f"{i}.chs").write_text("[C]")
+    (a / "riff.musicxml").write_text("<x/>")
+    assert sa.progress is None
+    seen, upload = [], remote.upload
+    monkeypatch.setattr(remote, "upload", lambda *x: (seen.append(sa.progress), upload(*x))[1])
+    sa.sync()
+    assert seen == [(0, 5), (1, 5), (2, 5), (3, 5), (4, 5), (4, 5)] and sa.progress == (5, 5)
+    (a / "new.chs").write_text("[F]")
+    sa.sync(busy={"new.chs"})
+    assert sa.progress == (5, 6)                         # open with unsaved changes: left for the next sync

@@ -429,7 +429,8 @@ class Parser:
             self.warn(f"section '{self.section.label}' not closed before '{kind}'")
         self.section = Section(kind=kind, label=label or kind.replace("_", " ").capitalize(),
                                key=self.key, bars_per_line=self.bpl, bar_width=self.running["bar_width"],
-                               notation=self.running["notation"])
+                               notation=self.running["notation"],
+                               break_before=self.pending.pop("br", False))   # its first bar starts a row anyway
         self.song.sections.append(self.section)
 
     def reference(self, value: str) -> None:
@@ -502,6 +503,8 @@ class Parser:
                       ref_label=src.label,
                       times=times, bars_per_line=src.bars_per_line or self.bpl, bar_width=src.bar_width,
                       notation=src.notation)
+        if self.section is None:                     # inside an open section the {br} is for its next bar
+            sec.break_before = self.pending.pop("br", False)
         self.song.sections.append(sec)
         if short:
             # no bars: a pending key/time change stays for the next bar written (that is where it is seen)

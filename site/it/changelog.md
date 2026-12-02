@@ -12,6 +12,41 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.63.0 — 2 dicembre 2026 {#v0.63.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.63.0) · app per macOS, Windows, Linux e Android
+
+**Importare da iReal Pro e da chordsheet.com**
+
+- Dal pulsante di importazione della libreria, senza altri programmi: da **iReal Pro** la pagina HTML esportata o un
+  link (brani e playlist), da **chordsheet.com** un file `.txt` o il link pubblico di un brano, senza login
+  ([guida](/it/guida/#importare-brani)).
+- Ritornelli, volte, segni, durate e richiami vengono ricostruiti. I brani da controllare hanno il tag
+  `#import_warn`.
+- Gli strumenti a riga di comando restano, per importare molti brani o un intero account chordsheet.com.
+
+**Leggere e suonare**
+
+- **Pagine**, in *Aspetto*: *Una pagina* riduce tutto per far stare il brano in una pagina sola; *2 pagine
+  orizzontale* mette due pagine affiancate su fogli orizzontali. Valgono anche per il PDF e non si salvano.
+- **Schermo intero a pagina singola**, da scegliere nelle Impostazioni: un tocco nella metà alta dello schermo va alla
+  pagina precedente, nella metà bassa alla successiva.
+- Frecce, tasti e pedaliera raggiungono anche le pagine lontane.
+
+**Spartito**
+
+- Le sezioni senza battute e i richiami `$short` consecutivi stanno **uno accanto all'altro**; `{br}` fra due di loro
+  manda a capo.
+- I richiami si riconoscono da **[R]** davanti al nome, al posto di "reprise" accanto.
+- I titoli di sezione più larghi della pagina vanno a capo.
+
+**Sincronizzazione**
+
+- L'icona è colorata: arancio e girevole mentre lavora, verde quando ha finito, rossa se c'è un problema. Il
+  suggerimento e le Impostazioni dicono quanti brani sul totale.
+- Chiudendo l'app la sincronizzazione si ferma e riprende al prossimo avvio; prima il programma restava attivo senza
+  finestra.
+
 ## 0.61.0 — 1 dicembre 2026 {#v0.61.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.61.0) · app per macOS, Windows, Linux e Android

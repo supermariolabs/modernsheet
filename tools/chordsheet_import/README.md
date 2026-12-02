@@ -32,9 +32,17 @@ I brani che richiedono un controllo ricevono il tag **`import_warn`**: cercali n
 
 > chordsheet.com non offre un'API: l'importazione legge le stesse pagine che vedi nel browser. Se il sito cambia, potrebbe servire un aggiornamento dello strumento.
 
+## Da un indirizzo
+
+```
+python chordsheet_cli.py convert https://www.chordsheet.com/song/12345/titolo --email tua@email.it -o convertiti/
+```
+
+Oltre agli accordi si leggono le **proprietà** del brano: tonalità, BPM, metro, didascalia e tag (succede anche con `account`). Le pagine vengono solo lette, il brano sul sito non cambia. Se sul sito è trasposto, una nota lo segnala: gli accordi sono quelli del sorgente.
+
 ## Da un file di testo
 
-Salva in un file il testo del campo "Chords". In cima al file si possono aggiungere righe come `Title:`, `Artist:`, `Key:`, `BPM:`, `Time:`.
+Salva in un file il testo del campo "Chords". Il testo contiene solo la musica: tonalità, BPM e metro **non ci sono** e restano vuoti. In cima al file si possono aggiungere righe come `Title:`, `Artist:`, `Key:`, `BPM:`, `Time:`.
 
 ```
 python chordsheet_cli.py convert --pdf brano.txt              # → brano.chs e brano.pdf
@@ -61,4 +69,4 @@ python chordsheet_cli.py convert *.txt -o convertiti/ --key G
 
 Su un archivio reale di 234 brani, 230 sono stati importati senza note; gli altri avevano errori nel sorgente originale o erano scritti in un altro formato.
 
-Codice: `convert.py` (testo → `.chs`), `account.py` (accesso al sito), `cli.py` (riga di comando); specifica in [SPEC.md §9](../../SPEC.md).
+Codice: `src/modernsheet/chordsheet_com.py` (testo → `.chs`, usato anche dall'app), `account.py` (accesso al sito), `cli.py` (riga di comando); specifica in [SPEC.md §9](../../SPEC.md).

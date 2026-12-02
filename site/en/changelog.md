@@ -12,6 +12,39 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.63.0 — 2 December 2026 {#v0.63.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.63.0) · apps for macOS, Windows, Linux and Android
+
+**Import from iReal Pro and chordsheet.com**
+
+- From the library's import button, with no other program: from **iReal Pro** the exported HTML page or a link (songs
+  and playlists), from **chordsheet.com** a `.txt` file or the public link of a song, with no login
+  ([guide](/en/guide/#importing-songs)).
+- Repeats, endings, signs, durations and references are rebuilt. Songs to check get the `#import_warn` tag.
+- The command-line tools are still there, to import many songs or a whole chordsheet.com account.
+
+**Reading and playing**
+
+- **Pages**, in *Appearance*: *One page* shrinks everything so that the song is on a single page; *2 pages landscape*
+  puts two pages side by side on landscape sheets. They apply to the PDF too and are never saved.
+- **Single-page full screen**, chosen in the Settings: a tap on the upper half of the screen goes to the previous page,
+  on the lower half to the next.
+- Arrows, keys and pedals reach pages further away too.
+
+**Sheet**
+
+- Sections without bars and `$short` references in a row stand **side by side**; `{br}` between two of them starts a
+  new line.
+- References are recognised by **[R]** before the name, instead of "reprise" beside it.
+- Section titles wider than the page wrap.
+
+**Sync**
+
+- The icon is coloured: orange and turning while it works, green when done, red if there is a problem. The tooltip and
+  the Settings say how many songs out of the total.
+- Closing the app stops the sync, which goes on at the next start; before, the program stayed active with no window.
+
 ## 0.61.0 — 1 December 2026 {#v0.61.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.61.0) · apps for macOS, Windows, Linux and Android

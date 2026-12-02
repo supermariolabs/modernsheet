@@ -6,7 +6,8 @@ accordi.
 
 ## Lo strumento
 
-L'importazione si fa con un piccolo **programma a riga di comando**, separato dall'app. Serve
+L'app importa già link e pagine HTML (libreria, pulsante di importazione). Questo **programma a riga di comando** fa lo
+stesso e in più filtra, elenca e crea i PDF. Serve
 [Python](https://www.python.org) 3.10 o successivo e il codice di Modern Sheet:
 
 ```

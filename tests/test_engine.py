@@ -392,7 +392,7 @@ def test_short_reference_is_just_the_box():
     assert (other.label, other.ref_key, other.bars) == ("Fine", "A", [])
     assert outro.bars[0].key_change and outro.bars[0].prev_key == "G"
     texts = [op[3] for op in layout(s).pages[0] if op[0] == "text"]
-    assert "Rit  x2" in texts and "reprise - tutti" in texts and "reprise - Key A" in texts
+    assert "[R] Rit  x2" in texts and "tutti" in texts and "Key A" in texts and "reprise" not in " ".join(texts)
     ex = load(EX / "tempi_e_tonalita.chs")
     assert ex.warnings == [] and any(sec.short and sec.ref_key == "Eb" for sec in ex.sections)
 
@@ -656,3 +656,97 @@ def test_song_view_sizes():
     wide = parse("{row_spacing: wide}\n" + body)
     assert Layout(wide, row_spacing="normal").row_spacing == 1.3
     assert Layout(wide, row_spacing="normal", view_force=True).row_spacing == 1.0
+
+
+def test_long_section_label_wraps():
+    """A section label wider than the page goes on over more lines inside the page; a short one keeps its height."""
+    from modernsheet import parse as _parse
+    from modernsheet.layout import Layout as _Layout
+    long = " + ".join(["A (una riga piuttosto lunga)"] * 6)
+    song = _parse(f"{{format: v1}}\n{{title: T}}\n{{start_of_part: {long}}}\n{{end_of_part}}\n"
+                  "{start_of_part: B}\n| [C] |\n{end_of_part}\n")
+    for theme in ("realbook", "clean"):
+        lay = _Layout(song, theme=theme)
+        lay.run()
+        lines, _, _ = lay.header_lines(song.sections[0])
+        room = lay.page_w - 2 * lay.st.margin
+        assert len(lines) > 1 and " ".join(lines) == long
+        assert all(lay.text_width(ln, lay.th.label, lay.th.label_size) + 14 <= room for ln in lines)
+        assert lay.header_height(song.sections[0]) > lay.header_height(song.sections[1]) == lay.st.section_height
+
+
+def _fit_song(rows):
+    from modernsheet import parse as _parse
+    return _parse("{format: v1}\n{title: T}\n{start_of_verse: A}\n" + "| [C] | [F] | [G7] | [C] |\n" * rows + "{end_of_verse}\n")
+
+
+def _texts(dl):
+    return [o for p in dl.pages for o in p if o[0] == "text"]
+
+
+def test_page_fit_one():
+    """page_fit "one": the whole song on one page, everything shrunk by the same factor, never enlarged; what does
+    not fit even at the smallest scale keeps its pages, with a warning."""
+    from modernsheet import layout as _layout
+    assert _layout(_fit_song(4), page_fit="one") == _layout(_fit_song(4))          # already one page: untouched
+    full, one = _layout(_fit_song(24)), _layout(_fit_song(24), page_fit="one")
+    w, h = full.page_size
+    assert len(full.pages) > 1 and len(one.pages) == 1 and one.page_size == (w, h)
+    k = max(o[5] for o in _texts(one)) / max(o[5] for o in _texts(full))
+    assert 0.25 <= k < 1
+    assert abs(min(o[5] for o in _texts(one)) / min(o[5] for o in _texts(full)) - k) < 1e-6   # all by the same factor
+    assert all(0 <= o[1] <= w and 0 <= o[2] <= h for o in _texts(one))
+    assert all(hit[0] == 0 and 0 <= hit[4] <= w and 0 <= hit[5] <= h for hit in one.hits)
+    long = _layout(_fit_song(900), page_fit="one")
+    assert len(long.pages) > 1 and [x for x in long.warnings if "page fit" in x] == ["page fit: the song is too long for one page"]
+
+
+def test_page_fit_two():
+    """page_fit "two": landscape sheets with two pages side by side, as many as needed (4 pages: 2 sheets), always
+    at the same scale; the editor's hits follow the pages."""
+    from modernsheet import layout as _layout
+    for rows in (4, 24, 40, 60):
+        full, two = _layout(_fit_song(rows)), _layout(_fit_song(rows), page_fit="two")
+        w, h = full.page_size
+        assert two.page_size == (h, w) and len(two.pages) == (len(full.pages) + 1) // 2
+        k = h / 2 / w
+        assert [round(o[5] * k, 6) for o in _texts(full)] == [round(o[5], 6) for o in _texts(two)]
+        for (n, *_, x0, y0, x1, y1), (m, *_, a0, b0, a1, b1) in zip(full.hits, two.hits):
+            assert m == n // 2 and abs(a0 - (x0 * k + n % 2 * h / 2)) < 1e-6 and abs(b1 - y1 * k) < 0.1      # A4 is not exactly 1:√2
+    assert len(full.pages) >= 4 and len(two.pages) >= 2                            # a long song takes more sheets
+    assert _layout(_fit_song(4), page_fit="two", paper="Letter").page_size == (792.0, 612.0)
+
+
+def test_sections_without_bars_share_a_line():
+    """Titles without bars and short {ref}s go side by side while there is room; {br} before one starts a new line, and
+    a section with bars or text always has its own."""
+    from modernsheet import layout as _layout, parse as _parse
+
+    def boxes(body, **opts):
+        song = _parse("{format: v1}\n{title: T}\n{start_of_part: A}\n| [C] |\n{end_of_part}\n" + body)
+        assert song.warnings == []
+        dl = _layout(song, **opts)
+        w = dl.page_size[0]
+        found = {}
+        for op in (o for p in dl.pages for o in p):
+            name = op[3].removeprefix("[R] ") if op[0] == "text" else ""
+            if name in ("A", "B", "C", "D"):
+                found.setdefault(name, []).append((op[1], op[2]))
+                assert 0 < op[1] < w
+        return found
+
+    def empty(n):
+        return f"{{start_of_part: {n}}}\n{{end_of_part}}\n"
+    for theme in ("realbook", "clean"):
+        f = boxes(empty("B") + empty("D"), theme=theme)
+        assert f["B"][0][1] == f["D"][0][1] and f["D"][0][0] > f["B"][0][0]
+        f = boxes(empty("B") + "{br}\n" + empty("D"), theme=theme)
+        assert f["D"][0][1] < f["B"][0][1] and f["D"][0][0] == f["B"][0][0]
+        f = boxes("{ref: A $short}\n{ref: A $short}\n{br}\n{ref: A $short}\n" + empty("B"), theme=theme)
+        (_, (x1, y1), (x2, y2), (x3, y3)) = f["A"]
+        assert y1 == y2 and x2 > x1 and y3 < y2 and x3 == x1 and f["B"][0][1] == y3
+        f = boxes(empty("B") + "{start_of_part: D}\n{text: note}\n{end_of_part}\n", theme=theme)
+        assert f["D"][0][1] < f["B"][0][1]
+    ys = [op[2] for p in _layout(_parse("{format: v1}\n{title: T}\n" + empty("Una sezione") * 30)).pages for op in p
+          if op[0] == "text" and op[3] == "Una sezione"]
+    assert 1 < len(set(ys)) < 30                                    # they wrap at the margin

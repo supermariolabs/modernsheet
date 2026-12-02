@@ -84,7 +84,7 @@ The directives at the top of the file, before the first section, describe the so
 |---|---|
 | `{ref: Verse}` | repeats here a section **written further up** |
 | `{ref: Chorus x2}` | repeats it twice (in the box: `x2`) |
-| `{ref: chorus \| all together}` | with a note next to the box ("reprise – all together") |
+| `{ref: chorus \| all together}` | with a note next to the box ("all together"); the name of a reference starts with **[R]** |
 | `{ref: Verse 1 = Last verse}` | shown under **another name** (combines: `{ref: Chorus x2 = Ending \| everybody}`) |
 | `{ref: Chorus $volta 2}` | **one pass straight to the 2nd ending**: the common bars and the 2nd ending, no repeat, no 1st ending |
 | `{ref: Verse $once}` | **without repeats**: each repeated part played once; where there are endings, the last one (or the one chosen with `$volta N`) |
@@ -226,6 +226,7 @@ Line breaks in the file **do not** decide the rows of the sheet: bars per row do
 | `{bars_per_line: 6}` between two sections | 6 bars per row from there on (the same for `{bar_width}` and `{notation}`) |
 | `{bars_per_line}` (no value) | back to the settings' value (4) |
 | `{br}` in a row of bars | the bar it is in starts a new row |
+| `{br}` between two sections without bars (or `{ref: … $short}`) | the next box starts a new line, instead of standing beside the previous one |
 | `{bar_width: uniform}` | **Grid**: all bars equally wide and aligned in columns, even across sections; a crowded bar takes two places instead of shrinking the chords |
 | `{bar_width: fit}` | **Fit**: each bar as wide as it needs (in proportion to its beats); a row wraps only when the bars do not fit |
 | `{row_spacing: wide}` | more space between rows (`compact`, `normal`, `wide`, `extra`, or `50%`–`300%`) |

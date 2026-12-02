@@ -21,8 +21,9 @@ python modernsheet_cli.py src/examples/demo.chs -o out/            # PDF di un b
 python modernsheet_cli.py src/examples/*.chs -o examples-pdf/      # rigenera i PDF di esempio
 python modernsheet_cli.py --check src/examples/*.chs              # solo validazione
 python chordsheet_cli.py convert --pdf examples-import/esempio_chordsheet_com.txt  # import chordsheet.com (fuori dall'app)
+python chordsheet_cli.py convert https://www.chordsheet.com/song/ID/titolo --email EMAIL  # da URL: anche tonalità, BPM, metro
 python chordsheet_cli.py account EMAIL -o cartella/ [--list]                      # brani di un account chordsheet.com
-python ireal_cli.py examples-import/esempio_ireal.txt -o cartella/ [--list]       # link/playlist di iReal Pro (fuori dall'app)
+python ireal_cli.py examples-import/esempio_ireal.txt -o cartella/ [--list]       # link/playlist di iReal Pro
 flet run                                                    # app desktop (Flet 1.x)
 python tools/build_site.py                                  # sito modernsheet.app: site/ → docs/ (GitHub Pages)
 ```
@@ -42,9 +43,8 @@ Controllo visivo di un PDF (i test non vedono la grafica):
    in coordinate schermo per Flet e SVG. I backend **riproducono** la DisplayList, non decidono nulla
    di impaginazione.
 
-Fuori dall'app (non entra in `flet build`): `ireal_cli.py` + `tools/ireal_import/` (link `irealb://` di iReal Pro → `.chs`, SPEC §9c) e `chordsheet_cli.py` + `tools/chordsheet_import/` (`convert.py` testo di
-chordsheet.com → `.chs`, `account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
-mai salvata; tolto dall'app nella 0.49 per le regole degli store, SPEC §9).
+Importazione da iReal Pro: `src/modernsheet/ireal.py` (link `irealb://` → `.chs`, SPEC §9c), usato dall'app e da `ireal_cli.py` + `tools/ireal_import/`. Importazione da chordsheet.com: `src/modernsheet/chordsheet_com.py` (testo → `.chs` e link pubblico senza login, SPEC §9), usato dall'app; finestra comune `src/import_dialog.py`. Fuori dall'app (non entra in `flet build`): `chordsheet_cli.py` + `tools/chordsheet_import/` (`account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
+mai salvata; login fuori dall'app dalla 0.49 per le regole degli store, SPEC §9).
 
 Altro: `library.py` (cartella di brani per
 l'app), `settings.py` (impostazioni dell'app), `syntax.py` (evidenziazione e completamento del `.chs`), `edits.py` (sfondo delle parti modificate e annulla/ripristina dell'editor) / `xml_syntax.py` (evidenziazione e indentazione dei MusicXML, in sola lettura), `sync.py` / `gdrive.py` (sincronizzazione

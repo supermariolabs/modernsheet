@@ -14,11 +14,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from modernsheet.formats import parse
 
-from .convert import convert
+from modernsheet.chordsheet_com import SiteError, convert, parse_source_page
 
 BASE = "https://www.chordsheet.com"
 USER_AGENT = "ModernSheet/1.0 (chordsheet.com import)"
@@ -27,10 +27,6 @@ PAUSE = 0.25                         # seconds between two song pages
 
 class LoginFailed(Exception):
     """Wrong email or password (the site shows the login form again)."""
-
-
-class SiteError(Exception):
-    """The site could not be reached or answered something unexpected."""
 
 
 @dataclass
@@ -49,6 +45,8 @@ class RemoteSong:
 class Fetched:
     song: RemoteSong
     source: str                      # the chord sheet's source text ("" for an empty sheet)
+    props: dict[str, str] = field(default_factory=dict)   # what the site keeps outside the text (parse_properties)
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -86,34 +84,75 @@ def parse_song_list(page: str) -> list[RemoteSong]:
     return list(songs.values())
 
 
-def parse_source_page(page: str) -> tuple[str, str, str]:
-    """(source, title, artist) from a song's "view source" page: the source is the first <pre>, title
-    and artist come from the page title "Title · Artist · View Source· …"."""
-    pre = re.search(r"<pre[^>]*>(.*?)</pre>", page, re.S)
-    if pre is None:
-        raise SiteError("no source on the page")
-    source = html.unescape(pre.group(1))
-    t = re.search(r"<title>(.*?)</title>", page, re.S)
-    parts = [p.strip() for p in html.unescape(t.group(1)).split("·")] if t else []
-    title = parts[0] if parts else ""
-    artist = parts[1] if len(parts) > 2 and parts[1] != "-" else ""
-    return source.strip("\n"), title, artist
+SONG_URL_RE = re.compile(r"https?://(?:www\.)?chordsheet\.com/song/(?:[a-z-]+/)?(\d+)(?:/([^/?#.]+))?", re.I)
+
+
+def song_from_url(url: str) -> RemoteSong | None:
+    """The song an address of the site points to (preview, PNG, source or edit page), or None."""
+    m = SONG_URL_RE.match(url.strip())
+    return RemoteSong(m.group(1), m.group(2) or "song", "") if m else None
+
+
+def _field(page: str, name: str) -> str:
+    """The value of a field of the song form: an input's value or the text of a select's selected option."""
+    n = re.escape(f'name="appbundle_song[{name}]"')
+    m = re.search(rf"<input\b[^>]*{n}[^>]*>", page)
+    if m:
+        v = re.search(r'\bvalue="([^"]*)"', m.group(0))
+        return html.unescape(v.group(1)).strip() if v else ""
+    m = re.search(rf"<select\b[^>]*{n}[^>]*>(.*?)</select>", page, re.S)
+    o = re.search(r"<option\b[^>]*\bselected\b[^>]*>(.*?)</option>", m.group(1), re.S) if m else None
+    return _text(o.group(1)) if o else ""
+
+
+def parse_properties(page: str) -> tuple[dict[str, str], list[str]]:
+    """(key, tempo, time, subtitle, tags; notes) from a song's "advanced edit" page, which is only read. Empty
+    fields are left out."""
+    if 'name="appbundle_song[' not in page:
+        raise SiteError("no song properties on the page")
+    out, notes = {}, []
+    m = re.match(r"([A-G][b#]?) (Major|Minor)", _field(page, "its_key"))
+    if m:
+        out["key"] = m.group(1) + ("m" if m.group(2) == "Minor" else "")
+    bpm = re.match(r"\d+", _field(page, "bpm"))
+    if bpm:
+        out["tempo"] = bpm.group(0)
+        unit = _field(page, "bpm_options")
+        if "=" in unit and unit.split("=")[-1].strip() != "quarter note":
+            notes.append(f"BPM riferito a un'altra figura ({unit.split('=')[-1].strip()}): da controllare.")
+    m = re.fullmatch(r"(\d+):(\d+)", _field(page, "time_signature"))
+    if m:
+        out["time"] = f"{m.group(1)}/{m.group(2)}"
+    sub = " - ".join(x for x in (_field(page, "style"), _field(page, "annotation")) if x)
+    if sub:
+        out["subtitle"] = sub.replace("{", "(").replace("}", ")")
+    tags = _field(page, "tags").replace("{", "(").replace("}", ")")
+    if tags:
+        out["tags"] = tags
+    tr = _field(page, "transpose")
+    if tr.startswith(("up ", "down ")):
+        notes.append(f"Sul sito il brano è trasposto ({tr}): qui gli accordi sono quelli del sorgente.")
+    return out, notes
 
 
 def to_chs(fetched: Fetched) -> Converted:
     """The .chs file for a song: converted, with a comment pointing to the original, and the tag
     import_warn when the conversion left notes or warnings (or the sheet is empty)."""
     s = fetched.song
-    conv = convert(fetched.source, title=s.title, artist=s.artist)
-    problems = list(conv.notes) + parse(conv.chs).warnings
+    props = dict(fetched.props)
+    tags = props.pop("tags", "")
+    conv = convert(fetched.source, title=s.title, artist=s.artist, **props)
+    problems = list(conv.notes) + fetched.notes + parse(conv.chs).warnings
     lines = conv.chs.split("\n")
     at = next(i for i, line in enumerate(lines) if line.startswith("{time:")) + 1
     extra = [f"# chordsheet.com: {s.url}"]
     if not fetched.source.strip():
         extra.append("# Sorgente vuoto su chordsheet.com: nessun accordo da importare.")
         problems.append("empty")
-    if problems:
-        extra.insert(0, "{tags: import_warn}")
+    extra += [f"#  - {n}" for n in fetched.notes]
+    tags = ", ".join(x for x in (tags, "import_warn" if problems else "") if x)
+    if tags:
+        extra.insert(0, f"{{tags: {tags}}}")
     lines[at:at] = extra
     return Converted("\n".join(lines), problems)
 
@@ -164,7 +203,12 @@ class Client:
     def fetch(self, song: RemoteSong) -> Fetched:
         _, page = self._get(f"/song/source/{song.id}?slug={urllib.parse.quote(song.slug)}")
         source, title, artist = parse_source_page(page)
-        return Fetched(RemoteSong(song.id, song.slug, title or song.title, artist or song.artist), source)
+        self.sleep(self.pause)
+        try:                             # a GET: the page is read, the form never sent
+            props, notes = parse_properties(self._get(f"/song/advanced-edit/{song.id}")[1])
+        except SiteError as err:
+            props, notes = {}, [f"Proprietà del brano non lette ({err}): tonalità, tempo e metro da controllare."]
+        return Fetched(RemoteSong(song.id, song.slug, title or song.title, artist or song.artist), source, props, notes)
 
     def fetch_all(self, songs: list[RemoteSong], progress=None):
         """Fetch the songs one at a time (a short pause between them); yields (song, Fetched | error)."""

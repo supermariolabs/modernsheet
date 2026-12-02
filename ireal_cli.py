@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Import from iReal Pro (kept outside the app): python ireal_cli.py --help  (SPEC §9c)."""
+"""Import from iReal Pro on the command line: python ireal_cli.py --help  (SPEC §9c)."""
 import sys
 from pathlib import Path
 
