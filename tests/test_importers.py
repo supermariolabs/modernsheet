@@ -351,3 +351,38 @@ def test_ireal_fermata_verse_and_leading_alternates():
     assert "[Eb7#9 fermata] [Emaj7 fermata]" in chs("[*AT44C6   |flEb7#9 fE^7 Z ")
     assert "[D7 fermata] ||" in chs("[*AT44C6   |D7  f Z ")
     assert '[% "(Bbm7) (Eb7)"]' in chs("[*AT44Ab6   | (Bb-7)x (Eb7) |C6   Z ")
+
+
+def test_csm_endings_and_quotes_from_real_songs():
+    """Found by comparing 234 real songs with their source: a lone 1st ending goes back (:|), an ending over two
+    lines adds no empty bar, an X-indented line after "1." is the 2nd ending, an unclosed quote keeps the chords."""
+    from chordsheet_import.convert import convert
+    from modernsheet import parse
+
+    def bars(text):
+        c = convert(text)
+        assert not [w for w in parse(c.chs).warnings]
+        return c, [b for s in parse(c.chs).sections for b in s.bars]
+    c, b = bars("=B\n(F G 1.C)\nD E")
+    assert len(b) == 5 and b[2].volta == "1." and b[2].repeat_end == 2 and "{volta_end}" not in c.chs
+    c, b = bars("=A\n(F G 1.C D\nE F 2.C D\nG C)")
+    assert len(b) == 10 and [x.volta for x in b if x.volta] == ["1.", "2."] and b[5].repeat_end == 2
+    c, b = bars("=A\n(F G 1.C D\nX X E F)\nG")
+    assert len(b) == 7 and [x.volta for x in b if x.volta] == ["1.", "2."] and b[3].repeat_end == 2
+    assert any("2ª volta" in n for n in c.notes)
+    c, b = bars('=A\nE7"B2 % Am %')
+    assert len(b) == 4 and any("Virgolette" in n for n in c.notes)
+    assert any("sola volta 4" in n for n in convert("=A\n(G C F %\nX X X 4.D)x4").notes)
+
+
+def test_csm_titles_without_music_and_notes():
+    """Found by comparing with the charts chordsheet.com draws: a title without music is kept (the song's form), a
+    copied bar does not repeat its annotation, and a quoted note before "_" does not split the bar."""
+    from chordsheet_import.convert import convert
+    from modernsheet import parse
+    c = convert('=A\nC"uno"_F % G\n=A + Chorus\n=End\nC')
+    song = parse(c.chs)
+    assert song.warnings == [] and [(s.label, len(s.bars)) for s in song.sections] == [("A", 3), ("A + Chorus", 0), ("End", 1)]
+    assert c.chs.count('"uno"') == 1
+    song = parse(convert('=A\nr2_* "D E D A"_*\nF').chs)
+    assert len(song.sections[0].bars) == 2 and song.warnings == []

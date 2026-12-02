@@ -1239,25 +1239,26 @@ chordsheet.com **non ha un'API**: l'importazione legge le stesse pagine di un br
 | `Dm7_G7` (più accordi nella battuta) | `\| [Dm7] [G7] \|` (divisione in parti uguali, §2.5) |
 | `\|\|` | `\|\|` |
 | `(A B)`, `\|:A B:\|`, `(A B)x3`, `(A B)3x` | `\|: … :\|`, `:\| x3` |
-| `(A B 1. C D 2. E F)`, `1.-3.+5.` | casse di volta `{volta: 1}` … `:\|` `{volta: 2}` … (§2.7) |
-| `%` | battuta vuota (= `%`); se la battuta precedente aveva più accordi, viene **copiata** |
+| `(A B 1. C D 2. E F)`, `1.-3.+5.` | casse di volta `{volta: 1}` … `:\|` `{volta: 2}` … (§2.7); una volta può stare su più righe |
+| `(A B 1. C) D` (la sola 1ª volta) | `{volta: 1} [C] :\|` e la musica prosegue; se l'unica volta scritta è un'altra (`4.`) manca il punto di ritorno: segnalato |
+| `%` | battuta vuota (= `%`); se la battuta precedente aveva più accordi, viene **copiata** (senza le annotazioni) |
 | `%%`, `%N` | copia delle 2 / N battute precedenti |
 | `*` (accordo da decidere) | battuta vuota (segnalato) |
 | `r1`, `r2`, `r4` | stop `[/]`, `[/:2]`, `[/:1]` (frazione della battuta) |
 | `N.C.` | `[/]` |
 | `3:4` in linea | `{time: 3/4}` |
-| `= Titolo` | nuova sezione + doppia stanghetta prima |
+| `= Titolo` | nuova sezione + doppia stanghetta prima; un titolo senza musica sotto (`= A + Chorus`) resta come sezione vuota, di cui si stampa il solo box: è la forma del brano |
 | `: Titolo`, `<= A`, `+ Titolo` | nuova sezione (tipo dedotto dal nome: Intro, Verse/Strofa, Chorus/Ritornello, Bridge/Inciso, Solo, Outro/Coda…; altrimenti `part`) |
 | `- testo`, `; testo` | righe di testo `{text: …}` (§2.8b; spazi multipli ridotti a uno) |
 | `<- …`, `>- …`, `# commento` | commenti `#` nel `.chs` |
 | Righe del sorgente | `{br}` all'inizio di ogni riga: le righe originali restano righe; `{bars_per_line}` = lunghezza di riga più frequente |
-| `X` (rientro) | ignorato: le 2ª volte si allineano da sole (§2.7) |
+| `X` (rientro) | ignorato: le 2ª volte si allineano da sole (§2.7); una riga rientrata e senza numero dopo una volta, nello stesso ritornello, è la volta seguente (segnalato) |
 | Numeri Nashville (`1 4 5 6m b7 5/7`) | accordi nella tonalità indicata (serve `Key`) |
 | `$` (o `§`), `O` | `{segno}`, `{coda}` sulla battuta seguente (§2.8b) |
 | `o`, `fine`, `D.C. …`, `D.S. …` | `{to_coda}`, `{fine}`, `{dc: …}`, `{ds: …}` sulla battuta precedente (`al coda` → `al Coda`) |
 | `<C`, `<<C`, `C,,`, `C^` o `^` da solo, `Cfermata`, `Cdiamond`/`C<>` | `[<C]`, `[<<C]`, `[C,,]`, `[C~]` (il `^` da solo lega l'ultimo accordo), `[C fermata]`, `[C diamond]` (§2.4b) |
 | `C?`, `[G_D+7]` (parentesi quadre attorno a uno o più accordi) | accordi opzionali `[(C)]` (§2.4b) |
-| `A"1°"`, `Dm7 "a II-V-I"`, `%"ripeti"` (testo tra virgolette dopo un accordo o un `%`, anche con spazi) | annotazioni `[A "1°"]`, `[% "ripeti"]` (§2.4b) |
+| `A"1°"`, `Dm7 "a II-V-I"`, `%"ripeti"` (testo tra virgolette dopo un accordo o un `%`, anche con spazi) | annotazioni `[A "1°"]`, `[% "ripeti"]` (§2.4b); virgolette non chiuse: l'annotazione è la prima parola, gli accordi dopo restano (segnalato) |
 | `*` o `X` **dentro** `_` (`*_B_*_*`: B sul 2° movimento) | `[%]`: movimento libero, l'accordo precedente continua |
 | `1.C`, `2.%)` (numero della volta attaccato all'accordo) | come `1. C`, `2. %)` |
 | `( … ) x4` (numero di ripetizioni staccato) | `:| x4` |

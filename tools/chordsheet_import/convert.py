@@ -232,8 +232,20 @@ class _Converter:
         def keep(m):
             self.quotes.append(" ".join(m.group(1).split()).replace("]", ")"))
             return f"\x00{len(self.quotes) - 1}\x00"
-        line = re.sub(r'"([^"]*)"?', keep, line)
+        if line.count('"') % 2:                      # never closed: the annotation is one word, the chords after it stay
+            at = line.rindex('"')
+            word = re.match(r"\S*", line[at + 1:]).group(0)
+            line = line[:at] + f'"{word}"' + line[at + 1 + len(word):]
+            self.note(f"Virgolette non chiuse: annotazione \"{word}\" chiusa alla prima parola, da controllare.")
+        line = re.sub(r'"([^"]*)"', keep, line)
+        line = re.sub(r"\s+(\x00\d+\x00_)", r"\1", line)     # r2_* "riff"_*: one bar, the note on the part before
         toks = line.split()
+        # after "1. …" a line indented with X and without a number is the next ending
+        pad = next((k for k, t in enumerate(toks) if not re.fullmatch(r"X+", t)), 0)
+        if pad and self.group and self.group["endings"] and not re.match(r"\d+\.", toks[pad]):
+            n = int(self.group["endings"][-1].split(", ")[-1]) + 1
+            toks.insert(pad, f"{n}.")
+            self.note(f"Riga rientrata con X dopo una volta: letta come {n}ª volta, da controllare.")
         i = 0
         prev_tok = ""
         while i < len(toks):
@@ -290,7 +302,7 @@ class _Converter:
             # prefixes: repeat start
             while t.startswith(("|:", "(")):
                 self.pending["repeat_start"] = True
-                self.group = {"has_volta": False}
+                self.group = {"has_volta": False, "endings": []}
                 t = t[2:] if t.startswith("|:") else t[1:]
             # suffix: repeat end with optional count
             end_count = None
@@ -313,6 +325,7 @@ class _Converter:
                     prev.volta_end = True
                 if self.group:
                     self.group["has_volta"] = True
+                    self.group["endings"].append(self.volta_label(t))
                 self.pending["volta"] = self.volta_label(t)
             elif TIME_RE.match(t):
                 a, b = TIME_RE.match(t).groups()
@@ -331,7 +344,8 @@ class _Converter:
                 for src in prev:
                     bar = self.new_bar()
                     # a one-chord bar repeated → empty bar (the chord continues, rendered as %)
-                    bar.items = [] if (n == 1 and len(src.items) == 1 and src.items[0][1] is None) else list(src.items)
+                    bar.items = [] if (n == 1 and len(src.items) == 1 and src.items[0][1] is None) else \
+                        [(ch, frac, {k: v for k, v in mk.items() if k != "note"}) for ch, frac, mk in src.items]
                     bars.append(bar)
                 bar = bars[-1] if prev else None
             elif t == "*":
@@ -351,8 +365,16 @@ class _Converter:
                 target = bar or (bars[-1] if bars else (self.all_bars[-1] if self.all_bars else None))
                 self.last_group_end = target
                 if target is not None:
-                    if self.group and self.group["has_volta"]:
+                    ends = self.group["endings"] if self.group else []
+                    if len(ends) == 1 and ends[0].startswith("1"):
+                        # "( … 1. C) D": only the ending that goes back is written, the music goes on after it
+                        target.volta_end = True
+                        target.repeat_end = max(end_count, int(ends[0].split(", ")[-1]) + 1)
+                    elif ends:
                         target.volta_end = True          # last ending: no repeat sign
+                        if len(ends) == 1:
+                            self.note(f"Ritornello con la sola volta {ends[0]}: manca il punto in cui si torna "
+                                      "indietro, da controllare.")
                     else:
                         target.repeat_end = end_count
                 self.group = None
@@ -408,8 +430,8 @@ class _Converter:
     def serialize(self) -> str:
         """The .chs source: header, conversion notes as comments, then each section with one source
         line per original line. Lines after the first start with {br} so the original line breaks
-        are kept; an ending that is still open continues on the same source line, so each ending reads
-        as one line (the .chs closes it at :|, {volta_end} or the section's end, not at a line break). Fractions of a bar from
+        are kept; an open ending goes on over the lines (the .chs closes it at :|, {volta_end} or the
+        section's end, not at a line break). Fractions of a bar from
         the original (r2, r4) become durations in notes of the denominator of the time in force."""
         m = self.meta
         num, den = (m.get("time") or "4/4").replace(":", "/").split("/")
@@ -432,17 +454,13 @@ class _Converter:
             out += [f"#  - {n}" for n in self.notes]
         cur_beats = beats
         for s in self.sections:
-            if not s["items"]:
-                continue
+            if not s["items"] and not s["label"]:
+                continue                        # a title without music stays: it is the song's form ("= A + Chorus")
             out.append("")
             out.append(f"{{start_of_{s['kind']}{': ' + s['label'] if s['label'] else ''}}}")
-            buf, volta_open = "", False
             first_line = True
             for kind, val in s["items"]:
                 if kind in ("comment", "text"):
-                    if buf:
-                        out.append(buf)
-                        buf = ""
                     if kind == "text":
                         out.append("{text: " + val.replace("{", "(").replace("}", ")") + "}")
                     else:
@@ -460,7 +478,6 @@ class _Converter:
                         cur_beats = int(n_)
                     if b.volta:
                         parts.append(f"{{volta: {b.volta}}}")
-                        volta_open = True
                     parts += [f"{{{mk}}}" for mk in b.marks]
                     for ch, frac, mk in b.items:
                         dur = "" if frac is None else f":{frac * cur_beats:g}"
@@ -468,23 +485,15 @@ class _Converter:
                     parts += [f"{{{n}: {v}}}" if v else f"{{{n}}}" for n, v in b.end_marks]
                     if b.repeat_end:
                         parts.append(":|" + (f" x{b.repeat_end}" if b.repeat_end > 2 else ""))
-                        volta_open = False
                     elif b.double_after:
                         parts.append("||")
                     else:
                         parts.append("|")
                     if b.volta_end and not b.repeat_end:
                         parts.append("{volta_end}")
-                        volta_open = False
                     if j + 1 < len(val) and val[j + 1].repeat_start:
                         parts.append("|:")
-                line = " ".join(parts)
-                buf = f"{buf} {line}".strip() if buf else line
-                if not volta_open:                      # an ending must stay on one source line
-                    out.append(buf)
-                    buf = ""
-            if buf:
-                out.append(buf)
+                out.append(" ".join(parts))
             out.append(f"{{end_of_{s['kind']}}}")
         return "\n".join(out) + "\n"
 
