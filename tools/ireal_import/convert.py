@@ -34,7 +34,7 @@ _QUALITY_RE = re.compile("|".join(re.escape(q) for q in sorted(QUALITIES, key=le
 _CHORD_RE = re.compile(r"([A-GW][b#]?)")
 _CUSTOM_RE = re.compile(r"\*([^*|\[\]{} ]*)\*")                       # a quality typed by hand: C*-^*
 _BASS_RE = re.compile(r"/([A-G][b#]?)")
-SECTIONS = {"i": ("intro", "Intro"), "V": ("verse", "Verse")}     # other marks (A, B, C, D…): a "part" named so
+SECTIONS = {"i": ("intro", "Intro"), "V": ("verse", "Verse"), "v": ("verse", "Verse")}     # other marks (A, B, C, D…): a "part" named so
 TIMES = {"12": (12, 8)}                                             # T12 is 12/8; the others are N/D (T44, T68…)
 
 
@@ -214,8 +214,9 @@ class _Reader:
                     self.bar.before.append("{coda}")
                 else:
                     self.bar.after.append("{to_coda}")
-            elif c == "f":
-                (self.bar.items[-1].notes if self.bar.items else self.bar.lead).append("fermata")
+            elif c == "f":                # on the chord that follows it, or on the one before at the end of a bar
+                ahead = re.match(r"[lsUS,]*[A-GWn]", s[self.i:])
+                (self.bar.lead if ahead or not self.bar.items else self.bar.items[-1].notes).append("fermata")
             elif c == "<":
                 end = s.find(">", self.i)
                 end = len(s) if end < 0 else end
@@ -225,8 +226,8 @@ class _Reader:
                 end = s.find(")", self.i)
                 end = len(s) if end < 0 else end
                 alt = self.chord_at(s[self.i:end])
-                if alt and self.bar.items:
-                    self.bar.items[-1].notes.append(f"({alt})")
+                if alt:                   # before the first chord of the bar it waits for it
+                    (self.bar.items[-1].notes if self.bar.items else self.bar.lead).append(f"({alt})")
                 self.i = end + 1
             elif c == "x":
                 self.add(Item("%"))

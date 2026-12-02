@@ -338,3 +338,16 @@ def test_ireal_slashes_and_jumps():
     assert "| [Csus:1] [C:2] | [C:2] [D:1] | [Cm7:1] [F7b9:2] | [G] ||" in three
     assert "| [C6] | [F7] | [Dm7] | [G7] {ds: al 2nd ending} ||" in chs(
         "[*AT44C6   |F7   |<D.S. al 2nd ending>D-7   |G7   ]")
+
+
+def test_ireal_fermata_verse_and_leading_alternates():
+    """Found by comparing 1460 songs with the PDF iReal Pro makes: *v is a verse, f goes on the chord after it, and
+    an alternate chord written before the first chord of a bar is kept."""
+    from ireal_import import parse_link, to_chs
+
+    def chs(music):
+        return to_chs(parse_link(_ireal_link(music))[0], literal=True).chs
+    assert "{start_of_verse: Verse}" in chs("[*vT44C6   |F7   Z ")
+    assert "[Eb7#9 fermata] [Emaj7 fermata]" in chs("[*AT44C6   |flEb7#9 fE^7 Z ")
+    assert "[D7 fermata] ||" in chs("[*AT44C6   |D7  f Z ")
+    assert '[% "(Bbm7) (Eb7)"]' in chs("[*AT44Ab6   | (Bb-7)x (Eb7) |C6   Z ")
