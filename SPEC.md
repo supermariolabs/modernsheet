@@ -1307,7 +1307,7 @@ tre sostituzioni (`XyQ` = tre spazi, `LZ` = ` |`, `Kcl` = `| x`); `scramble` fa 
 
 **La musica**: una sequenza di **celle** (16 per riga dello spartito di iReal Pro); un accordo o uno spazio occupano
 una cella, e le celle fra due accordi danno le **durate** (`[C:3] [G:1]`; nessuna durata quando dividono la battuta in
-parti uguali, o quando non vengono mezzi movimenti esatti).
+parti uguali, e arrotondate a movimenti interi, almeno uno per accordo, quando non vengono mezzi movimenti esatti).
 
 | iReal Pro | `.chs` |
 |---|---|
@@ -1315,11 +1315,13 @@ parti uguali, o quando non vengono mezzi movimenti esatti).
 | `*A` `*B` `*C` `*D` / `*i` / `*V` | `{start_of_part: A}` … / `{start_of_intro: Intro}` / `{start_of_verse: Verse}` |
 | `\|` `[` `]` `{` `}` `Z` | `\|`, `\|\|` (doppia), `\|:` `:\|`, `\|\|` finale |
 | `N1` `N2` | `{volta: 1}` `{volta: 2}` |
-| `S`, `Q` | `{segno}`; `Q` a inizio riga o sezione con la battuta vuota = `{coda}`, altrove `{to_coda}` |
-| `<D.C. al Coda>`, `<D.S. al Fine>`, `<Fine>`, `<3x>` | `{dc: al Coda}`, `{ds: al Fine}`, `{fine}`, `:\| x3` |
-| altri commenti `<…>`, accordo alternativo `(Db7)` | annotazione sull'accordo `[C7 "(Db7)"]` |
-| `f`, `n`, `x` / `r`, `p` | `fermata`, `[/]` (N.C.), `[%]`, una cella in più all'accordo prima |
-| `^7` `^` `-7` `h7` `o7` `+` `-^7` | `maj7` `maj7` `m7` `m7b5` `dim7` `aug` `m(maj7)` (le altre qualità restano come sono) |
+| `S`, `Q` | `{segno}`; `Q` in una battuta ancora vuota, a inizio riga o sezione, dopo una stanghetta doppia, di ritornello o finale, o dopo un `{to_coda}` già incontrato = `{coda}`, altrove `{to_coda}`; le celle vuote di rientro prima della Coda non sono battute: il segno passa alla prima battuta vera |
+| `<D.C. al Coda>`, `<D.S. al Fine>`, `<Fine>`, `<3x>` (anche `x3`, `(3xs)`) | `{dc: al Coda}`, `{ds: al Fine}`, `{fine}`, `:\| x3`; D.C. e D.S. vanno alla prima stanghetta doppia, di ritornello o finale entro 3 battute (iReal Pro scrive il testo dove c'è posto) |
+| altri commenti `<…>`, accordo alternativo `(Db7)` | annotazione sull'accordo `[C7 "(Db7)"]`; più d'una sullo stesso accordo sono unite in una sola |
+| `f`, `n`, `x` | `fermata`, `[/]` (N.C.), `[%]` |
+| `p` (slash) | l'accordo prima continua; a inizio battuta `[%]` (`ppG-7` → `[%] [Gm7]`). Se accordi e slash sono tanti quanti i movimenti, ognuno dura un movimento (`C, G p` in 3/4 → `[C:1] [G:2]`) |
+| `r` (ripeti le due battute precedenti) | le due battute scritte per esteso (`.chs` non ha questo segno); `[%]` `[%]` se sono uguali fra loro |
+| `^7` `^` `-7` `h7` `o7` `+` `-^7` | `maj7` `maj7` `m7` `m7b5` `dim7` `aug` `m(maj7)` (le altre qualità restano come sono); qualità scritte a mano fra asterischi, `C*-^*`, lette allo stesso modo |
 | `W/E` (radice invisibile) | l'accordo precedente con il nuovo basso |
 | tonalità `A-` | `{key: Am}` |
 | `Y` `l` `s` `U` (impaginazione) | ignorati |
@@ -1331,7 +1333,9 @@ battute **identiche** (stesse sigle, durate e annotazioni, stesso metro) e senza
    differiscono solo le ultime una o due battute, ritornello con 1ª e 2ª volta;
 2. una sezione con la stessa etichetta della **prima** sezione così chiamata (quella che `{ref}` trova, §2.9) diventa
    `{ref: A}` se ha le stesse battute scritte per esteso, `{ref: A $once}` se è uguale a un solo giro del suo ritornello
-   (le battute comuni e l'ultima volta).
+   (le battute comuni e l'ultima volta), anche quando il ritornello c'è già nel link (`{*A … }` B A: l'ultima A è
+   `{ref: A $once}`);
+3. le sezioni coperte da un ritornello che ne abbraccia più d'una restano come sono.
 
 Gli spazi da soli fanno una battuta solo fra due stanghette semplici: dopo `}` `]` `Z` sono il riempimento con cui
 iReal Pro manda a capo la 2ª volta o la sezione seguente. Intestazione: commento con titolo e playlist, `{title}`,

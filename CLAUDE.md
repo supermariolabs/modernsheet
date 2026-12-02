@@ -77,6 +77,8 @@ nella libreria "Modern Sheet" di una nuova installazione).
 - **Mai pubblicare `main`** (la cronologia di sviluppo resta locale): su GitHub va solo il ramo `github`, creato da
   `tools/publish_github.sh` (un commit per pubblicazione con i file di `main`, più l'etichetta `v<versione>`) e spinto con
   `git push origin github:main v<versione>`: l'etichetta fa compilare le app desktop (`.github/workflows/release.yml`).
+  Se cambiano solo sito, documentazione o strumenti esterni (`*_cli.py`, `tools/`), niente release: `tools/publish_github.sh --no-release` e
+  `git push origin github:main` (senza etichetta né voce del changelog, che confluiscono nella prossima release dell'app).
 - A ogni pubblicazione aggiorna il **changelog** del sito (`site/it/changelog.md` e `site/en/changelog.md`): una voce per la
   versione pubblicata, che riassume tutte le versioni locali dalla pubblicazione precedente.
 

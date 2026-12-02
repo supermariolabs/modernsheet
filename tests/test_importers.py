@@ -271,3 +271,70 @@ def test_ireal_form_repeats_and_refs():
     assert "|:" not in literal and "{ref" not in literal and literal.count("{start_of_part: A}") == 2
     assert parse(literal).warnings == []
     assert len(song.sections) == len(parse(literal).sections)
+
+
+def test_ireal_coda_after_indent():
+    """D.C. al Coda: the Q after a double bar line and empty indent cells is the Coda, on the first real bar
+    (no extra bar for the indent); the Q after a chord is the To Coda."""
+    from ireal_import import parse_link, to_chs
+    from modernsheet import parse as _parse
+    music = ("[*AT44C-7   |F7   | x Q |Bb7   ][*BD-7   |G7   |C-7   |<D.C. al Coda>G7alt   ]       Q |"
+             "B7#11   | x  |Bb7alt   |UEb-^7   Z ")
+    for literal in (False, True):
+        conv = to_chs(parse_link(_ireal_link(music, key="C-"))[0], literal=literal)
+        assert conv.notes == []
+        assert conv.chs.count("{to_coda}") == 1 and "[%] {to_coda} |" in conv.chs
+        assert "{dc: al Coda} ||\n| {coda} [B7#11] | [%] | [Bb7alt] | [Ebm(maj7)] ||" in conv.chs
+        song = _parse(conv.chs)
+        assert song.warnings == [] and sum(len(s.bars) for s in song.sections) == 12
+
+
+def test_ireal_two_bar_repeat_and_rare_symbols():
+    """From a real 1460-song playlist: r repeats two bars (% when they are equal), hand-typed qualities, several
+    alternate chords on a chord, comments with a position before "4x", durations rounded to whole beats."""
+    from ireal_import import parse_link, to_chs
+    from modernsheet import parse as _parse
+
+    def chs(music):
+        conv = to_chs(parse_link(_ireal_link(music))[0], literal=True)
+        assert conv.notes == [] and _parse(conv.chs).warnings == []
+        return conv.chs
+    assert "| [C6] | [Dm7] [G7] | [C6] | [Dm7] [G7] ||" in chs("[*AT44C6   |D-7 G7 |   r|    Z ")
+    assert "| [C6] | [F7] | [C6] | [F7] |\n| [C6] | [F7] ||" in chs("[*AT44C6 |F7 | r|  | r|  Z ")
+    assert "| [C6] | [%] | [%] | [%] ||" in chs("[*AT44C6   | x  |   r|    Z ")
+    assert "[Cm(maj7)] | [Edim(maj7)] ||" in chs("[*AT44C*-^*   |Eo^7   Z ")
+    assert '[C6 "(Dm7) (G7)"]' in chs("[*AT44C6(D-7)(G7)   |F6   Z ")
+    assert "|: [C6] | [F7] :| x4" in chs("{*AT44C6   |F7  <*624x> } ")
+    assert "|: [C6] | [F7] :| x3" in chs("{*AT44C6   |F7  <x3> } ")
+    assert "[F:2] [G7:1]" in chs("[*AT34F  G7|C   Z ")
+
+
+def test_ireal_form_keeps_what_is_played():
+    """A section already repeated in the link is recalled with $once by its single pass, and nothing is folded
+    inside a repeat that covers several sections."""
+    from ireal_import import parse_link, to_chs
+
+    def chs(music):
+        return to_chs(parse_link(_ireal_link(music))[0]).chs
+    b = "[*BF6   |G7   |A-7   |D7   ]"
+    assert "{ref: A $once}" in chs("{*AT44C6   |F7   |D-7   |G7   }" + b + "[*AC6   |F7   |D-7   |G7   Z ")
+    endings = chs("{*AT44C6   |F7   |N1D-7   |G7   }|N2G7   |C6   ]" + b + "[*AC6   |F7   |G7   |C6   Z ")
+    assert "{ref: A $once}" in endings
+    # the last A closes a repeat opened in B: not a copy of the first A
+    assert "{ref" not in chs("[*AT44C6   |F7   |D-7   |G7   ]{*BF6   |G7   |A-7   |D7   |*AC6   |F7   |D-7   |G7   }")
+    spanning = chs("{*AT44C6   |F7   |C6   |F7   |*BD-7   |G7   |A-7   |D7   }")
+    assert spanning.count("|:") == 1 and spanning.count(":|") == 1
+
+
+def test_ireal_slashes_and_jumps():
+    """Slashes (p) are beats: at the start of a bar the chord before goes on; D.C. / D.S. move to the double bar."""
+    from ireal_import import parse_link, to_chs
+
+    def chs(music):
+        return to_chs(parse_link(_ireal_link(music))[0], literal=True).chs
+    four = chs("[*AT44E   |ppG#-7 |spD,lC#-7 |C6   Z ")
+    assert "| [E] | [%] [G#m7] | [%:1] [D:1] [C#m7:2] | [C6] ||" in four
+    three = chs("[*AT34Csus C,p|C,pD,|C-7, F7b9, p |G   Z ")
+    assert "| [Csus:1] [C:2] | [C:2] [D:1] | [Cm7:1] [F7b9:2] | [G] ||" in three
+    assert "| [C6] | [F7] | [Dm7] | [G7] {ds: al 2nd ending} ||" in chs(
+        "[*AT44C6   |F7   |<D.S. al 2nd ending>D-7   |G7   ]")

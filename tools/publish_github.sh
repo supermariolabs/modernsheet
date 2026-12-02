@@ -5,6 +5,8 @@
 #
 #   tools/publish_github.sh "Modern Sheet 0.36.0"     # make the commit (message optional) and the tag v<version>
 #   git push origin github:main v0.36.0                # push both: the tag starts the desktop builds (Release)
+#   tools/publish_github.sh --no-release "Site: …"     # no tag: only the site, docs or external tools (CLI)
+#   git push origin github:main                        # changed, the apps are not rebuilt
 #
 # The first run creates `github` with no parent; later runs add a commit on top of the previous one.
 set -e
@@ -12,6 +14,11 @@ cd "$(git rev-parse --show-toplevel)"
 if ! git diff --quiet HEAD -- || ! git diff --cached --quiet; then
     echo "There are uncommitted changes on $(git branch --show-current): commit them first." >&2
     exit 1
+fi
+release=1
+if [ "$1" = "--no-release" ]; then
+    release=0
+    shift
 fi
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
 msg=${1:-"Modern Sheet $version"}
@@ -39,7 +46,10 @@ fi
 git update-ref refs/heads/github "$commit"
 echo "github -> $(git log -1 --format='%h %s (%an <%ae>)' github)"
 tag="v$version"
-if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+if [ "$release" = 0 ]; then
+    echo "No release (no tag): the apps are not rebuilt"
+    echo "Now: git push origin github:main"
+elif git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     echo "Tag $tag already exists (bump the version to make a new release): pushing without it"
     echo "Now: git push origin github:main"
 else
