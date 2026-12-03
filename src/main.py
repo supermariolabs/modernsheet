@@ -32,7 +32,9 @@ import flet.canvas as cv
 from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
+from file_ops import FileOps
 from report_dialog import ReportDialog
+from setlist_view import STRIP_H, Setlists
 from modernsheet import blocks, chordpro, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, sync, syntax, xml_syntax
 from modernsheet import __version__, midi_out, report
 from modernsheet import ui_icons as ic
@@ -316,7 +318,7 @@ def bar_width_selector(on_change) -> ft.SegmentedButton:
         on_change=lambda e: on_change(e.control.selected[0]))
 
 
-class App:
+class App(FileOps, Setlists):
     """The whole app: three screens (library, settings, editor with preview) on one Flet page.
 
     The engine does the music (parse → layout → DisplayList); this class only shows it, edits the
@@ -333,6 +335,8 @@ class App:
         self.clipboard = ft.Clipboard()
         self.share = ft.Share()
         self.paths = ft.StoragePaths()
+        self.init_setlists()
+        page.services.append(self.wakelock)
         self.busy = Busy(page)                    # "one moment…" for every action, by itself
         # "Report a problem": a round button over every screen, bottom right. Published apps show it only once the
         # service is active (report.URL); in development it is always there
@@ -397,6 +401,7 @@ class App:
         self.build_library()
         self.build_editor()
         self.build_settings()
+        self.build_setlist_screen()
         page.on_resize = self.on_resize
         page.on_keyboard_event = self.on_key
         if page.platform in DESKTOP:
@@ -470,6 +475,7 @@ class App:
         self.build_library()
         self.build_editor()
         self.build_settings()
+        self.build_setlist_screen()
         self.search.value = self.query
         if self.screen == "library":              # put the new controls on the page
             self.page.appbar = self.lib_appbar
@@ -608,6 +614,8 @@ class App:
     async def reload_after_sync(self, root: Path, report: sync.Report):
         if self.screen == "library":
             await self.rescan_in_background()
+        elif self.screen == "setlist":
+            self.reload_setlist()
         elif self.screen == "editor":
             changed = {(root / rel).resolve() for rel in report.downloaded}
             reloaded = []
@@ -881,10 +889,12 @@ class App:
             bgcolor=ft.Colors.SECONDARY_CONTAINER, tooltip=tr("new_folder"), on_click=self.new_folder,
             shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.3, ft.Colors.BLACK)),
             content=ic.icon("folder-plus", color=ft.Colors.ON_SECONDARY_CONTAINER))
+        self.song_btn = ft.FilledButton(tr("new_song"), icon=ic.icon("plus", color=ft.Colors.ON_PRIMARY), style=big,
+                                        height=ACTION_H, on_click=self.new_song)
+        self.setlist_btn = ft.FilledButton(tr("sl.new"), icon=ic.icon("plus", color=ft.Colors.ON_PRIMARY), style=big,
+                                           height=ACTION_H, on_click=self.new_setlist, visible=False)
         self.lib_actions = ft.Row(tight=True, spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            self.folder_btn, self.folder_icon_btn,
-            ft.FilledButton(tr("new_song"), icon=ic.icon("plus", color=ft.Colors.ON_PRIMARY), style=big,
-                            height=ACTION_H, on_click=self.new_song),
+            self.folder_btn, self.folder_icon_btn, self.song_btn, self.setlist_btn,
             self.round_report(visible=self.report_on)])
         self.lib_body = ft.Container(expand=True, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
                                      bgcolor=ft.Colors.WHITE)
@@ -920,7 +930,7 @@ class App:
 
     def show_tree(self, tree: library.Folder):
         self.tree = tree
-        if self.cwd is None or self.find_folder(self.cwd) is None:
+        if self.cwd is None or (self.find_folder(self.cwd) is None and not self.at_setlists()):
             self.cwd = self.root
         self.draw_library()
 
@@ -940,7 +950,7 @@ class App:
 
     def target_folder(self) -> Path:
         """Where a new or imported song goes: the open folder, the main one during a search or in the examples."""
-        return self.root if not self.cwd or self.query.strip() or self.is_example(self.cwd) else self.cwd
+        return self.root if not self.cwd or self.query.strip() or self.is_example(self.cwd) or self.at_setlists() else self.cwd
 
     def old_examples(self) -> bool:
         """The library has the "examples" folder that versions up to 0.63 copied into it."""
@@ -959,6 +969,8 @@ class App:
                 ft.TextButton(tr("lib.examples_ok"), on_click=done)]))
 
     def on_resize(self, e=None):
+        if self.screen == "setlist":
+            self.run(self.preview_song())
         if self.screen == "editor":
             self.draw()
         elif self.screen == "library":
@@ -990,7 +1002,9 @@ class App:
         """The library has its own round button, in one row with the other two; on a narrow screen "New folder" is
         its icon alone, so that the three fit."""
         narrow = (self.page.width or 1000) < 440
-        self.folder_btn.visible, self.folder_icon_btn.visible = not narrow, narrow
+        there = self.at_setlists()               # in the "Setlist" folder one makes setlists
+        self.folder_btn.visible, self.folder_icon_btn.visible = not narrow and not there, narrow and not there
+        self.song_btn.visible, self.setlist_btn.visible = not there, there
         self.report_btn.visible = False
 
     def fit_cards(self) -> tuple[int, float]:
@@ -1017,7 +1031,7 @@ class App:
     def show_library(self):
         if self.fullscreen:
             self.set_fullscreen(False, redraw=False)
-        self.screen = "library"
+        self.screen, self.sl = "library", None
         self.page.appbar = self.lib_appbar
         self.page.floating_action_button = None
         self.page.controls = [ft.SafeArea(expand=True, content=self.lib_body)]
@@ -1111,6 +1125,9 @@ class App:
         ic.set_icon(self.view_btn, "list" if cards else "layout-grid")     # the view the button switches to
         self.view_btn.tooltip = tr("lib.view_list") if cards else tr("lib.view_cards")
         self.draw_sort_menu()
+        if self.at_setlists() and not self.query.strip():
+            self.draw_setlists(cards)
+            return
         folder = self.find_folder(self.cwd) or self.tree
         in_examples = self.is_example(folder.path)
         searching = bool(self.query.strip())
@@ -1123,7 +1140,7 @@ class App:
         else:
             songs = library.sort_songs(folder.songs, st.sort_by, st.sort_desc)
             self.crumbs.controls = self.breadcrumbs(folder)
-            folders = folder.folders
+            folders = [f for f in folder.folders if not self.only_setlists(f)]
         self._lazy, self._unfilled = len(songs) > MANY_SONGS, {}
         self.place_actions()                      # the width may be known only now (phones)
         self.tell_apart = tell_apart(songs)
@@ -1135,6 +1152,7 @@ class App:
         groups = library.group_by_letter(songs, field, st.sort_desc) if field else [(None, songs)]
         if cards:
             first = [self.folder_card(tr("lib.examples"), self.examples.count(), EXAMPLES)] if show_examples else []
+            first += [self.setlists_card()] if at_home else []
             items = self.card_rows(first + [self.folder_card(f.name, f.count(), f.path) for f in folders], FOLDER_H)
             for letter, group in groups:
                 if letter:
@@ -1142,7 +1160,8 @@ class App:
                 items += self.lazy_rows(group, self.fit_cards()[0], CARD_H, lambda part: self.card_rows(
                     [self.song_card(s, show_folder=searching) for s in part])[0])
         else:
-            items = [self.folder_tile(f) for f in ([self.examples] if show_examples else []) + folders]
+            items = ([self.folder_tile(self.examples)] if show_examples else []) + ([self.setlists_tile()] if at_home else []) + \
+                [self.folder_tile(f) for f in folders]
             for letter, group in groups:
                 if letter:
                     items.append(self.letter_header(letter))
@@ -1154,7 +1173,7 @@ class App:
                     items += [self.song_tile(s, show_folder=searching) for s in group]
         if show_examples and not st.examples_told and self.old_examples():
             items.insert(0, self.examples_notice())
-        if show_examples and not folders and not songs:            # only the examples: the library itself is empty
+        if at_home and not folders and not songs:                  # only the app's own folders: the library itself is empty
             items.append(ft.Container(ft.Text(tr("lib.empty_folder"), color=ft.Colors.BLUE_GREY_600),
                                       padding=ft.Padding.all(16)))
         if not items:
@@ -1189,6 +1208,25 @@ class App:
         except Exception:                         # noqa: BLE001 — the list left the screen meanwhile
             return
 
+    def draw_setlists(self, cards: bool):
+        """The "Setlist" folder: its setlists in place of songs."""
+        self.place_actions()
+        self.crumbs.controls = [
+            ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(self.root)), ft.VerticalDivider(width=12),
+            ft.TextButton(content=ft.Row(tight=True, spacing=6, controls=[
+                ic.icon("house", ic.SMALL + 2, ft.Colors.BLUE_700), ft.Text(self.home_label())]),
+                on_click=lambda e: self.go(self.root), tooltip=tr("lib.home", name=self.home_label())),
+            ic.icon("chevron-right", ic.SMALL, ft.Colors.BLUE_GREY_400), ft.Text(tr("sl.folder"), weight=ft.FontWeight.W_600)]
+        items, self._lazy, self._unfilled, self._drawn = self.setlist_items(cards), False, {}, None
+        view = self.cards if cards else self.items
+        view.controls = (self.card_rows(items, FOLDER_H) if cards else items) or [
+            ft.Container(ft.Text(tr("sl.none"), color=ft.Colors.BLUE_GREY_600), padding=ft.Padding.all(16))]
+        self.lib_results.content = view
+        self.lib_body.content = self.lib_main
+        n, w = self.fit_cards()
+        self.card_layout = (n, round(w))
+        self.page.update()
+
     def home_label(self) -> str:
         """Name of the main folder as the user knows it: for a synced library its local copy (a folder
         called "library" in the app data) is shown as what it is a copy of."""
@@ -1200,6 +1238,8 @@ class App:
 
     def place_label(self, folder: Path) -> str:
         """`folder` for dialogs: "Google Drive › Jazz › Ballads" (main folder label, then the subfolders)."""
+        if folder == self.setlists_home:
+            return " › ".join([self.home_label(), tr("sl.folder")])
         if self.is_example(folder):
             return " › ".join([tr("lib.examples"), *folder.relative_to(EXAMPLES).parts])
         rel = folder.relative_to(self.root).parts if self.root and folder.is_relative_to(self.root) else None
@@ -1254,7 +1294,8 @@ class App:
             else ic.icon("file-music", 22, CARD_TITLE_BG),
             title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.BLUE_GREY_500, max_lines=lines,
                                                          overflow=ft.TextOverflow.ELLIPSIS if lines else None),
-            trailing=ft.Row(tight=True, spacing=4, controls=[self.tag_chip(t) for t in s.tags[:4]]) if s.tags else None,
+            trailing=ft.Row(tight=True, spacing=4, controls=[self.tag_chip(t) for t in s.tags[:4]] + (
+                [] if self.is_example(s.path) else [self.song_menu(s.path, s.title)])),
             on_click=lambda e, p=s.path: self.open_song(p))
 
     def folder_tile(self, f: library.Folder) -> ft.ListTile:
@@ -1272,11 +1313,14 @@ class App:
             on_click=lambda e, p=f.path: self.go(p))
 
     def folder_menu(self, path: Path) -> ft.Control:
-        """⋮ on a folder: its actions (rename)."""
+        """⋮ on a folder: its actions (rename, delete)."""
         return ft.PopupMenuButton(
             icon=ic.icon("ellipsis-vertical"), tooltip=tr("lib.folder_actions"),
             items=[ft.PopupMenuItem(content=ft.Text(tr("lib.rename")), icon=ic.icon("pencil-line", ic.SMALL + 2),
-                                    on_click=lambda e, p=path: self.run(self.rename_folder(p)))])
+                                    on_click=lambda e, p=path: self.run(self.rename_folder(p))),
+                   ft.PopupMenuItem(),
+                   ft.PopupMenuItem(content=ft.Text(tr("lib.delete_folder")), icon=ic.icon("trash-2", ic.SMALL + 2, ft.Colors.ERROR),
+                                    on_click=lambda e, p=path: self.run(self.delete_folder(p)))])
 
     async def rename_folder(self, path: Path):
         """Rename a folder of the library (library.rename_folder): never during a sync, and the
@@ -1357,9 +1401,11 @@ class App:
                                 weight=ft.FontWeight.W_600 if hit else None, **one_line))
         title = ft.Container(
             bgcolor=CARD_LYRICS_BG if lyrics else CARD_TITLE_BG, height=60, alignment=ft.Alignment.CENTER_LEFT,
-            padding=ft.Padding.symmetric(horizontal=14, vertical=8),
-            content=ft.Text(s.title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE, max_lines=2,
-                            overflow=ft.TextOverflow.ELLIPSIS))
+            padding=ft.Padding.only(left=14, right=2, top=8, bottom=8),
+            content=ft.Row(spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ft.Text(s.title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE, max_lines=2,
+                        overflow=ft.TextOverflow.ELLIPSIS, expand=True)] + (
+                [] if self.is_example(s.path) else [self.song_menu(s.path, s.title, ft.Colors.WHITE)])))
         return ft.Card(
             elevation=1, margin=0, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.Container(
@@ -1910,6 +1956,10 @@ class App:
         # rarely used and dangerous actions stay in the ⋮ menu, away from Save: Delete is last, in red
         self.delete_item = item("trash-2", "ed.delete", self.delete_song, ft.Colors.ERROR)
         self.delete_sep = ft.PopupMenuItem()
+        self.file_items = [item(icon, key, lambda e, a=action: self.run(a(self.path, self.song_title or self.name)))
+                           for icon, key, action in (("list-music", "sl.add_to", self.add_to_setlist),
+                                                     ("pencil-line", "lib.rename", self.rename_song),
+                                                     ("folder-input", "lib.move", self.move_song))]
         self.ed_appbar = ft.AppBar(
             leading=ic.button("arrow-left", tr("library"), self.back),
             title=self.title,
@@ -1931,7 +1981,7 @@ class App:
                            item("archive", "ed.export_zip", self.export_song_zip)]),
                 ft.PopupMenuButton(
                     icon=ic.icon("ellipsis-vertical"), tooltip=tr("ed.more"), menu_position=ft.PopupMenuPosition.UNDER,
-                    items=[item("save-plus", "ed.save_as", self.save_as_clicked), self.delete_sep, self.delete_item]),
+                    items=[item("save-plus", "ed.save_as", self.save_as_clicked), *self.file_items, self.delete_sep, self.delete_item]),
                 ft.Container(width=4),
             ])
         self.theme_seg = theme_selector(lambda v: self.set_opt("theme", v))
@@ -2315,6 +2365,8 @@ class App:
         ic.set_icon(self.toggle_btn, "book-open" if self.show_editor else "pencil")
         # a song never saved has no file to delete
         self.delete_item.visible = self.delete_sep.visible = self.path is not None and not example
+        for x in self.file_items:                                # only for songs of the library
+            x.visible = self.path is not None and self.root is not None and self.path.is_relative_to(self.root)
         self.toggle_btn.tooltip = tr("ed.hide_editor") if self.show_editor else tr("ed.show_editor")
         if self.fullscreen:
             self.editor_panel.visible = self.divider.visible = False
@@ -2348,18 +2400,30 @@ class App:
             self.hide_completions()
             self.page.update()
 
+    def open_live_song(self, path: Path, text: str, semis: int, opts: dict, built):
+        """Make a song already laid out the one on the screen (live mode, setlist_view.py)."""
+        self.name, self.base_dir, self.path = path.stem, path.parent, path
+        self.docs, self.doc_index, self.notes = [Doc("chs", path.name, path, text, text)], 0, []
+        self.transpose, self.opts, self.show_editor, self.error = semis, opts, False, None
+        self.dl, self.song_title, _, (self.bar_lines, self.song_view, self.song_midi) = built
+
     def set_fullscreen(self, on: bool, redraw: bool = True):
         """Full screen: no app bar, toolbar, editor or status, just the pages (window full screen on
         desktop); the "Exit full screen" button stays in the corner, Esc does the same."""
         if on == self.fullscreen and redraw:
             return
+        if not on and self.live:
+            self.run(self.end_live())             # back to the setlist, once the window is normal again
+            redraw = False
         self.fullscreen = on
+        if self.live:                             # on stage nothing to press by mistake over the music
+            self.report_btn.visible = False
         self.toolbar_box.visible = not on
         self.report_btn.opacity = 0.25 if on else 1          # over the music: there, but out of the way
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
-        single = self.settings.page_turn == "single"
-        if on and single and self.dl:         # start from the page on screen
+        single = self.settings.page_turn == "single" or self.live is not None
+        if on and single and self.dl and not self.live:         # start from the page on screen
             self.current_page = visible_page(*self.preview_view, self.dl.page_size[1] * self.scale, len(self.dl.pages))
         if on and single:
             self.preview_panel.controls[-1] = ft.GestureDetector(
@@ -2369,7 +2433,12 @@ class App:
         if self.screen == "editor" and redraw:
             self.page.appbar = None if on else self.ed_appbar
             body = ft.SafeArea(expand=True, content=self.ed_body)
-            self.page.controls = [ft.Stack(expand=True, controls=[body, self.exit_fullscreen_btn])] if on else [body]
+            if on and self.live:
+                strip = self.live_strip()
+                self.strip_text.value = self.strip_label()
+                self.page.controls = [ft.SafeArea(expand=True, content=ft.Column(expand=True, spacing=0, controls=[strip, self.ed_body]))]
+            else:
+                self.page.controls = [ft.Stack(expand=True, controls=[body, self.exit_fullscreen_btn])] if on else [body]
             self.update_chrome()
             self.draw()
             if not on and single:
@@ -2377,7 +2446,7 @@ class App:
 
     def single_mode(self) -> bool:
         """Full screen with one page at a time (Settings): no scrolling, taps, keys and pedal turn the page."""
-        return self.fullscreen and self.settings.page_turn == "single"
+        return self.fullscreen and (self.settings.page_turn == "single" or self.live is not None)
 
     async def show_current_page(self):
         """Back from single page full screen: the scrolling preview shows the page reached there."""
@@ -2393,6 +2462,9 @@ class App:
     async def turn_page(self, d: int):
         """One page ahead or back (keys, pedal, taps): scrolled to, or shown alone in single page full screen."""
         if not self.dl:
+            return
+        if self.live:
+            await self.live_turn(d)
             return
         at = max(0, min(len(self.dl.pages) - 1, self.current_page + d))
         if self.single_mode():
@@ -2432,7 +2504,10 @@ class App:
         if not await self.confirm_discard():
             return
         self.docs, self.doc_index = [Doc("chs", "", None)], 0
-        self.show_library()
+        if self.sl:                              # opened from a setlist
+            self.show_setlist(self.sl, self.sl_at)
+        else:
+            self.show_library()
 
     # ---- source editor: highlighting and directive completion
     def paint_source(self):
@@ -2955,7 +3030,8 @@ class App:
             self.scale = max(0.3, min(MAX_SCALE, (width - 2 * 16 - 8) / pw))
             if self.single_mode():
                 media = getattr(self.page, "media", None)
-                self.scale = single_page_scale((pw, ph), width, self.page.height or 800, media and media.padding)
+                self.scale = single_page_scale((pw, ph), width, (self.page.height or 800) - (STRIP_H if self.live else 0),
+                                               media and media.padding)
             # the same metrics the layout measured with: page_shapes positions text by them
             metrics = registry(self.opts["theme"])
             self.page_views = [
@@ -3376,9 +3452,12 @@ class App:
 
     async def delete_song(self, e=None):
         """Delete the open song after confirmation, then go back to the library."""
-        if self.screen != "editor" or not self.path or self.is_example(self.path):
-            return
-        path = self.path
+        if self.screen == "editor" and self.path and not self.is_example(self.path):
+            await self.delete_file(self.path, self.song_title or self.name)
+
+    async def delete_file(self, path: Path, title: str = ""):
+        """Delete a song, open or not, after saying what goes with it and which setlists use it."""
+        open_here = self.screen == "editor" and self.path == path
         synced = self.sync_state() is not None and self.root is not None and path.is_relative_to(self.root)
         try:
             plan = library.delete_plan(path, self.root)
@@ -3393,7 +3472,7 @@ class App:
         def bullet(text: str, **kw) -> ft.Control:
             return ft.Text(f"•  {text}", **kw)
 
-        lines: list[ft.Control] = [ft.Text(tr("ed.delete_text", title=self.song_title or self.name))]
+        lines: list[ft.Control] = [ft.Text(tr("ed.delete_text", title=title))]
         lines += [bullet(shown(f), weight=ft.FontWeight.W_600) for f in plan.files]
         if plan.kept:
             lines.append(ft.Text(tr("ed.delete_kept")))
@@ -3403,8 +3482,10 @@ class App:
                 else:
                     text = tr(f"ed.kept_{why}", file=shown(f))
                 lines.append(bullet(text, color=ft.Colors.ON_SURFACE_VARIANT))
+        if self.root and path.is_relative_to(self.root):
+            lines += self.setlist_warning([self.rel(path)], "ed.delete_in_setlists")
         lines.append(ft.Text(tr("ed.delete_synced") if synced else tr("ed.delete_final")))
-        if self.dirty():
+        if open_here and self.dirty():
             lines.append(ft.Text(tr("ed.delete_unsaved")))
         choice = await self.ask(tr("ed.delete_title"), ft.Column(lines, tight=True, spacing=6, scroll=ft.ScrollMode.AUTO),
                                 [(tr("cancel"), None), (tr("ed.delete_confirm"), "delete")], danger=True)
@@ -3415,8 +3496,9 @@ class App:
         except (OSError, ValueError) as err:
             self.toast(tr("ed.delete_failed", err=err))
             return
-        self.docs, self.doc_index = [Doc("chs", "", None)], 0
-        self.path = None
+        if open_here:
+            self.docs, self.doc_index = [Doc("chs", "", None)], 0
+            self.path = None
         self.show_library()                   # rescans and syncs: the deletion reaches the remote
         self.toast(tr("ed.deleted", name=path.name))
 
@@ -3569,7 +3651,7 @@ class App:
         dest = self.target_folder()
         try:
             data = src.read_bytes() if src else (f.bytes or b"")
-            result = await asyncio.to_thread(library.import_zip, dest, data, f.name)
+            result = await asyncio.to_thread(library.import_zip, dest, data, f.name, self.root)
         except library.BadZip as err:
             self.toast(tr("lib.zip_bad", name=f.name, err=err))
             return

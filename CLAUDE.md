@@ -56,6 +56,7 @@ note da una tastiera MIDI per l'editor delle note, stesse API; SPEC §2.12c) / `
 palette; la finestra è `src/midi_mapping.py`), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
 mai icone Material, ogni pulsante a sola icona con tooltip, SPEC §8.2), `cli.py`,
 `report.py` + `src/report_dialog.py` (segnalazioni di errore, SPEC §8.2c; servizio in `tools/report_worker/`, attivazione in `private/SEGNALAZIONI.md`),
+`setlist.py` + `src/setlist_view.py` (setlist e modalità dal vivo, SPEC §8.2d), `src/file_ops.py` (menu ⋮ di brani e cartelle): parti di `main.App`,
 `src/busy.py` (velo "Un momento…" automatico per ogni azione, SPEC §8.2: mai chiamarlo a mano),
 `src/main.py` (app Flet: libreria + editor con anteprima + impostazioni),
 font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (nell'app: cartella
@@ -65,7 +66,7 @@ font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/exa
 
 - **Una modifica completa** = codice + `SPEC.md` (sezione giusta e riga "Versione" in cima) + esempio che la
   mostri + test in `tests/` (un file per area: `test_engine.py` motore e impaginazione, `test_notes.py`, `test_tab.py`,
-  `test_library.py`, `test_editor.py`, `test_importers.py`, `test_formats.py`, `test_sync.py`, `test_midi.py`; aiuti comuni in `helpers.py`) + PDF di esempio rigenerati in `examples-pdf/`. Se cambia qualcosa che
+  `test_library.py`, `test_editor.py`, `test_importers.py`, `test_formats.py`, `test_sync.py`, `test_midi.py`, `test_setlist.py`, `test_busy.py`, `test_report.py`; aiuti comuni in `helpers.py`) + PDF di esempio rigenerati in `examples-pdf/`. Se cambia qualcosa che
   l'utente vede, aggiorna anche la documentazione del sito (solo per gli utenti finali: i dettagli per sviluppatori vanno nel README o
   nel repository, SPEC §8.3c) (`site/it/` **e** `site/en/`) e rigenera `docs/` con
   `python tools/build_site.py`.

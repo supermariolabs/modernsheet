@@ -1,0 +1,565 @@
+"""Setlists in the app (SPEC §8.2d), a part of main.App: the "Setlist" folder of the library, the screen of a setlist (its
+songs on the left, the selected one's sheet on the right, in the key of the setlist) and the live mode: full screen, one page
+at a time, from the last page of a song straight to the next one, whose name is always at the top. The songs are never
+changed; the file is written by modernsheet/setlist.py."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import flet as ft
+import flet.canvas as cv
+
+from modernsheet import library, report, setlist
+from modernsheet import ui_icons as ic
+from modernsheet.flet_view import page_shapes
+from modernsheet.fonts import registry
+from modernsheet.i18n import tr, tr_count
+from modernsheet.theory import pretty_chord
+
+COLOR = "#AD1457"                # dark magenta: folders are amber, examples purple, songs blue or green
+BG = "#FCE4EC"
+LIST_W = 400                     # the songs' column of the setlist screen
+STRIP_H = 34                     # the line at the top of the live mode
+SYNC_AFTER = 3                   # seconds without changes before a setlist is synced
+
+
+def offset_label(semis: int) -> str:
+    return f"{semis:+d}".replace("-", "−")
+
+
+@dataclass
+class Live:
+    """A setlist being played: the songs there are (their places in the setlist), and where we are."""
+    places: list[int]
+    at: int
+    ready: dict[int, asyncio.Task] = field(default_factory=dict)     # songs laid out in advance, by position in `places`
+    busy: bool = False
+
+
+class Setlists:
+    def init_setlists(self):
+        self.sl: setlist.Setlist | None = None               # the setlist on the screen (also behind one of its songs)
+        self.sl_at = 0                                       # its selected song
+        self.live: Live | None = None
+        self._sl_preview = self._sl_sync = 0
+        self.wakelock = ft.Wakelock()
+
+    # ================================================================ the folder in the library
+    @property
+    def setlists_home(self) -> Path:
+        """The "Setlist" folder of the library screen: not the real one, which holds the files."""
+        return self.root / ".setlists"
+
+    def at_setlists(self) -> bool:
+        return self.root is not None and self.cwd == self.setlists_home
+
+    def only_setlists(self, folder: library.Folder) -> bool:
+        """The real folder of the files: not shown among the others, unless it holds songs too."""
+        return folder.path == self.root / setlist.FOLDER and not folder.count()
+
+    def setlists_card(self) -> ft.Control:
+        return self.special_card("list-music", tr("sl.folder"), tr_count(len(setlist.load_all(self.root)), "setlists"), COLOR, BG,
+                                 tr("sl.folder_tip"), lambda e: self.go(self.setlists_home))
+
+    def setlists_tile(self) -> ft.Control:
+        return ft.ListTile(
+            leading=ic.icon("list-music", 22, COLOR), title=ft.Text(tr("sl.folder")),
+            subtitle=ft.Text(tr_count(len(setlist.load_all(self.root)), "setlists")), trailing=ic.icon("chevron-right"),
+            tooltip=tr("sl.folder_tip"), on_click=lambda e: self.go(self.setlists_home))
+
+    @staticmethod
+    def special_card(icon: str, title: str, sub: str, color: str, bg: str, tip: str, on_click, menu=None) -> ft.Control:
+        return ft.Card(
+            elevation=0, margin=0, bgcolor=bg, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            content=ft.Stack(controls=[
+                ft.Container(
+                    padding=ft.Padding.only(left=14, right=14, top=12, bottom=12), ink=True, on_click=on_click, expand=True,
+                    tooltip=tip, content=ft.Column(spacing=5, controls=[
+                        ic.icon(icon, 30, color),
+                        ft.Container(ft.Text(title, size=16, weight=ft.FontWeight.W_600, max_lines=2,
+                                             overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
+                        ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])),
+                *([ft.Container(menu, right=0, top=0)] if menu else [])]))
+
+    def setlist_items(self, cards: bool) -> list[ft.Control]:
+        """The setlists, as cards or as a list."""
+        lists = setlist.load_all(self.root)
+
+        def sub(s: setlist.Setlist) -> str:
+            lost = sum(1 for e in s.entries if not setlist.song_path(self.root, e))
+            return " · ".join([x for x in (s.date, tr_count(len(s.entries), "songs"),
+                                           tr("sl.lost_count", n=lost) if lost else "") if x])
+        if cards:
+            return [self.special_card("list-music", s.name, sub(s), COLOR, BG, s.name, lambda e, s=s: self.show_setlist(s),
+                                      self.setlist_menu(s)) for s in lists]
+        return [ft.ListTile(leading=ic.icon("list-music", 22, COLOR), title=ft.Text(s.name), subtitle=ft.Text(sub(s)),
+                            trailing=self.setlist_menu(s), on_click=lambda e, s=s: self.show_setlist(s)) for s in lists]
+
+    def setlist_menu(self, s: setlist.Setlist) -> ft.Control:
+        def item(icon: str, key: str, action, color=ic.COLOR):
+            return ft.PopupMenuItem(content=ft.Text(tr(key)), icon=ic.icon(icon, ic.SMALL + 2, color),
+                                    on_click=lambda e: self.run(action(s)))
+        return ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical"), tooltip=tr("sl.actions"), items=[
+            item("pencil-line", "sl.edit", self.edit_setlist), item("copy-plus", "sl.duplicate", self.duplicate_setlist),
+            ft.PopupMenuItem(), item("trash-2", "ed.delete_confirm", self.delete_setlist, ft.Colors.ERROR)])
+
+    async def setlist_form(self, title: str, name: str = "", date: str | None = "", ok: str = "lib.create") -> tuple[str, str] | None:
+        """Name and date of a setlist; `date` None: the name alone."""
+        f_name = ft.TextField(label=tr("sl.name"), value=name, autofocus=True)
+        f_date = ft.TextField(label=tr("sl.date"), value=date or "", hint_text="2026-12-13")
+        choice = await self.ask(title, ft.Column(tight=True, spacing=12, controls=[f_name] + ([f_date] if date is not None else [])),
+                                [(tr("cancel"), None), (tr(ok), "ok")])
+        if choice != "ok" or not (f_name.value or "").strip():
+            return None
+        return f_name.value.strip(), (f_date.value or "").strip()
+
+    async def new_setlist(self, e=None):
+        got = await self.setlist_form(tr("sl.new"))
+        if not got:
+            return
+        try:
+            s = setlist.create(self.root, *got)
+        except OSError as err:
+            self.toast(tr("sl.failed", err=err))
+            return
+        self.show_setlist(s)
+        await self.pick_songs()
+
+    def setlists_changed(self):
+        if self.screen == "setlist":
+            self.draw_setlist()
+        else:
+            self.draw_library()
+        self.run(self.sync_now())
+
+    async def edit_setlist(self, s: setlist.Setlist):
+        got = await self.setlist_form(tr("sl.edit"), s.name, s.date, "save")
+        if not got:
+            return
+        try:
+            name, s.date = got
+            if name != s.name:
+                setlist.rename(self.root, s, name)
+            else:
+                setlist.save(s)
+        except OSError as err:
+            self.toast(tr("sl.failed", err=err))
+        self.setlists_changed()
+
+    async def duplicate_setlist(self, s: setlist.Setlist):
+        got = await self.setlist_form(tr("sl.duplicate"), tr("sl.copy_of", name=s.name), None)
+        if not got:
+            return
+        try:
+            new = setlist.duplicate(self.root, s, got[0])
+        except OSError as err:
+            self.toast(tr("sl.failed", err=err))
+            return
+        if self.screen == "setlist":
+            self.show_setlist(new)
+        else:
+            self.draw_library()
+        self.run(self.sync_now())
+
+    async def delete_setlist(self, s: setlist.Setlist):
+        synced = self.sync_state() is not None
+        if await self.ask(tr("sl.delete_title", name=s.name), ft.Column(tight=True, spacing=6, controls=[
+                ft.Text(tr("sl.delete_text")), ft.Text(tr("ed.delete_synced") if synced else tr("ed.delete_final"))]),
+                [(tr("cancel"), None), (tr("ed.delete_confirm"), "delete")], danger=True) != "delete":
+            return
+        try:
+            if synced:                           # to the sync's trash, like the songs
+                library.to_trash(s.path, self.root, self.sync_state() / "trash")
+            else:
+                s.path.unlink(missing_ok=True)
+        except OSError as err:
+            self.toast(tr("ed.delete_failed", err=err))
+            return
+        if self.screen == "setlist":
+            self.leave_setlist()
+        else:
+            self.draw_library()
+        self.toast(tr("ed.deleted", name=s.name))
+        self.run(self.sync_now())
+
+    # ================================================================ the screen of a setlist
+    def build_setlist_screen(self):
+        self.sl_title = ft.Text("", size=18, weight=ft.FontWeight.W_600, no_wrap=True)
+        self.sl_menu_box = ft.Container()
+        self.sl_start = ft.FilledButton(tr("sl.start"), icon=ic.icon("play", ic.SMALL + 2, ft.Colors.WHITE), tooltip=tr("sl.start_tip"),
+                                        on_click=self.start_live, style=ft.ButtonStyle(bgcolor=COLOR, color=ft.Colors.WHITE))
+        self.sl_appbar = ft.AppBar(
+            leading=ic.button("arrow-left", tr("sl.folder"), lambda e: self.leave_setlist()), title=self.sl_title,
+            actions=[self.sl_start, self.sl_menu_box, ft.Container(width=8)])
+        self.sl_rows = ft.ReorderableListView(expand=True, show_default_drag_handles=False, on_reorder=self.on_sl_reorder,
+                                              padding=ft.Padding.only(bottom=12))
+        self.sl_pages = ft.ListView(expand=True, spacing=14, padding=ft.Padding.all(16))
+        self.sl_body = ft.Row(expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH, controls=[
+            ft.Container(width=LIST_W, bgcolor=ft.Colors.WHITE, content=ft.Column(spacing=0, controls=[
+                self.sl_rows,
+                ft.Container(ft.FilledTonalButton(tr("sl.add_songs"), icon=ic.icon("plus", ic.SMALL + 2), on_click=self.pick_songs),
+                             padding=ft.Padding.all(12))])),
+            ft.VerticalDivider(width=1), self.sl_pages])
+
+    def show_setlist(self, s: setlist.Setlist | None, at: int = 0):
+        try:
+            self.sl = setlist.load(s.path)                   # as it is now on the disk
+        except (OSError, UnicodeDecodeError) as err:
+            self.toast(tr("sl.failed", err=err))
+            self.leave_setlist()
+            return
+        self.screen, self.sl_at = "setlist", at
+        self.report_btn.visible = self.report_on
+        self.tree = self.read_tree(self.root)
+        self.page.appbar, self.page.floating_action_button = self.sl_appbar, None
+        self.page.controls = [ft.SafeArea(expand=True, content=self.sl_body)]
+        self.draw_setlist()
+
+    def leave_setlist(self):
+        self.sl = None
+        self.cwd = self.setlists_home
+        self.show_library()
+
+    def reload_setlist(self):
+        """After a sync: the setlist or its songs may have changed."""
+        if self.sl.path.is_file():
+            self.show_setlist(self.sl, self.sl_at)
+        else:
+            self.leave_setlist()
+
+    def sl_song(self, e: setlist.Entry) -> library.SongFile | None:
+        """What the library knows of an entry's song; None if the file is not there."""
+        path = setlist.song_path(self.root, e)
+        return self.sl_songs.get(path) or library.read_info(path) if path else None
+
+    def draw_setlist(self, preview: bool = True):
+        if self.screen != "setlist":
+            return
+        self.sl_songs = {x.path: x for x in self.tree.walk()}
+        self.sl_at = max(0, min(self.sl_at, len(self.sl.entries) - 1))
+        self.sl_title.value = self.sl.name
+        self.sl_menu_box.content = self.setlist_menu(self.sl)
+        self.sl_rows.controls = [self.setlist_row(i, e) for i, e in enumerate(self.sl.entries)]
+        self.sl_start.disabled = not any(setlist.song_path(self.root, e) for e in self.sl.entries)
+        self.page.update()
+        if preview:
+            self.run(self.preview_song())
+
+    def setlist_row(self, i: int, e: setlist.Entry) -> ft.Control:
+        song = self.sl_song(e)
+        one_line = dict(max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
+
+        def item(icon: str, key: str, action, color=ic.COLOR):
+            return ft.PopupMenuItem(content=ft.Text(tr(key)), icon=ic.icon(icon, ic.SMALL + 2, color),
+                                    on_click=lambda ev: self.run(action(i)))
+        menu = [item("trash-2", "sl.remove", self.remove_entry, ft.Colors.ERROR)]
+        if song:
+            menu = [item("eye", "sl.open_song", self.open_entry), item("pencil", "sl.note", self.note_entry)] + menu
+            text = [ft.Text(song.title, weight=ft.FontWeight.W_600, **one_line)]
+            if e.note or song.artist:
+                text.append(ft.Text(e.note or song.artist, size=12, italic=bool(e.note), **one_line,
+                                    color=ft.Colors.BLUE_GREY_700 if e.note else ft.Colors.BLUE_GREY_500))
+            key = setlist.played_key(song.key, e.key)
+            right = [
+                ic.button("minus", tr("ed.semitone_down"), lambda ev: self.step_entry(i, -1), size=14),
+                self.key_label(song, e, key),
+                ic.button("plus", tr("ed.semitone_up"), lambda ev: self.step_entry(i, 1), size=14)]
+        else:                                                # red and struck through, and said in words too
+            menu = [item("refresh-cw", "sl.relink", self.relink_entry)] + menu
+            red = ft.Colors.RED_700
+            text = [ft.Text(Path(e.song).stem, color=red, style=ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH), **one_line),
+                    ft.Row(spacing=5, controls=[ic.icon("x", 13, red), ft.Text(tr("sl.not_found"), size=12, color=red)])]
+            right = []
+        return ft.Container(
+            # the key is the entry's, not the place's: with the same keys in the same places Flet would change the rows where
+            # they are, and the list, which the drag had already reordered on the screen, would look as before
+            key=f"sl{id(e)}", ink=True, on_click=lambda ev: self.select_entry(i), bgcolor=BG if i == self.sl_at else None,
+            padding=ft.Padding.only(left=4, top=5, bottom=5), tooltip=e.song,
+            border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.BLUE_GREY_50)),
+            content=ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ft.ReorderableDragHandle(mouse_cursor=ft.MouseCursor.GRAB, content=ft.Container(
+                    ic.icon("grip-vertical", 18, ft.Colors.BLUE_GREY_300), padding=ft.Padding.all(6))),
+                ft.Text(str(i + 1), width=24, size=13, color=ft.Colors.BLUE_GREY_500),
+                ft.Column(text, spacing=1, expand=True), *right,
+                ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical", 18), tooltip=tr("lib.song_actions"), items=menu)]))
+
+    @staticmethod
+    def key_label(song: library.SongFile, e: setlist.Entry, key: str) -> ft.Control:
+        """The key of the setlist; if it is not the song's, with a small badge on its corner: the semitones between the two."""
+        semis = setlist.semitones(song.key, e.key)
+        label = ft.Container(width=38, height=30, alignment=ft.Alignment.CENTER, tooltip=tr("sl.key_tip", own=song.key or "—"),
+                             content=ft.Text(pretty_chord(key) if key else "—", size=13, weight=ft.FontWeight.W_700 if semis else None,
+                                             color=COLOR if semis else ft.Colors.BLUE_GREY_700))
+        if not semis or not song.key:             # a song without a key already shows "+2" in place of it
+            return label
+        return ft.Stack(width=38, height=36, controls=[
+            ft.Container(label, left=0, bottom=0),
+            ft.Container(
+                ft.Text(offset_label(semis), size=9, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE),
+                right=0, top=0, bgcolor=COLOR, border_radius=7, padding=ft.Padding.symmetric(horizontal=4, vertical=0))])
+
+    def save_setlist(self, preview: bool = True):
+        """Every change is written at once; the sync waits for a pause."""
+        try:
+            setlist.save(self.sl)
+        except OSError as err:
+            self.toast(tr("sl.failed", err=err))
+        self.draw_setlist(preview)
+        self._sl_sync += 1
+        self.run(self.sync_after_pause(self._sl_sync), background=True)
+
+    async def sync_after_pause(self, ticket: int):
+        await asyncio.sleep(SYNC_AFTER)
+        if ticket == self._sl_sync:
+            await self.sync_now()
+
+    def select_entry(self, i: int):
+        self.sl_at = i
+        self.draw_setlist()
+
+    def on_sl_reorder(self, e: ft.OnReorderEvent):
+        if e.old_index is None or e.new_index is None or e.old_index == e.new_index:
+            return
+        selected = self.sl.entries[self.sl_at]
+        self.sl.entries.insert(e.new_index, self.sl.entries.pop(e.old_index))
+        self.sl_at = next(i for i, x in enumerate(self.sl.entries) if x is selected)
+        self.save_setlist(preview=False)
+
+    def step_entry(self, i: int, d: int):
+        e = self.sl.entries[i]
+        song = self.sl_song(e)
+        e.key, self.sl_at = setlist.step(song.key if song else "", e.key, d), i
+        self.save_setlist()
+
+    async def remove_entry(self, i: int):
+        del self.sl.entries[i]
+        self.sl_at -= i < self.sl_at
+        self.save_setlist()
+
+    async def open_entry(self, i: int):
+        path = setlist.song_path(self.root, self.sl.entries[i])
+        self.sl_at = i
+        if path:
+            self.open_song(path)                             # "back" returns to the setlist
+
+    async def note_entry(self, i: int):
+        e = self.sl.entries[i]
+        text = ft.TextField(label=tr("sl.note"), value=e.note, autofocus=True)
+        if await self.ask(tr("sl.note"), text, [(tr("cancel"), None), (tr("save"), "ok")]) == "ok":
+            e.note = (text.value or "").strip()
+            self.save_setlist(preview=False)
+
+    async def relink_entry(self, i: int):
+        """Another song for a missing one: key and note stay."""
+        got = await self.song_picker(tr("sl.relink_title", name=Path(self.sl.entries[i].song).stem), many=False)
+        if got:
+            self.sl.entries[i].song, self.sl_at = got[0], i
+            self.save_setlist()
+
+    async def pick_songs(self, e=None):
+        got = await self.song_picker(tr("sl.add_songs"), many=True)
+        if got:
+            self.insert_songs(got)
+
+    def insert_songs(self, songs: list[str]):
+        """Right after the selected song; the last one added is selected, so that the next ones go on from there."""
+        at = self.sl_at + 1 if self.sl.entries else 0
+        self.sl.entries[at:at] = [setlist.Entry(x) for x in songs]
+        self.sl_at = at + len(songs) - 1
+        self.save_setlist()
+
+    async def song_picker(self, title: str, many: bool) -> list[str]:
+        """Songs of the library, found by typing: several, in the order they are ticked, or one."""
+        songs = library.sort_songs(list(self.tree.walk()))
+        chosen: list[str] = []
+        count = ft.Text("", size=13, color=ft.Colors.BLUE_GREY_700)
+        results = ft.ListView(expand=True, spacing=0)
+
+        def tick(rel: str, on: bool):
+            if not many:
+                chosen.clear()
+            if on:
+                chosen.append(rel)
+            elif rel in chosen:
+                chosen.remove(rel)
+            fill()
+
+        def fill(e=None):
+            found = library.search(self.tree, search.value) if (search.value or "").strip() else songs
+            found = library.sort_songs(found)
+            results.controls = [ft.Checkbox(
+                value=self.rel(s.path) in chosen, on_change=lambda ev, r=self.rel(s.path): tick(r, ev.control.value),
+                label=" · ".join(x for x in (s.title, s.artist, pretty_chord(s.key) if s.key else "") if x)) for s in found[:100]]
+            count.value = " · ".join([tr("sl.chosen", n=len(chosen))] + ([tr("sl.more", n=len(found) - 100)] if len(found) > 100 else []))
+            self.page.update()
+        search = ft.TextField(hint_text=tr("lib.search_hint"), dense=True, autofocus=True, on_change=fill)
+        fill()
+        choice = await self.ask(title, ft.Container(width=480, height=460, content=ft.Column(
+            spacing=10, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[search, results, count])),
+                                [(tr("cancel"), None), (tr("sl.add") if many else tr("sl.relink"), "ok")])
+        return chosen if choice == "ok" else []
+
+    # ---- the sheet on the right
+    def lay_out(self, e: setlist.Entry):
+        """(path, text, semitones, options, what App.build returns) of an entry, for a thread: ready to be shown."""
+        path = setlist.song_path(self.root, e)
+        text = path.read_text(encoding="utf-8")
+        semis = setlist.semitones(library.read_info(path).key, e.key)
+        opts = self.settings.layout_options()
+        return path, text, semis, opts, self.build(text, semis, opts, path.parent)
+
+    async def preview_song(self):
+        self._sl_preview += 1
+        ticket = self._sl_preview
+        e = self.sl.entries[self.sl_at] if self.sl.entries else None
+        if e is None or not setlist.song_path(self.root, e):
+            self.sl_pages.controls = [ft.Container(padding=ft.Padding.all(24), content=ft.Text(
+                tr("sl.missing_help") if e else tr("sl.empty"), color=ft.Colors.BLUE_GREY_600))]
+        else:
+            try:
+                *_, (dl, _, _, _) = await asyncio.to_thread(self.lay_out, e)
+                if ticket != self._sl_preview or self.screen != "setlist":
+                    return
+                pw, ph = dl.page_size
+                scale = max(0.3, min(1.6, ((self.page.width or 1000) - LIST_W - 2 * 16 - 8) / pw))
+                metrics = registry(self.settings.theme)
+                self.sl_pages.controls = [ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[ft.Container(
+                    width=pw * scale, height=ph * scale, bgcolor=ft.Colors.WHITE,
+                    shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.25, ft.Colors.BLACK)),
+                    content=cv.Canvas(shapes=page_shapes(dl, n, metrics, scale), width=pw * scale, height=ph * scale))])
+                    for n in range(len(dl.pages))]
+            except Exception as err:                         # noqa: BLE001 — a song that cannot be drawn must not block the list
+                report.remember(err)
+                self.sl_pages.controls = [ft.Text(tr("ed.engine_error", err=err), color=ft.Colors.RED_900)]
+        self.page.update()
+
+    # ================================================================ live
+    async def start_live(self, e=None):
+        """Full screen from the selected song (or the first there is after it)."""
+        places = [i for i, x in enumerate(self.sl.entries) if setlist.song_path(self.root, x)]
+        lost = len(self.sl.entries) - len(places)
+        if not places:
+            return
+        if lost and await self.ask(tr("sl.start"), ft.Text(tr("sl.start_lost", n=lost)),
+                                   [(tr("cancel"), None), (tr("sl.start"), "ok")]) != "ok":
+            return
+        self.live = Live(places, next((n for n, i in enumerate(places) if i >= self.sl_at), 0))
+        with contextlib.suppress(Exception):                 # not on every system: the show goes on
+            await self.wakelock.enable()
+        await self.show_live(self.live.at, first=True)
+
+    def live_strip(self) -> ft.Control:
+        """Where we are and what comes next, above the sheet (never over it); a tap opens the list."""
+        self.strip_text = ft.Text("", size=14, weight=ft.FontWeight.W_600, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
+        return ft.Container(
+            height=STRIP_H, bgcolor=BG, padding=ft.Padding.only(left=14, right=4), ink=True, tooltip=tr("sl.jump"),
+            on_click=self.jump_live, content=ft.Row(vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("list-music", 18, COLOR), self.strip_text,
+                ic.button("x", tr("sl.stop"), lambda e: self.set_fullscreen(False), size=18)]))
+
+    def strip_label(self) -> str:
+        live = self.live
+        where = f"{live.at + 1}/{len(live.places)}"
+        now = self.sl.entries[live.places[live.at]]
+        song = self.sl_song(now)
+        semis = setlist.semitones(song.key, now.key) if song else 0
+        if semis:                                            # the song being played, if it is not in its own key
+            where += f" · {offset_label(semis)}"
+        if live.at + 1 == len(live.places):
+            return f"{where} · {tr('sl.last')}"
+        e = self.sl.entries[live.places[live.at + 1]]
+        song = self.sl_song(e)
+        key = self.key_and_offset(song, e)
+        return f"{where} · {tr('sl.next')}: {song.title if song else Path(e.song).stem}" + (f" ({key})" if key else "")
+
+    @staticmethod
+    def key_and_offset(song: library.SongFile | None, e: setlist.Entry) -> str:
+        """"A, +2": the key of the setlist and how far it is from the song's; "+2" alone for a song without a key."""
+        key = setlist.played_key(song.key, e.key) if song else ""
+        semis = setlist.semitones(song.key, e.key) if song else 0
+        return pretty_chord(key) + (f", {offset_label(semis)}" if semis and song.key else "") if key else ""
+
+    def prepare_live(self, n: int) -> asyncio.Task:
+        """Lay out the n-th song in a thread (once)."""
+        live = self.live
+        if n not in live.ready:
+            task = asyncio.ensure_future(asyncio.to_thread(self.lay_out, self.sl.entries[live.places[n]]))
+            task.add_done_callback(lambda t: t.cancelled() or t.exception())       # reported when it is shown
+            live.ready[n] = task
+        return live.ready[n]
+
+    async def show_live(self, n: int, last_page: bool = False, first: bool = False):
+        live = self.live
+        if live.busy:
+            return                                           # a second press while the song arrives
+        live.busy = True
+        try:
+            path, text, semis, opts, built = await self.prepare_live(n)
+        except Exception as err:                             # noqa: BLE001 — stay on the song we are on
+            report.remember(err)
+            live.ready.pop(n, None)
+            self.toast(tr("sl.song_failed", name=Path(self.sl.entries[live.places[n]].song).stem))
+            if first:
+                await self.end_live()
+            return
+        finally:
+            live.busy = False
+        if self.live is not live:
+            return                                           # stopped meanwhile
+        live.at = n
+        self.open_live_song(path, text, semis, opts, built)
+        self.current_page = len(self.dl.pages) - 1 if last_page else 0
+        if first:
+            self.screen = "editor"
+            self.set_fullscreen(True)
+        else:
+            self.strip_text.value = self.strip_label()
+            self.draw()
+        for k in [k for k in live.ready if abs(k - n) > 1]:
+            del live.ready[k]
+        for k in (n + 1, n - 1):                             # the next one is ready before it is needed
+            if 0 <= k < len(live.places):
+                self.prepare_live(k)
+        if self.song_midi and (self.settings.midi_port or self.settings.midi_aliases):
+            self.run(self.send_midi(auto=True), background=True)       # now that it is the song being played
+
+    async def live_turn(self, d: int):
+        """A page on or back; past the last page, the next song; before the first, the end of the previous one."""
+        at = self.current_page + d
+        if 0 <= at < len(self.dl.pages):
+            self.current_page = at
+            self.draw_single()
+            self.page.update()
+        elif 0 <= self.live.at + d < len(self.live.places):
+            await self.show_live(self.live.at + d, last_page=d < 0)
+
+    async def jump_live(self, e=None):
+        """Another song of the setlist, without leaving the full screen."""
+        live = self.live
+
+        def go(n: int):
+            self.page.pop_dialog()
+            self.run(self.show_live(n))
+        rows = []
+        for n, i in enumerate(live.places):
+            x = self.sl.entries[i]
+            song = self.sl_song(x)
+            key = self.key_and_offset(song, x)
+            rows.append(ft.ListTile(
+                title=ft.Text(f"{n + 1}. {song.title if song else Path(x.song).stem}",
+                              weight=ft.FontWeight.W_700 if n == live.at else None),
+                trailing=ft.Text(key) if key else None, dense=True, bgcolor=BG if n == live.at else None,
+                on_click=lambda ev, n=n: go(n)))
+        self.page.show_dialog(ft.AlertDialog(
+            title=ft.Text(self.sl.name), content=ft.Container(width=420, height=460, content=ft.ListView(rows, spacing=0)),
+            actions=[ft.TextButton(tr("close"), on_click=lambda ev: self.page.pop_dialog())]))
+
+    async def end_live(self):
+        """Back to the setlist, on the song that was playing."""
+        live, self.live = self.live, None
+        with contextlib.suppress(Exception):
+            await self.wakelock.disable()
+        self.show_setlist(self.sl, live.places[live.at])

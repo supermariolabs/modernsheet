@@ -22,6 +22,7 @@ from pathlib import Path
 
 from .formats import FORMAT_LINE_RE, VALUE_RE
 from .formats.v1 import add_tags, escape_line, format_stamp, parse_stamp, unescape
+from . import setlist
 from .i18n import tr
 from .parser import CURRENT, DIRECTIVE_LINE_RE, split_directive
 from .theory import KEY_RE, PITCH
@@ -479,16 +480,21 @@ def delete_song(path: Path, root: Path | None = None, trash: Path | None = None,
         if trash is None:
             file.unlink()
             continue
-        rel = file.relative_to(base) if file.is_relative_to(base) else Path(file.name)
-        dest = trash / (today or time.strftime("%Y-%m-%d")) / rel
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        n = 2
-        while dest.exists():
-            dest = dest.with_name(f"{file.stem} {n}{file.suffix}")
-            n += 1
-        shutil.move(str(file), dest)
-        moved.append(dest)
+        moved.append(to_trash(file, base, trash, today))
     return moved
+
+
+def to_trash(file: Path, base: Path, trash: Path, today: str | None = None) -> Path:
+    """Move a file to `trash/<date>/<path in base>`, never over another one; returns where it is."""
+    rel = file.relative_to(base) if file.is_relative_to(base) else Path(file.name)
+    dest = trash / (today or time.strftime("%Y-%m-%d")) / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    n = 2
+    while dest.exists():
+        dest = dest.with_name(f"{file.stem} {n}{file.suffix}")
+        n += 1
+    shutil.move(str(file), dest)
+    return dest
 
 
 def new_folder_path(parent: Path, name: str) -> Path:
@@ -527,8 +533,9 @@ def outside_refs(root: Path, folder: Path) -> list[tuple[Path, str]]:
 
 @dataclass
 class RenameResult:
-    path: Path                      # the folder's new path
+    path: Path                      # the new path of the folder or song
     updated: list[Path]             # songs elsewhere whose MusicXML references were rewritten
+    setlists: list[str] = field(default_factory=list)       # names of the setlists that followed it
 
 
 def rename_folder(folder: Path, new_name: str, root: Path) -> RenameResult:
@@ -575,7 +582,77 @@ def rename_folder(folder: Path, new_name: str, root: Path) -> RenameResult:
                 lines[i] = f"{indent}{{musicxml: {mapping[file.strip()]}{' |' + opts if bar else ''}}}"
         song.write_text("\n".join(lines), encoding="utf-8")
         updated.append(song)
-    return RenameResult(new, updated)
+    return RenameResult(new, updated, setlist.retarget(root, folder.relative_to(root).as_posix(), new.relative_to(root).as_posix()))
+
+
+def _relocate(path: Path, new: Path, text: str, root: Path) -> RenameResult:
+    """Put a song (its text, maybe changed) at `new` and take the old file away; the setlists follow. Never overwrites."""
+    if new != path and new.exists() and not os.path.samefile(new, path):
+        raise ValueError(f"'{new.name}' already exists")
+    if new == path:
+        path.write_text(text, encoding="utf-8")
+        return RenameResult(path, [])
+    tmp = new.with_name(f".move-{os.getpid()}-{new.name}")       # also for a change of case only (see rename_folder)
+    tmp.write_text(text, encoding="utf-8")
+    if new.exists():                      # the same file, another case
+        path.unlink()
+        tmp.rename(new)
+    else:                                 # the new one first: an interruption leaves two copies, never none
+        tmp.rename(new)
+        path.unlink()
+    return RenameResult(new, [], setlist.retarget(root, path.relative_to(root).as_posix(), new.relative_to(root).as_posix()))
+
+
+def set_title(text: str, title: str) -> str:
+    """The source with another {title}: in its place, or after {format} if it had none."""
+    line = f"{{title: {title}}}"
+    lines = text.split("\n")
+    for i, old in enumerate(lines):
+        m = DIRECTIVE_LINE_RE.match(old.strip())
+        if m and split_directive(m.group(1))[0] == "title":
+            lines[i] = line
+            return "\n".join(lines)
+    at = next((i + 1 for i, x in enumerate(lines) if FORMAT_LINE_RE.match(x.strip())), 0)
+    lines.insert(at, line)
+    return "\n".join(lines)
+
+
+def rename_song(path: Path, title: str, file_name: str, root: Path) -> RenameResult:
+    """Give a song of the library another title and file name (without extension). ValueError if blank or already used."""
+    title = re.sub(r"[{}\s]+", " ", title).strip()
+    stem = file_name[:-len(EXT)] if file_name.lower().endswith(EXT) else file_name
+    stem = safe_filename(stem).lstrip(".") if stem.strip(" .") else ""
+    if not title or not stem:
+        raise ValueError("empty name")
+    text = path.read_text(encoding="utf-8")
+    return _relocate(path, path.with_name(stem + EXT), text if read_title(path) == title else set_title(text, title), root)
+
+
+def move_song(path: Path, folder: Path, root: Path) -> RenameResult:
+    """Move a song to another folder of the library. The MusicXML files it cites stay where they are: only the references
+    are rewritten, so it still finds them. ValueError if the folder has a song of that name."""
+    text = path.read_text(encoding="utf-8")
+    if folder == path.parent:
+        return RenameResult(path, [])
+    mapping = {ref: Path(os.path.relpath(os.path.normpath(path.parent / ref), folder)).as_posix() for ref in musicxml_refs(text)
+               if not Path(ref).is_absolute()}
+    return _relocate(path, folder / path.name, rewrite_musicxml_refs(text, mapping), root)
+
+
+def delete_folder(folder: Path, root: Path, trash: Path | None = None, today: str | None = None) -> None:
+    """Delete a folder of the library and all it holds; with `trash` (a synced library) its files go there, as for a song."""
+    folder, root = Path(os.path.normpath(folder)), Path(os.path.normpath(root))
+    if folder == root or not folder.is_relative_to(root):
+        raise ValueError("the main folder of the library cannot be deleted")
+    if trash is not None:
+        dest = trash / (today or time.strftime("%Y-%m-%d")) / folder.relative_to(root)
+        base, n = dest, 2
+        while dest.exists():
+            dest, n = base.with_name(f"{base.name} {n}"), n + 1
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(folder), dest)
+    else:
+        shutil.rmtree(folder)
 
 
 @dataclass
@@ -633,7 +710,7 @@ def rewrite_musicxml_refs(text: str, mapping: dict[str, str]) -> str:
 
 # ---- .zip archives (SPEC §8.6): a song with its MusicXML files, or the whole library, in one file that
 # goes in and out of the app through the system dialogs (iPad/Android have no shared folders)
-LIBRARY_EXTENSIONS = (".chs", ".musicxml", ".xml", ".mxl")     # files of a library (as synced, sync.py)
+LIBRARY_EXTENSIONS = (".chs", ".musicxml", ".xml", ".mxl", ".setlist")     # files of a library (as synced, sync.py)
 ZIP_MAX_FILES = 5000
 ZIP_MAX_BYTES = 200 * 1024 * 1024          # uncompressed: a "zip bomb" is refused before anything is written
 
@@ -716,10 +793,11 @@ def _zip_members(z: zipfile.ZipFile) -> tuple[list[tuple[zipfile.ZipInfo, str]],
     return keep, skipped
 
 
-def import_zip(dest: Path, data: bytes, name: str = "") -> ZipImport:
+def import_zip(dest: Path, data: bytes, name: str = "", root: Path | None = None) -> ZipImport:
     """Import a .zip into the library folder `dest`, never overwriting. One song: like import_song (free
     name, its MusicXML from the archive copied next to it). Several songs (e.g. an exported library): a
-    new folder named after the archive, with the archive's folders inside. Raises BadZip."""
+    new folder named after the archive, with the archive's folders inside; its setlists go with those of the
+    library (`root`), pointing to the songs where they are now. Raises BadZip."""
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
     except zipfile.BadZipFile as err:
@@ -744,6 +822,15 @@ def import_zip(dest: Path, data: bytes, name: str = "") -> ZipImport:
         folder = new_folder_path(dest, Path(name).stem if name else "")
         written = []
         for info, rel in members:
+            if rel.lower().endswith(setlist.EXT):
+                if root is not None:
+                    s = setlist.parse(z.read(info).decode("utf-8", "replace"))
+                    s.name = s.name or Path(rel).stem
+                    for e in s.entries:
+                        e.song = f"{folder.relative_to(root).as_posix()}/{e.song}"
+                    s.path = setlist.free_path(root, s.name)
+                    setlist.save(s)
+                continue
             target = folder / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(z.read(info))

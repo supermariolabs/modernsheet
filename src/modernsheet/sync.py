@@ -31,7 +31,7 @@ from typing import Protocol
 from .i18n import tr
 
 MANIFEST_VERSION = 1
-SYNCED_EXTENSIONS = (".chs", ".musicxml", ".xml", ".mxl")
+SYNCED_EXTENSIONS = (".chs", ".musicxml", ".xml", ".mxl", ".setlist")
 
 
 class RemoteChanged(Exception):

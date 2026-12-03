@@ -12,6 +12,27 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.65.0 — 3 December 2026 {#v0.65.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.65.0) · apps for macOS, Windows, Linux and Android
+
+**Setlists, for playing live**
+
+- The magenta **Setlists** folder holds the songs of a gig, in order: the list on the left, the sheet on the right. Reorder
+  by **dragging** ([guide](/en/guide/#setlists-playing-live)).
+- Every song has the **key of the gig**, with a badge that says how many semitones away it is. The song in the library does
+  not change, and can be in several setlists.
+- **Start** goes full screen, one page at a time, with the screen always on: the **next song** is always at the top, and
+  after the last page you go straight to it.
+- If a song's file is gone its row is red and struck through, and can be relinked.
+- Setlists are synced with the library: every device needs 0.65 to see them.
+
+**Library**
+
+- A **⋮** menu on songs: *Add to a setlist*, *Rename*, *Move*, *Delete*. Before deleting, the app says which setlists use
+  the song.
+- **Delete folder**, with the list of what it holds.
+
 ## 0.64.0 — 3 December 2026 {#v0.64.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.64.0) · apps for macOS, Windows, Linux and Android

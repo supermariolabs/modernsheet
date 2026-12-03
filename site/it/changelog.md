@@ -12,6 +12,27 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.65.0 — 3 dicembre 2026 {#v0.65.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.65.0) · app per macOS, Windows, Linux e Android
+
+**Setlist, per suonare dal vivo**
+
+- La cartella magenta **Setlist** raccoglie i brani di una serata, in ordine: elenco a sinistra, spartito a destra. Si
+  riordina **trascinando** ([guida](/it/guida/#setlist-suonare-dal-vivo)).
+- Ogni brano ha la **tonalità della serata**, con un bollino che dice i semitoni di differenza. Il brano nella libreria
+  non cambia e può stare in più setlist.
+- **Avvia** va a schermo intero, una pagina alla volta, con lo schermo sempre acceso: in alto c'è sempre il **prossimo
+  brano**, e dopo l'ultima pagina si passa direttamente a quello.
+- Se il file di un brano non c'è più, la riga è rossa e barrata e si può ricollegare.
+- Le setlist si sincronizzano con la libreria: per vederle serve la 0.65 su tutti i dispositivi.
+
+**Libreria**
+
+- Menu **⋮** sui brani: *Aggiungi a una setlist*, *Rinomina*, *Sposta*, *Elimina*. Prima di eliminare, l'app dice quali
+  setlist usano il brano.
+- **Elimina cartella**, con l'elenco di cosa contiene.
+
 ## 0.64.0 — 3 dicembre 2026 {#v0.64.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.64.0) · app per macOS, Windows, Linux e Android

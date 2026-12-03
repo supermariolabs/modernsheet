@@ -70,6 +70,7 @@ def test_library_row_fits_narrow_screens():
     import main
     app = object.__new__(main.App)
     app.folder_btn, app.folder_icon_btn, app.report_btn = NS(visible=True), NS(visible=False), NS(visible=True)
+    app.song_btn, app.setlist_btn, app.root, app.cwd = NS(visible=True), NS(visible=False), None, None
     for width, narrow in ((360, True), (1000, False), (None, False)):
         app.page = NS(width=width)
         app.place_actions()

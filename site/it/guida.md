@@ -20,7 +20,8 @@ La cartella viola **Esempi** contiene i brani di esempio dell'app, sempre aggior
 
 - **Card** con titolo, artista, tonalità, metro, BPM, tag, nome del file e date di creazione e modifica. Con l'icona a destra si passa alla vista a **elenco**.
 - **Ordinamento** per titolo, artista, tonalità, BPM, ultima modifica o data di creazione, crescente o decrescente, dal pulsante accanto alla ricerca. Per titolo e artista i brani sono **raggruppati per lettera** (A, B, C…).
-- **Cartelle**: *Nuova cartella* in basso a destra; il menu **⋮** di una cartella permette di **rinominarla** (i riferimenti ai MusicXML vengono aggiornati).
+- **Cartelle**: *Nuova cartella* in basso a destra; il menu **⋮** di una cartella permette di **rinominarla** (i riferimenti ai MusicXML vengono aggiornati) o di **eliminarla**.
+- **Menu ⋮ dei brani**: *Aggiungi a una setlist*, *Rinomina* (titolo e nome del file), *Sposta* in un'altra cartella, *Elimina*. Le setlist si aggiornano da sole.
 - **Brani con lo stesso titolo**: il dato che li distingue (data di modifica, di creazione o nome del file) è in arancione, e il più recente viene prima.
 
 ### La ricerca
@@ -46,6 +47,14 @@ Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con
 - **Pentagramma / Entrambi / Tablatura**: per chi suona la chitarra, le parti in notazione anche in **tablatura**, sotto il pentagramma o al suo posto (con il ritmo sotto i numeri). Corda e tasto li sceglie l'app, per restare in una posizione comoda; con `{capo}` i tasti partono dal capotasto. Dove serve si corregge nel brano: `{tab_position: 5}` (la mano attorno al 5° tasto), `~3` dopo una nota (quella corda), `{tuning: drop D}` (accordatura, anche basso e ukulele).
 - **Schermo intero** (l'icona con i quattro angoli): restano solo le pagine. Su telefono e tablet lo spartito si **ingrandisce con due dita**, e con un dito si sposta di lato. Nelle Impostazioni scegli il **cambio pagina**: **Continua** (le pagine scorrono) o **Singola pagina** (una pagina intera alla volta: un tocco nella metà alta dello schermo va alla precedente, nella metà bassa alla successiva). Per uscire c'è il pulsante in alto a destra, oppure il tasto **Esc**.
 - Le frecce, Pagina su/giù, lo spazio e le **pedaliere Bluetooth** girano le pagine.
+
+## Setlist: suonare dal vivo
+
+La cartella magenta **Setlist** raccoglie le sequenze di brani delle tue serate. Con **Nuova setlist** dai un nome e scegli i brani; con *Aggiungi brani* quelli nuovi entrano subito dopo il brano selezionato; dalla libreria puoi anche usare *Aggiungi a una setlist* nel menu ⋮ di un brano.
+
+- A sinistra c'è l'elenco, a destra lo spartito del brano selezionato. **Trascina** la maniglia per cambiare l'ordine e usa **− / +** per la **tonalità della serata**: il brano nella libreria non cambia, e può stare in più setlist in tonalità diverse.
+- Se il file di un brano non c'è più, la riga è **rossa e barrata**: dal menu ⋮ lo ricolleghi o lo togli.
+- **Avvia** va a schermo intero, una pagina alla volta, con lo schermo sempre acceso. In alto vedi sempre il **prossimo brano**: toccando la striscia passi a un altro. Dopo l'ultima pagina, tocco, tasti e pedaliera portano al brano successivo. ✕ o Esc riportano alla setlist.
 
 ## L'editor
 

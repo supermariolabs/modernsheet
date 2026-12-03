@@ -20,6 +20,7 @@ The purple **Examples** folder holds the app's example songs, always up to date:
 
 - **Cards** with title, artist, key, time, BPM, tags, file name and creation and modification dates. The icon on the right switches to the **list** view.
 - **Sorting** by title, artist, key, BPM, last modified or date created, ascending or descending, from the button next to the search. By title and artist the songs are **grouped by letter** (A, B, C…).
+- **The songs' ⋮ menu**: *Add to a setlist*, *Rename* (title and file name), *Move* to another folder, *Delete*. The setlists follow by themselves. A folder's ⋮ menu also **deletes** it.
 - **Folders**: *New folder* at the bottom right; the **⋮** menu of a folder **renames** it (references to MusicXML files are updated).
 - **Songs with the same title**: the detail that tells them apart (modification date, creation date or file name) is in orange, and the most recent comes first.
 
@@ -46,6 +47,14 @@ Tapping a card opens the song in **view mode**: just the sheet, with transpositi
 - **Staff / Both / Tab**: for guitar players, the notated parts also as **tablature**, under the staff or in its place (with the rhythm under the numbers). The app chooses string and fret to stay in a comfortable position; with `{capo}` frets start from the capo. Where needed, correct it in the song: `{tab_position: 5}` (the hand around the 5th fret), `~3` after a note (that string), `{tuning: drop D}` (tuning, also bass and ukulele).
 - **Full screen** (the icon with four corners): only the pages remain. On phones and tablets you can **zoom in with two fingers** and move sideways with one. In the Settings you choose the **page turning**: **Continuous** (the pages scroll) or **Single page** (one whole page at a time: a tap on the upper half of the screen goes to the previous one, on the lower half to the next). To leave, use the button at the top right or the **Esc** key.
 - Arrow keys, Page Up/Down, the space bar and **Bluetooth pedals** that send those keys turn the pages.
+
+## Setlists: playing live
+
+The magenta **Setlists** folder holds the running orders of your gigs. With **New setlist** you give a name and choose the songs; with *Add songs* the new ones go right after the selected song; from the library you can also use *Add to a setlist* in a song's ⋮ menu.
+
+- The list is on the left, the sheet of the selected song on the right. **Drag** the handle to change the order and use **− / +** for the **key of the gig**: the song in the library does not change, and can be in several setlists in different keys.
+- If a song's file is gone its row is **red and struck through**: from the ⋮ menu you relink it or remove it.
+- **Start** goes full screen, one page at a time, with the screen always on. The **next song** is always at the top: tap the strip to go to another one. After the last page, taps, keys and pedal lead to the next song. ✕ or Esc take you back to the setlist.
 
 ## The editor
 
