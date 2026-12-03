@@ -245,6 +245,11 @@
 <td>Labels for the library (search with <code>#jazz</code>); several lines add up. Not printed.</td>
 </tr>
 <tr>
+<td><code>theme</code>, <code>chord_symbols</code>, <code>note_names</code>, <code>page_fit</code></td>
+<td><code>{theme: clean}</code></td>
+<td>How the song is shown: style (<code>realbook</code>, <code>clean</code>), chord symbols (<code>text</code>, <code>jazz</code>), note names (<code>letters</code>, <code>italian</code>), pages (<code>none</code>, <code>one</code>, <code>two</code>). In the app <em>Appearance › Save in the song</em> writes them.</td>
+</tr>
+<tr>
 <td><code>bar_width</code></td>
 <td><code>{bar_width: fit}</code></td>
 <td><code>uniform</code> (equal bars, the app's <em>Grid</em>) or <code>fit</code>. See <a href="#layout">Layout</a>.</td>
@@ -263,6 +268,16 @@
 <td><code>view</code></td>
 <td><code>{view: lyrics}</code></td>
 <td>How the song opens: <code>lyrics</code>, words with the chords above (lines of words alone are allowed), or <code>lead</code>, the lead sheet</td>
+</tr>
+<tr>
+<td><code>chords</code></td>
+<td><code>{chords: hide}</code></td>
+<td>Lyrics view without chords, with the words and the annotations: for singers</td>
+</tr>
+<tr>
+<td><code>columns</code></td>
+<td><code>{columns: 2}</code></td>
+<td>Lyrics view in two columns: the words run down the left column, then the right one</td>
 </tr>
 <tr>
 <td><code>staff_size</code> <code>chord_size</code> <code>lyric_size</code> <code>note_size</code></td>

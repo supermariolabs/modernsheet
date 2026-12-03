@@ -57,10 +57,13 @@ The directives at the top of the file, before the first section, describe the so
 | `tempo` | `{tempo: 96}` | BPM, shown as ♩ = 96. |
 | `capo` | `{capo: 2}` | Capo: shown in the header; in the [tablature](#guitar-tablature) frets count from the capo. |
 | `tags` | `{tags: jazz, ballad}` | Labels for the library (search with `#jazz`); several lines add up. Not printed. |
+| `theme`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | How the song is shown: style (`realbook`, `clean`), chord symbols (`text`, `jazz`), note names (`letters`, `italian`), pages (`none`, `one`, `two`). In the app *Appearance › Save in the song* writes them. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (equal bars, the app's *Grid*) or `fit`. See [Layout](#layout). |
 | `bars_per_line` | `{bars_per_line: 6}` | Bars per row. See [Layout](#layout). |
 | `row_spacing` | `{row_spacing: wide}` | Space between rows: `compact`, `normal`, `wide`, `extra` or a percentage between 50% and 300% (`120%`). |
 | `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), or `lead`, the lead sheet |
+| `chords` | `{chords: hide}` | Lyrics view without chords, with the words and the annotations: for singers |
+| `columns` | `{columns: 2}` | Lyrics view in two columns: the words run down the left column, then the right one |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | This song's sizes, as a percentage (50%–200%): staff and notes, chord symbols, lyrics, annotations and `{text}` lines. They win over the app's settings; in the app *Appearance › Save in the song* writes them. |
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colours of the section boxes. See [Section colours](#section-colours). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Staff and/or tablature for bars with notes. See [Tablature](#guitar-tablature). |

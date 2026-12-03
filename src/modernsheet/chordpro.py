@@ -17,10 +17,10 @@ SHORT = {"t": "title", "st": "subtitle", "su": "subtitle", "c": "comment", "ci":
          "sob": "start_of_bridge", "eob": "end_of_bridge", "sot": "start_of_tab", "eot": "end_of_tab",
          "sog": "start_of_grid", "eog": "end_of_grid", "ns": "new_song", "np": "new_page", "npp": "new_physical_page",
          "colb": "column_break", "col": "columns", "g": "grid", "ng": "no_grid"}
-KEEP = ("title", "subtitle", "artist", "composer", "key", "time", "tempo", "capo")
+KEEP = ("title", "subtitle", "artist", "composer", "key", "time", "tempo", "capo", "columns")
 PRINTED = ("comment", "comment_italic", "comment_box", "highlight")
 # about the look of the page, or about the song but not shown by us: a comment in the file, nothing lost in the sheet
-QUIET = re.compile(r"(new_page|new_physical_page|column_break|columns|grid|no_grid|titles|pagetype|diagrams|transpose|"
+QUIET = re.compile(r"(new_page|new_physical_page|column_break|grid|no_grid|titles|pagetype|diagrams|transpose|"
                    r"(text|chord|tab|chorus|footer|grid|label|title|toc)(font|size|colou?r)|"
                    r"lyricist|copyright|album|year|duration|sorttitle|arranger|ccli|x_.*)$")
 DELEGATED = ("abc", "ly", "svg", "musicxml", "textblock", "strum")         # blocks for other programs
@@ -179,7 +179,7 @@ def convert(text: str) -> list[Conversion]:
 def _meta(song: _Song, name: str, value: str) -> None:
     if not value:
         return
-    good = {"time": r"\d+\s*/\s*\d+", "tempo": r"\d+", "capo": r"\d+", "key": r"[A-G][#b]?m?"}.get(name)
+    good = {"time": r"\d+\s*/\s*\d+", "tempo": r"\d+", "capo": r"\d+", "key": r"[A-G][#b]?m?", "columns": r"[12]"}.get(name)
     if good and not re.fullmatch(good, value):
         m = re.match(good, value)
         if not m or name == "key":

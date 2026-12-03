@@ -145,9 +145,12 @@ class Layout:
                  paper: str = "A4", theme: str = "realbook", chord_symbols: str = "text",
                  note_names: str = "letters", label_colors: str = "theme", style: Style | None = None,
                  staff_size: float = 100, chord_size: float = 100, lyric_size: float = 100,
-                 note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None):
+                 note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None,
+                 columns: int | str = "auto", chords: str = "auto"):
         self.metrics = fonts.registry(theme)
         self.theme_name = theme
+        self.columns_option = columns            # the lyrics view only (SPEC §4.9): auto, the song's {columns}
+        self.chords_option = chords              # the lyrics view only: show, or hide them (for singers)
         self.song = song
         # sizes as percentages of the theme's (the app's Aspect panel, SPEC §4.2): staff and notes, chord
         # symbols, lyrics, annotations and {text} lines; each kept between 50 % and 200 %
@@ -1740,7 +1743,8 @@ class Layout:
     def hit(self, kind, b: Bar, stem, x0, y0, x1, y1):
         """Remember where a bar or a note was drawn (DisplayList.hits), for the app's note editor."""
         if id(b) in self.bar_index:
-            self.c.dl.hits.append((len(self.c.dl.pages) - 1, kind, self.bar_index[id(b)], stem, x0, y0, x1, y1))
+            dx = self.c.dx
+            self.c.dl.hits.append((len(self.c.dl.pages) - 1, kind, self.bar_index[id(b)], stem, x0 + dx, y0, x1 + dx, y1))
 
     def draw_bar(self, b: Bar, bx0, bx1, top, first_in_row):
         """Draw one bar between bx0 and bx1: repeat start, a key or time change inside the row, then

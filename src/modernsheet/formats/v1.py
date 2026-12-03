@@ -40,9 +40,12 @@ SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # view siz
 META_KEYS = {"title", "subtitle", "artist", "composer", "tempo", "capo", "bar_width", "row_spacing", "label_colors",
              "section_colors", *SIZE_KEYS}
 VIEWS = ("lead", "lyrics")                       # {view}: how the song opens (SPEC §4.9)
+# how the song is shown, as the app's Appearance panel sets it (SPEC §2.2): the song's choice over the app's preferences
+LOOK_CHOICES = {"theme": ("realbook", "clean"), "chord_symbols": ("text", "jazz"), "note_names": ("letters", "italian"),
+                "page_fit": ("none", "one", "two"), "chords": ("show", "hide")}
 # directives that describe the whole song: they belong in the header, before the first section
 SONG_ONLY = {"title", "subtitle", "artist", "composer", "tempo", "capo", "row_spacing", "label_colors",
-             "section_colors", "tuning", "view", *SIZE_KEYS}
+             "section_colors", "tuning", "view", "columns", *LOOK_CHOICES, *SIZE_KEYS}
 HALF = 0.5
 START_MARKS = ("segno", "coda")                  # signs at the start of the next bar
 END_MARKS = ("to_coda", "fine", "dc", "ds")      # instructions at the end of the current bar
@@ -383,6 +386,16 @@ class Parser:
                 self.song.meta["view"] = value.strip().lower()
             else:
                 self.warn(f"view '{value}': expected lyrics or lead")
+        elif name in LOOK_CHOICES:
+            if value.strip().lower() in LOOK_CHOICES[name]:
+                self.song.meta[name] = value.strip().lower()
+            else:
+                self.warn(f"{name} '{value}': expected {' or '.join(LOOK_CHOICES[name])}")
+        elif name == "columns":
+            if value.strip() in ("1", "2"):
+                self.song.meta["columns"] = value.strip()
+            else:
+                self.warn(f"columns '{value}': expected 1 or 2")
         elif name == "tuning":
             if tab_mod.parse_tuning(value) is None:
                 self.warn(f"tuning '{value}': expected a name (standard, drop D, DADGAD, open G, open D, open E, "

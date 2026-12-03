@@ -12,6 +12,27 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.66.0 — 3 December 2026 {#v0.66.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.66.0) · apps for macOS, Windows, Linux and Android
+
+**Words and chords**
+
+- **Import** also takes **`.txt` files with the chords over the words**, as chord sites have them: every chord lands on its
+  syllable, *Intro:*, *Verse 1*, *Chorus* become sections, and chords in Do Re Mi (`DO7+`, `SI7/4`) become letters
+  ([guide](/en/guide/#importing-songs)).
+- The Lyrics view can be **in two columns** (`{columns: 2}`): a long song on one sheet.
+- **Hide chords**, for singers: the words, the annotations and the section boxes remain (`{chords: hide}`).
+
+**Appearance**
+
+- Every option works the same way: each change is a **trial**, changed tabs have a dot, and **one *Save in the song***
+  writes every change into the song. Style, chord symbols, note names and pages can be saved too.
+
+**Editor**
+
+- **Line numbers** beside the source; tapping a warning really takes the editor to its line.
+
 ## 0.65.2 — 3 December 2026 {#v0.65.2}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.65.2) · apps for macOS, Windows, Linux and Android

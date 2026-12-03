@@ -51,12 +51,12 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Libreria con card, gruppi A–Z, ordinamenti, cartelle (con rinomina), ricerca con `A*`, `*testo*`, `#tag`, `&`, `|`.
 - **Setlist** per suonare dal vivo: ordine dei brani, tonalità della serata, data e note, e il prossimo brano sempre in vista.
 - Modalità vista, schermo intero con zoom, pagine girate con un tocco, la tastiera o la pedaliera.
-- **Vista Testo**: le parole con gli accordi sopra, senza pentagramma.
+- **Vista Testo**: le parole con gli accordi sopra, senza pentagramma, anche in due colonne o senza accordi per chi canta.
 - Editor scuro con evidenziazione, parti modificate in verde fino al salvataggio, annulla/ripristina, suggerimenti delle direttive, schede per i MusicXML in sola lettura (con conversione in note nel `.chs`), anteprima dal vivo con il blocco del cursore incorniciato.
 - Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
 - Dimensioni di pentagramma, accordi, testo e annotazioni regolabili, per tutti i brani o per un singolo brano.
 - Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
-- Importazione di file `.chs` e **ChordPro**, e di brani e playlist di **iReal Pro** (link `irealb://` o pagina HTML esportata; anche a riga di comando con `ireal_cli.py`); brani di **chordsheet.com** da un file di testo o da un link pubblico (tutto l'account con lo strumento a riga di comando `chordsheet_cli.py`).
+- Importazione di file `.chs`, **ChordPro** e **testo con gli accordi sopra** (`.txt`, anche con gli accordi in Do Re Mi; a riga di comando con `chordpro_cli.py`), e di brani e playlist di **iReal Pro** (link `irealb://` o pagina HTML esportata; anche a riga di comando con `ireal_cli.py`); brani di **chordsheet.com** da un file di testo o da un link pubblico (tutto l'account con lo strumento a riga di comando `chordsheet_cli.py`).
 - Interfaccia in italiano e inglese.
 
 <p align="center">

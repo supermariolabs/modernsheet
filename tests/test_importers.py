@@ -573,3 +573,75 @@ def test_chordpro_import(tmp_path):
     (tmp_path / "Luna.chs").write_text(chs.replace("{view: lyrics}\n", ""))      # without the directive it is like any other
     assert library.read_info(tmp_path / "Luna.chs").view == ""
     assert chordpro.decode("perché".encode("cp1252")) == "perché" == chordpro.decode("﻿perché".encode())
+
+
+# ---- text with the chords over the words (chords_over.py, SPEC §9e)
+
+ROOT = Path(__file__).resolve().parent.parent
+EXAMPLES_IMPORT = ROOT / "examples-import"
+
+
+def test_chords_over_italian_names_and_conventions():
+    from modernsheet import chords_over as C
+    for raw, want in (("DO7+", "Cmaj7"), ("DO7+/9", "Cmaj9"), ("DO7/9", "C9"), ("SI7/4", "B7sus4"), ("SI4", "Bsus4"),
+                      ("LA-", "A-"), ("FA#m", "F#m"), ("Fa#m7/5-", "F#m7b5"), ("RE/9", "Dadd9"), ("Sol/Si", "G/B"),
+                      ("SIb7", "Bb7"), ("RE/FA#", "D/F#"), ("Am7", "Am7"), ("G/B", "G/B"), ("C7(b9)", "C7(b9)")):
+        assert C.chord(raw) == want, raw
+    for word in ("la", "mi", "do", "sol", "Casa", "x", "fare"):               # words, not chords
+        assert C.chord(word) is None, word
+    assert C.chords_of("Passo per la strada") is None
+    assert C.chords_of("La la la") is None                                   # "la" in small letters is a word
+    assert C.chords_of("LA  MI  re") is None
+    assert C.chords_of("SOL   RE  |  MIm  (x2)") == [(0, "G"), (6, "D"), (13, "Em"), (18, "(x2)")]
+
+
+def test_chords_over_words_at_their_column():
+    from modernsheet import chords_over as C
+    assert C.merge([(0, "G"), (6, "C"), (40, "D"), (44, "E")], "Passo per la strada") == "[G]Passo [C]per la strada [D] [E]"
+    assert C.merge([(3, "Am")], "fa__vole") == "fa[Am]vole"                  # held syllables: no underscores
+    assert C.merge([(0, "G"), (9, "x2")], "Ciao") == "[G]Ciao (x2)"
+
+
+def test_chords_over_example_to_chordpro_and_chs(tmp_path):
+    from modernsheet import chords_over as C, parse
+    text = (EXAMPLES_IMPORT / "esempio_accordi_sopra.txt").read_text(encoding="utf-8")
+    assert C.looks_like(text)
+    cho = C.to_chordpro(text)
+    assert cho.startswith("{title: La strada del mercato}\n{comment: (testo e accordi originali")      # the heading
+    assert "{capo: 2}" in cho and cho.count("La strada del mercato") == 1
+    assert C.to_chordpro(text, "Altro titolo").startswith("{title: Altro titolo}\n{comment: La strada del mercato}")
+    assert "{start_of_intro: Intro}\n[G] [D/F#] [Em7] [Cmaj7]\n{end_of_intro}" in cho
+    assert "{start_of_verse: Strofa 1}\n[G]Passo per la [D/F#]strada del mercato\n" in cho
+    assert "c'è [Em7]chi vende pane e chi [Cmaj7]vende favole\n" in cho                # fa__vole: no underscores
+    assert "e la [G]mattina sa di caf[D/F#]fè\n" in cho                                # on a syllable
+    assert "[Am7]e di cose da [D7sus4]fare [D7]\n" in cho                              # past the words: after them
+    assert "{start_of_chorus: Rit}" in cho and "\n{chorus}\n" in cho                     # "Rit." alone: the chorus again
+    assert "{start_of_outro: Finale}\n[C] [D] [G] (x2)\n{end_of_outro}" in cho
+    assert C.to_chordpro("Intro:\nG  C\n").startswith("{start_of_intro: Intro}")      # no heading: no title
+    paths, to_check = C.import_text(tmp_path, text, "La strada del mercato")
+    chs = paths[0].read_text(encoding="utf-8")
+    song = parse(chs)
+    assert not song.warnings and to_check == 0 and "{view: lyrics}" in chs and "{ref: Rit}" in chs
+
+
+def test_chords_over_is_not_chordpro_nor_plain_words():
+    from modernsheet import chords_over as C
+    assert not C.looks_like("{title: X}\n[G]Passo per la [C]strada\n[D]e poi\n")
+    assert not C.looks_like("Passo per la strada\ndel mercato\n\nE poi a casa\n")
+    assert C.looks_like("G  C\nPasso per la strada\nD   G\ndel mercato\n")
+
+
+def test_chordpro_cli(tmp_path):
+    import subprocess, sys
+    src = tmp_path / "brano.txt"
+    src.write_text("Intro:\nG  C\n\nSOL          DO\nPasso per la strada\nRE    SOL\ndel mercato\n", encoding="utf-8")
+    run = subprocess.run([sys.executable, str(ROOT / "chordpro_cli.py"), str(src), "-o", str(tmp_path / "out")],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert "[G]Passo per la [C]strada" in (tmp_path / "out" / "brano.cho").read_text(encoding="utf-8")
+    run = subprocess.run([sys.executable, str(ROOT / "chordpro_cli.py"), str(src), "--chs", "-o", str(tmp_path / "lib")],
+                         capture_output=True, text=True)
+    assert run.returncode == 0 and (tmp_path / "lib" / "brano.chs").exists()
+    plain = tmp_path / "plain.txt"
+    plain.write_text("solo parole\nsenza accordi\n", encoding="utf-8")
+    assert subprocess.run([sys.executable, str(ROOT / "chordpro_cli.py"), str(plain)], capture_output=True).returncode == 1

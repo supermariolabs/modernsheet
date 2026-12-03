@@ -52,12 +52,12 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - Library with cards, A–Z groups, sorting, folders (with renaming), search with `A*`, `*text*`, `#tag`, `&`, `|`.
 - **Setlists** for playing live: the order of the songs, the key of the gig, date and notes, and the next song always in view.
 - View mode, full screen with zoom, pages turned with a tap, the keyboard or a pedal.
-- **Lyrics view**: the words with the chords above, without a staff.
+- **Lyrics view**: the words with the chords above, without a staff, also in two columns or without chords for singers.
 - Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
 - Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**; notes can be played on a **MIDI keyboard**, with pads and buttons mapped to durations, chords and editing commands (MIDI learn).
 - Sizes of staff, chords, lyrics and annotations, for every song or for a single one.
 - **Local-first** sync with Google Drive or a folder (iCloud, Dropbox…): works offline, loses nothing.
-- Import of `.chs` and **ChordPro** files, and of songs and playlists from **iReal Pro** (`irealb://` links or the exported HTML page; on the command line too, with `ireal_cli.py`); songs from **chordsheet.com** from a text file or a public link (a whole account with the command line tool `chordsheet_cli.py`).
+- Import of `.chs`, **ChordPro** and **chords-over-words text** files (`.txt`, chords in Do Re Mi too; on the command line with `chordpro_cli.py`), and of songs and playlists from **iReal Pro** (`irealb://` links or the exported HTML page; on the command line too, with `ireal_cli.py`); songs from **chordsheet.com** from a text file or a public link (a whole account with the command line tool `chordsheet_cli.py`).
 - Interface in English and Italian.
 
 <p align="center">

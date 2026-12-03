@@ -843,3 +843,70 @@ def test_lyrics_view_ignores_staff_options(path):
     base = _layout(s, view="lyrics", view_force=True).pages
     for opts in ({"bar_width": "fit"}, {"notation": "tab", "notation_force": True}, {"staff_size": 150}):
         assert _layout(s, view="lyrics", view_force=True, **opts).pages == base
+
+
+def test_lyrics_view_in_two_columns():
+    """{columns: 2} or the option: the header across the page, the song down the left column, then the right one."""
+    from modernsheet import parse, layout
+    verses = "\n\n".join(f"{{start_of_verse: Strofa {n}}}\n" + "\n".join(
+        f"[G]Riga {n}.{k} delle [C]parole [D]scritte" for k in range(8)) + "\n{end_of_verse}" for n in range(1, 9))
+    text = "{title: Lungo}\n{view: lyrics}\n\n" + verses
+    one, two = layout(parse(text)), layout(parse(text), columns="2")
+    assert len(two.pages) < len(one.pages)
+    assert layout(parse(text.replace("{view: lyrics}", "{view: lyrics}\n{columns: 2}"))).pages == two.pages
+    assert layout(parse(text.replace("{view: lyrics}", "{view: lyrics}\n{columns: 2}")), columns="1").pages == one.pages
+    w = two.page_size[0]
+    words = [o for o in two.pages[0] if o[0] == "text" and o[3].startswith("Riga")]
+    left, right = [o for o in words if o[1] < w / 2], [o for o in words if o[1] > w / 2]
+    assert left and right and min(o[1] for o in right) > w / 2 + 5
+    assert max(o[1] for o in left) < w / 2                          # each line stays in its column
+    title = next(o for o in two.pages[0] if o[0] == "text" and o[3] == "Lungo")
+    assert title[1] < w / 4                                         # the header as on one column
+    rule = [o for o in two.pages[0] if o[0] == "line" and abs(o[1] - w / 2) < 1 and o[1] == o[3]]
+    assert rule                                                     # the hairline between the columns
+    footer = next(o for o in two.pages[0] if o[0] == "text" and o[3].startswith("Lungo - p."))
+    assert abs(footer[1] + layout_width(footer) / 2 - w / 2) < 30   # centred on the page
+    assert layout(parse(text + "\n"), columns="2", page_fit="one").pages     # with the pages options too
+    lead = layout(parse(text.replace("{view: lyrics}", "{view: lead}")), columns="2")
+    assert lead.pages == layout(parse(text.replace("{view: lyrics}", "{view: lead}"))).pages    # not for the lead sheet
+    bad = parse(text.replace("{view: lyrics}", "{view: lyrics}\n{columns: 3}"))
+    assert any("columns '3'" in w for w in bad.warnings)
+
+
+def layout_width(op):
+    from modernsheet import fonts
+    return fonts.registry("realbook").stringWidth(op[3], op[4], op[5])
+
+
+def test_chordpro_columns_kept():
+    from modernsheet import chordpro
+    chs = chordpro.convert("{title: X}\n{columns: 2}\n[G]Ciao\n")[0].chs
+    assert "{columns: 2}" in chs
+    assert "{columns: 2}" not in chordpro.convert("{title: X}\n{columns: 3}\n[G]Ciao\n")[0].chs
+
+
+def test_lyrics_view_without_chords():
+    """{chords: hide} or the option, for singers: the words, whole again, with the annotations over them; chords-only
+    lines, signs, tablatures and a lone (x2) go; a section with no words keeps its box."""
+    from modernsheet import parse, layout
+    text = ("{title: T}\n{view: lyrics}\n\n{start_of_intro: Intro}\n[G] [C] [D] (x2)\n{end_of_intro}\n\n"
+            "{start_of_verse: Strofa}\nLa [G]luna di car[Em]ta [D \"piano\"]sul mare\n|: [C]notte :|\n{end_of_verse}\n\n"
+            "{start_of_tab: Riff}\ne|--3--|\n{end_of_tab}\n")
+
+    def words(dl):
+        return [o[3] for p in dl.pages for o in p if o[0] == "text"]
+    shown, hidden = words(layout(parse(text))), words(layout(parse(text), chords="hide"))
+    assert "Em" in "".join(shown) and "e|--3--|" not in hidden
+    assert not any(w in hidden for w in ("G", "C", "D", "Em", "(x2)", ":|", "e"))
+    assert "piano" in hidden                                                    # the annotation stays, without its D
+    hl = layout(parse(text), chords="hide").pages[0]
+    piano = next(o for o in hl if o[0] == "text" and o[3] == "piano")
+    sul = next(o for o in hl if o[0] == "text" and o[3].startswith("sul"))
+    assert abs(piano[1] - sul[1]) < 1 and piano[2] > sul[2]                    # over its syllable
+    assert any(o[0] == "path" for o in hl)                                     # with its highlighter
+    assert "carta" in hidden and "La" in hidden and "Intro" in hidden and "Riff" in hidden   # boxes stay
+    assert words(layout(parse(text.replace("{view: lyrics}", "{view: lyrics}\n{chords: hide}")))) == hidden
+    assert words(layout(parse(text.replace("{view: lyrics}", "{view: lyrics}\n{chords: hide}")), chords="show")) == shown
+    assert layout(parse(text.replace("{view: lyrics}", "{view: lead}")), chords="hide").pages == \
+        layout(parse(text.replace("{view: lyrics}", "{view: lead}"))).pages          # the lead sheet keeps its chords
+    assert any("chords 'no'" in w for w in parse("{chords: no}\n").warnings)

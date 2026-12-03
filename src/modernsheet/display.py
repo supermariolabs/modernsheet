@@ -38,25 +38,11 @@ class DisplayList:
         """The same drawing with every coordinate, size and line width times k, on sheets of size `sheet` that
         hold `across` pages side by side."""
         step = sheet[0] / across
-
-        def move(o, dx):
-            def xy(v):                                   # x, y, x, y … (path segments and lines)
-                return [c * k + (dx if i % 2 == 0 else 0) for i, c in enumerate(v)]
-            kind = o[0]
-            if kind == "line":
-                return (kind, *xy(o[1:5]), o[5], o[6] * k, o[7])
-            if kind == "rect":
-                return (kind, *xy(o[1:3]), *(v * k for v in o[3:6]), o[6], o[7], o[8] * k)
-            if kind == "circle":
-                return (kind, *xy(o[1:3]), o[3] * k, o[4], o[5], o[6] * k)
-            if kind == "path":
-                return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3], o[4] * k)
-            return (kind, *xy(o[1:3]), o[3], o[4], o[5] * k, o[6], o[7] * k)
         pages: list[list[tuple]] = []
         for i, page in enumerate(self.pages):
             if i % across == 0:
                 pages.append([])
-            pages[-1] += [move(o, i % across * step) for o in page]
+            pages[-1] += [moved(o, k, i % across * step) for o in page]
         hits = [(h[0] // across, *h[1:4], h[4] * k + h[0] % across * step, h[5] * k,
                  h[6] * k + h[0] % across * step, h[7] * k) for h in self.hits]
         return replace(self, page_size=sheet, pages=pages, hits=hits)
@@ -96,6 +82,22 @@ class _TextObject:
         self.chunks.append(s)
 
 
+def moved(o: tuple, k: float = 1.0, dx: float = 0.0) -> tuple:
+    """An operation with every coordinate, size and line width times k, then moved right by dx."""
+    def xy(v):                                   # x, y, x, y … (path segments and lines)
+        return [c * k + (dx if i % 2 == 0 else 0) for i, c in enumerate(v)]
+    kind = o[0]
+    if kind == "line":
+        return (kind, *xy(o[1:5]), o[5], o[6] * k, o[7])
+    if kind == "rect":
+        return (kind, *xy(o[1:3]), *(v * k for v in o[3:6]), o[6], o[7], o[8] * k)
+    if kind == "circle":
+        return (kind, *xy(o[1:3]), o[3] * k, o[4], o[5], o[6] * k)
+    if kind == "path":
+        return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3], o[4] * k)
+    return (kind, *xy(o[1:3]), o[3], o[4], o[5] * k, o[6], o[7] * k)
+
+
 class Surface:
     """Records drawing operations (reportlab-canvas-like API)."""
 
@@ -104,6 +106,7 @@ class Surface:
         self.dl = DisplayList(page_size=page_size, pages=[[]])
         self._state = dict(fill=(0, 0, 0), stroke=(0, 0, 0), width=1.0, cap=0, join=0, font=None, size=10)
         self._stack: list[dict] = []
+        self.dx = 0.0                    # everything drawn goes this far right (a column of the lyrics view)
 
     # -- state
     def saveState(self):
@@ -138,7 +141,7 @@ class Surface:
 
     # -- pages
     def _add(self, op):
-        self.dl.pages[-1].append(op)
+        self.dl.pages[-1].append(moved(op, 1.0, self.dx) if self.dx else op)
 
     def showPage(self):
         self.dl.pages.append([])

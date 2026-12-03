@@ -960,26 +960,121 @@ def test_full_screen_with_a_client_that_does_not_tell_where_the_sheet_is():
 
 
 def test_appearance_panel_tabs_and_lyrics_view():
-    """One tab at a time; in the lyrics view the options without effect are not there."""
+    """One tab at a time; in the lyrics view the options without effect are not there, the columns only there."""
     import look_panel
-    from types import SimpleNamespace as NS
-
-    class Panel(look_panel.LookPanel):
-        choose_notation = None
-    p = Panel()
-    p.build_look_panel()
+    p = _panel()
     for name in look_panel.TABS:
         p.show_look_tab(name, update=False)
         assert [n for n, c in p.look_pages.items() if c.visible] == [name]
     assert set(p.size_texts) == {"staff_size", "chord_size", "lyric_size", "note_size", "row_spacing"}
-    chosen = []
-    p.set_opt = lambda k, v: chosen.append((k, v))
-    for seg, value in ((p.view_seg, "lyrics"), (p.theme_seg, "clean"), (p.width_seg, "fit"), (p.fit_seg, "two"),
-                       (p.jazz_seg, "jazz"), (p.names_seg, "italian"), (p.colors_seg, "by_type")):
-        assert value in [s.value for s in seg.segments]
-        seg.on_change(NS(control=NS(selected=[value])))
-    assert chosen == [("view", "lyrics"), ("theme", "clean"), ("bar_width", "fit"), ("page_fit", "two"),
-                      ("chord_symbols", "jazz"), ("note_names", "italian"), ("label_colors", "by_type")]
     for view in ("lyrics", "lead"):
         p.look_for_view(view)
         assert {p.width_row.visible, p.notation_row.visible, p.staff_stepper.visible} == {view == "lead"}
+        assert p.columns_row.visible == p.hide_row.visible == (view == "lyrics")
+
+
+def DEFAULT_SHOW(p):
+    p.set_look("chords", "show")
+    return "chords" not in p.trial                                             # showing them is what a song does
+
+
+def _panel(song_look=None):
+    import look_panel
+    from modernsheet.settings import Settings
+
+    class Panel(look_panel.LookPanel):
+        def run(self, coro):
+            coro.close() if hasattr(coro, "close") else None
+
+        async def render(self):
+            pass
+    p = Panel()
+    p.opts = Settings().layout_options()
+    p.build_look_panel()
+    p.song_look = dict(song_look or {})
+    p.show_look()
+    return p
+
+
+def test_appearance_every_option_is_a_trial_saved_in_one_go():
+    """Preferences < the song's directives < the panel's trial; one Save writes every change, a default takes the
+    directive away; choosing again what the song shows is no change."""
+    from types import SimpleNamespace as NS
+    p = _panel({"theme": "clean", "chord_size": 120, "view": "lyrics"})
+    assert p.look_value("theme") == "clean" and p.look_value("chord_size") == 120 and p.look_value("view") == "lyrics"
+    assert p.look_value("chord_symbols") == "text" and p.look_value("columns") == "1" and p.look_value("row_spacing") == 100
+    assert p.look_save.disabled and not p.look_drop.visible
+    for seg, value in ((p.theme_seg, "realbook"), (p.jazz_seg, "jazz"), (p.columns_seg, "2"), (p.view_seg, "lead"),
+                       (p.fit_seg, "one"), (p.notation_seg, "tab"), (p.colors_seg, "by_type"), (p.names_seg, "italian"),
+                       (p.width_seg, "fit")):
+        seg.on_change(NS(control=NS(selected=[value])))
+    p.hide_seg.on_change(NS(control=NS(selected=["hide"])))
+    assert p.trial.pop("chords") == "hide" and p.header_values() and DEFAULT_SHOW(p)
+    p.step_look("chord_size", -10)
+    p.step_look("row_spacing", 30)
+    p.step_look("staff_size", 10)
+    p.step_look("staff_size", -10)                                             # back to what the song shows: no change
+    assert p.trial == {"theme": "realbook", "chord_symbols": "jazz", "columns": "2", "view": "lead", "page_fit": "one",
+                       "notation": "tab", "label_colors": "by_type", "note_names": "italian", "bar_width": "fit",
+                       "chord_size": 110, "row_spacing": 130}
+    assert not p.look_save.disabled and p.look_drop.visible and "11" in p.look_note.value
+    assert all(t.content.value.endswith(" •") for t in p.look_tabs.values())
+    assert p.header_values() == {"theme": "realbook", "chord_symbols": "jazz", "columns": "2", "view": "",
+                                 "page_fit": "one", "notation": "tab", "label_colors": "by_type",
+                                 "note_names": "italian", "bar_width": "fit", "chord_size": "110%", "row_spacing": "wide"}
+    assert p.trial_meta()["row_spacing"] == "130%"
+    p.jazz_seg.on_change(NS(control=NS(selected=["text"])))                    # the song's own again
+    assert "chord_symbols" not in p.trial
+    p.drop_look()
+    assert p.trial == {} and p.look_save.disabled and not any(t.content.value.endswith(" •") for t in p.look_tabs.values())
+
+
+def test_appearance_saved_in_the_header():
+    from modernsheet import blocks, parse
+    p = _panel()
+    p.set_look("theme", "clean")
+    p.set_look("columns", "2")
+    p.set_look("chord_size", 130)
+    text = "{format: v1}\n{title: T}\n{view: lyrics}\n\nLa [G]luna\n"
+    new, _ = blocks.update_header(text, p.header_values())
+    song = parse(new)
+    assert not song.warnings
+    assert (song.meta["theme"], song.meta["columns"], song.meta["chord_size"], song.meta["view"]) == ("clean", "2", 130, "lyrics")
+    assert new.index("{view: lyrics}") < new.index("{columns: 2}") < new.index("{theme: clean}") < new.index("{chord_size")
+
+def test_line_numbers_follow_the_wrapped_rows():
+    """The editor's numbers stand on the first visual row of every source line, wrapped as the caret is."""
+    text = "{title: T}\n" + "parola " * 30 + "\n\nfine"
+    rows = syntax.rows_per_line(text, 40)
+    assert len(rows) == 4 and rows[0] == 1 and rows[1] > 1 and rows[2:] == [1, 1]
+    starts = [0]
+    for n in rows[:-1]:
+        starts.append(starts[-1] + n)
+    offsets = [0]
+    for line in text.split("\n")[:-1]:
+        offsets.append(offsets[-1] + len(line) + 1)
+    assert [syntax.caret_row_col(text, o, 40)[0] for o in offsets] == starts
+
+
+def test_warning_click_goes_to_its_line():
+    """A click on a warning runs goto_line (it is a coroutine: called bare, it did nothing)."""
+    src = (Path(__file__).resolve().parents[1] / "src" / "main.py").read_text(encoding="utf-8")
+    assert "self.run(self.goto_line(n))" in src and "lambda e, n=line: self.goto_line(n)" not in src
+
+
+def test_appearance_trial_goes_over_the_song():
+    """App.build: the trial wins over the song's directives (and notation over its sections' own)."""
+    import main
+    from modernsheet.settings import Settings
+    text = ("{title: T}\n{theme: clean}\n{chord_size: 80%}\n\n{start_of_verse}\n{notation: staff}\n{start_of_notes}\n"
+            "| [C] C4 D E F |\n{end_of_notes}\n{end_of_verse}\n")
+    opts = Settings().layout_options()
+    dl, _, _, (_, song_look, _) = main.App.build(text, 0, opts, None)
+    assert song_look == {"theme": "clean", "chord_size": 80}
+    fonts = {o[4] for o in dl.pages[0] if o[0] == "text"}
+    dl2, _, _, (_, look2, _) = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130,
+                                                                     "notation": "tab"})
+    assert look2 == song_look                                                   # what the song says, not the trial
+    assert {o[4] for o in dl2.pages[0] if o[0] == "text"} != fonts              # Petaluma again
+    dl3, *_ = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130})
+    assert dl3.pages != dl2.pages                                               # the tablature, over the section's staff

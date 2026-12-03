@@ -18,7 +18,7 @@ from .layout import THEMES, Layout, layout_class, layout_fitted
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.65.2"
+__version__ = "0.66.0"
 
 
 def layout(song: Song, *, page_fit: str = "none", view: str = "auto", **opts) -> DisplayList:
@@ -28,6 +28,10 @@ def layout(song: Song, *, page_fit: str = "none", view: str = "auto", **opts) ->
     view (auto|lead|lyrics): the lead sheet, or words with the chords above; auto: what the song says ({view}).
     page_fit (none|one|two): one, shrink everything so that the whole song is on one page; two, landscape sheets
     with two pages side by side."""
+    for k in ("theme", "chord_symbols", "note_names"):      # the song's own {theme} … over the options (SPEC §2.2)
+        if k in song.meta:
+            opts[k] = song.meta[k]
+    page_fit = song.meta.get("page_fit", page_fit)
     if page_fit != "none":
         return layout_fitted(song, page_fit, view=view, **opts)
     return layout_class(song, view)(song, **opts).run()

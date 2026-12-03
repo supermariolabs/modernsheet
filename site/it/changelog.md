@@ -12,6 +12,27 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.66.0 — 3 dicembre 2026 {#v0.66.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.66.0) · app per macOS, Windows, Linux e Android
+
+**Testo e accordi**
+
+- **Importa** accetta anche i file **`.txt` con gli accordi sopra il testo**, come si trovano sui siti di accordi: ogni
+  accordo va sulla sua sillaba, *Intro:*, *Strofa 1*, *Rit.* diventano sezioni, e gli accordi in Do Re Mi (`DO7+`, `SI7/4`)
+  diventano lettere ([guida](/it/guida/#importare-brani)).
+- La vista Testo può stare **in due colonne** (`{columns: 2}`): un brano lungo in un foglio.
+- **Nascondi accordi**, per chi canta: restano le parole, le annotazioni e i box delle sezioni (`{chords: hide}`).
+
+**Aspetto**
+
+- Tutte le opzioni funzionano allo stesso modo: ogni cambio è una **prova**, le schede modificate hanno un punto, e **un
+  solo *Salva nel brano*** scrive tutte le modifiche nel brano. Si salvano anche stile, sigle, nomi delle note e pagine.
+
+**Editor**
+
+- **Numeri di riga** accanto al sorgente; toccando un warning l'editor va davvero alla sua riga.
+
 ## 0.65.2 — 3 dicembre 2026 {#v0.65.2}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.65.2) · app per macOS, Windows, Linux e Android

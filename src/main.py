@@ -34,11 +34,11 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
-from look_panel import LookPanel
+from look_panel import LOOK_KEYS, LookPanel
 from full_view import FullView
 from report_dialog import ReportDialog
 from setlist_view import Setlists
-from modernsheet import blocks, chordpro, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
+from modernsheet import blocks, chordpro, chords_edit, chords_over, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
 from modernsheet import __version__, midi_out, report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
@@ -47,7 +47,6 @@ from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
 from modernsheet.settings import SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
-from modernsheet.model import row_spacing_factor
 from note_editor import NoteDialog, experimental_badge
 from chord_editor import ChordDialog
 from import_dialog import CHORDSHEET, IREAL, ImportDialog
@@ -140,6 +139,10 @@ XML_COLORS = {                                # MusicXML token kind -> colour of
     "tag": "section", "attr": "directive", "value": "value", "entity": "bar",
 }
 TAB_BG = "#16171B"
+GUTTER_BG = EDITOR_BG                          # the line numbers' column: only the dimmer numbers set it apart
+GUTTER_MIN = 34
+NUMBER_COLOR = "#5C6370"
+NUMBER_CURRENT = "#C8CDD6"
 CHANGE_BG = {edits.LINE: "#262F26", edits.CHARS: "#35512F"}   # changed line / text written, until saved
 POPUP_ROWS = 8
 POPUP_ROW_H = 30
@@ -1021,6 +1024,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.run(self.preview_song())
         if self.screen == "editor":
             self.draw()
+            if self.show_editor and self.paint_numbers():       # another width wraps the lines elsewhere
+                self.gutter.update()
         elif self.screen == "library":
             self.place_actions()
             self.lib_actions.update()
@@ -2056,7 +2061,12 @@ class App(FileOps, FullView, LookPanel, Setlists):
             border=ft.Border.all(1, "#454B57"), padding=ft.Padding.symmetric(vertical=4),
             shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.5, ft.Colors.BLACK)),
             content=self.ac_list)
-        code = ft.Stack(controls=[
+        # line numbers: one per source line, on its first visual row (a long line wraps), the caret's brighter
+        self.numbers = ft.Text(spans=[], style=code_style(NUMBER_COLOR), text_align=ft.TextAlign.RIGHT)
+        self.gutter = ft.Container(self.numbers, width=GUTTER_MIN, bgcolor=GUTTER_BG, alignment=ft.Alignment.TOP_RIGHT,
+                                   padding=ft.Padding.only(right=8, top=CODE_PAD - HIGHLIGHT_SHIFT, bottom=CODE_PAD))
+        self._numbers_key = None
+        code = ft.Stack(expand=True, controls=[
             # the field keeps cursor width + 1 px free at the right edge: wrap the copy at the same width
             ft.Container(self.highlight, alignment=ft.Alignment.TOP_LEFT,
                          padding=ft.Padding.only(left=CODE_PAD, top=CODE_PAD - HIGHLIGHT_SHIFT, bottom=CODE_PAD,
@@ -2067,7 +2077,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.code_view = ft.Column(
             expand=True, spacing=0, scroll=ft.ScrollMode.AUTO, on_scroll=self.on_code_scroll,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-            controls=[code,
+            controls=[ft.Row([self.gutter, code], spacing=0, vertical_alignment=ft.CrossAxisAlignment.START),
                       # room below the last line (and for the popup): a tap there puts the caret at the end
                       ft.Container(height=POPUP_ROWS * POPUP_ROW_H + 40, on_click=self.focus_end)])
         self.status = ft.Text("", size=12, color="#8A93A6")
@@ -2210,6 +2220,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.notes = list(notes or [])
         self.transpose, self.current_page, self.dl, self.error, self.song_title = 0, 0, None, None, None
         self.opts = self.settings.layout_options()          # every song starts from the defaults
+        self.trial, self.song_look = {}, {}                 # and without the trial of the song open before
         self.show_editor = edit                             # view mode unless asked (new or imported song)
         self.fullscreen = False
         self.preview_view = (0.0, self.preview_view[1])     # nor how far down that one was
@@ -2540,6 +2551,32 @@ class App(FileOps, FullView, LookPanel, Setlists):
         # a trailing newline needs a character after it, or the Text is one line shorter than the field
         if text.endswith("\n") or not text:
             self.highlight.spans.append(ft.TextSpan(" ", code_style()))
+        self.paint_numbers()
+
+    def code_columns(self) -> int:
+        """Characters in a row of the source editor, as the text field wraps them."""
+        width = self.editor_width() - self.gutter.width - 2 * CODE_PAD - CURSOR_W - 1
+        return int(width // (CODE_SIZE * CODE_ADVANCE)) - 1
+
+    def paint_numbers(self, caret_line: int | None = None) -> bool:
+        """The line numbers beside the source; True if they changed."""
+        text = self.editor.value or ""
+        if caret_line is None:
+            caret_line = (self._numbers_key or (0, 0, 0, 0))[3]
+        lines = text.count("\n") + 1
+        self.gutter.width = max(GUTTER_MIN, (len(str(lines)) + 1) * CODE_SIZE * CODE_ADVANCE + 10)
+        columns = self.code_columns()
+        key = (hash(text), columns, lines, caret_line)
+        if key == self._numbers_key:
+            return False
+        self._numbers_key = key
+        rows = syntax.rows_per_line(text, columns)
+        cells = [str(n + 1) + "\n" * k for n, k in enumerate(rows)]
+        before, at, after = "".join(cells[:caret_line]), cells[caret_line:caret_line + 1], "".join(cells[caret_line + 1:])
+        self.numbers.spans = [ft.TextSpan(before, code_style(NUMBER_COLOR)),
+                              ft.TextSpan("".join(at), code_style(NUMBER_CURRENT)),
+                              ft.TextSpan(after, code_style(NUMBER_COLOR))]
+        return True
 
     async def focus_end(self, e=None):
         n = len(self.editor.value or "")
@@ -2591,6 +2628,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
         """Close the popup when the caret leaves the directive name (clicks, arrows outside the popup)."""
         self.last_selection = e.selection
         caret = e.selection.extent_offset
+        if self.paint_numbers((self.editor.value or "")[:caret].count("\n")):
+            self.gutter.update()
         if self.doc.kind == "chs":
             self.refresh_insert_menu()
             framed = self.update_frames(redraw=False)
@@ -2621,7 +2660,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         line_h = CODE_SIZE * CODE_LINE
         cw = CODE_SIZE * CODE_ADVANCE
         self.ac_popup.top = CODE_PAD + (row + 1) * line_h + 2
-        self.ac_popup.left = max(4, min(CODE_PAD + col * cw - 16, self.editor_width() - POPUP_W - 4))
+        self.ac_popup.left = max(4, min(CODE_PAD + col * cw - 16, self.editor_width() - self.gutter.width - POPUP_W - 4))
         self.ac_list.height = min(len(items), POPUP_ROWS) * POPUP_ROW_H
 
     def draw_completions(self):
@@ -2960,7 +2999,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
 
     def caret_row_col(self, caret: int) -> tuple[int, int]:
         """Visual row and column of the caret (lines wrap between words at the editor width)."""
-        columns = int((self.editor_width() - 2 * CODE_PAD - CURSOR_W - 1) // (CODE_SIZE * CODE_ADVANCE))
+        columns = self.code_columns() + 1
         # one column less: if anything, wrap too early, so the popup never covers the caret's line
         return syntax.caret_row_col(self.editor.value or "", caret, columns - 1)
 
@@ -2995,37 +3034,38 @@ class App(FileOps, FullView, LookPanel, Setlists):
     async def render(self):
         """Parse and lay out the current text (off the UI thread) and redraw the preview.
         On an engine error the last good preview stays and the error is shown above it."""
-        text, semis, opts, base = self.text, self.transpose, dict(self.opts), self.base_dir
+        text, semis, opts, base, trial = self.text, self.transpose, dict(self.opts), self.base_dir, self.trial_meta()
         try:
-            dl, title, song_notation, bar_lines = await asyncio.to_thread(self.build, text, semis, opts, base)
+            dl, title, song_notation, bar_lines = await asyncio.to_thread(self.build, text, semis, opts, base, trial)
         except Exception as err:          # keep typing even if the engine chokes on a half-written line
             self.error = f"{type(err).__name__}: {err}"
             report.remember(err)
         else:
-            if text != self.text or semis != self.transpose or opts != self.opts:
+            if text != self.text or semis != self.transpose or opts != self.opts or trial != self.trial_meta():
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
             self.bar_lines, self.song_view, self.song_midi = bar_lines
             self.midi_btn.visible = bool(self.song_midi)
-            view = opts.get("view") or self.song_view.get("view", "lead")
-            self.view_seg.selected = [view]
-            self.look_for_view(view)
-            self.sync_size_texts()
-            if not opts.get("notation_force"):      # until the reader switches: show the song's own choice
-                self.notation_seg.selected = [song_notation or opts["notation"]]
+            self.song_look = self.song_view
+            self.show_look()
         self.draw()
 
     @staticmethod
-    def build(text, transpose, opts, base_dir):
+    def build(text, transpose, opts, base_dir, trial=None):
+        """Parse and lay out; `trial`, the Appearance panel's changes, goes over the song's own directives."""
         song = parse(text, transpose=transpose, base_dir=base_dir)
+        song_look = {k: song.meta[k] for k in LOOK_KEYS if k in song.meta}     # the song's own, before the trial
+        if trial:
+            song.meta.update(trial)
+            if "notation" in trial:                  # over the sections' own {notation} too
+                opts = {**opts, "notation": trial["notation"], "notation_force": True}
         # the source line of every bar (None for the copies made by {ref}): the preview frames the block
         # at the caret with them (block_frames)
         # a bar repeated by {ref} counts as a bar of the {ref} line (third value True), not of its original
         ref = {id(b): sec.ref_line for sec in song.sections if sec.is_ref for b in sec.bars}
         bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
                      for b in song.bars]
-        view = {k: song.meta[k] for k in (*SIZE_KEYS, "row_spacing", "view") if k in song.meta}   # the song's own sizes
-        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, view, song.midi)
+        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, song_look, song.midi)
 
     def draw(self):
         """Redraw the preview from the last DisplayList: one canvas per page, scaled to the panel
@@ -3168,7 +3208,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
             items.append(ft.Container(
                 ft.Text(f"⚠ {w}", size=12, color=ft.Colors.AMBER_900),
                 tooltip=tr("ed.goto_line") if line else None,
-                on_click=(lambda e, n=line: self.goto_line(n)) if line else None))
+                on_click=(lambda e, n=line: self.run(self.goto_line(n))) if line else None))
         self.warn_list.controls = [ft.Container(c, padding=ft.Padding.symmetric(horizontal=12, vertical=2))
                                    for c in items]
         self.warn_list.height = min(len(items), 5) * 20 + (8 if items else 0)
@@ -3182,100 +3222,24 @@ class App(FileOps, FullView, LookPanel, Setlists):
         start = library.line_offset(self.text, line)
         end = self.text.find("\n", start)
         self.editor.selection = ft.TextSelection(base_offset=start, extent_offset=len(self.text) if end < 0 else end)
+        self.paint_numbers(max(0, line - 1))
         self.page.update()
         await self.editor.focus()
+        await self.reveal_line(start)
 
-    # ---- options
+    async def reveal_line(self, offset: int):
+        """Scroll the source so that the row of `offset` is in view, a third of the way down."""
+        row = self.caret_row_col(offset)[0]
+        y = CODE_PAD + row * CODE_SIZE * CODE_LINE
+        await asyncio.sleep(0.05)                    # after the field's own reaction to the focus
+        await self.code_view.scroll_to(offset=max(0.0, y - (self.page.height or 800) / 3), duration=250)
+
+    # ---- options (the Appearance panel: look_panel.py)
     def sync_option_controls(self):
-        self.theme_seg.selected = [self.opts["theme"]]
-        self.width_seg.selected = [self.opts["bar_width"]]
-        self.notation_seg.selected = [self.opts["notation"]]
-        self.jazz_seg.selected = [self.opts["chord_symbols"]]
-        self.names_seg.selected = [self.opts["note_names"]]
-        self.colors_seg.selected = [self.opts["label_colors"]]
-        self.fit_seg.selected = [self.opts.get("page_fit", "none")]      # never saved: normal again for every song opened
-        self.sync_size_texts()
-
-    ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
-
-    def effective_view(self, key: str):
-        """A size or the row spacing as the sheet shows it: the Aspect panel's trial if any (view_force), else
-        the song's own directive, else the preferences."""
-        if self.opts.get("view_force"):
-            return self.opts.get(key)
-        return getattr(self, "song_view", {}).get(key, self.opts.get(key))
-
-    def size_value(self, key: str) -> int:
-        v = self.effective_view(key)
-        if key != "row_spacing":
-            return int(v or 100)
-        if v in self.ROW_NAMES:
-            return self.ROW_NAMES[v]
-        return round((row_spacing_factor(v) or 1.0) * 100)
-
-    def step_size(self, key: str, d: int):
-        """− / + of a size in the Aspect panel: 10 % at a time. A trial for this view only (it wins over the
-        song and the preferences): "Save in the song" writes it into the song's header."""
-        lo, hi = (50, 200) if key == "row_spacing" else SIZE_RANGE
-        v = max(lo, min(hi, self.size_value(key) + d))
-        if not self.opts.get("view_force"):           # start the trial from what the sheet shows now
-            for k in (*SIZE_KEYS, "row_spacing"):
-                self.opts[k] = self.effective_view(k)
-            self.opts["view_force"] = True
-        self.opts[key] = f"{v}%" if key == "row_spacing" else v
-        self.sync_size_texts()
-        self.run(self.render())
-
-    def reset_view(self):
-        """Back to the song's sizes (or the preferences'): the Aspect panel's trial is dropped."""
-        self.opts["view_force"] = False
-        for k in (*SIZE_KEYS, "row_spacing"):
-            self.opts[k] = getattr(self.settings, k)
-        self.sync_size_texts()
-        self.run(self.render())
-
-    async def save_view_in_song(self):
-        """Write the sizes shown now into the song's header ({staff_size: 120%} …; 100 % and normal spacing
-        remove the directive), as one undo step: the song then opens like this everywhere."""
-        if self.doc_index != 0 or self.doc.kind != "chs":
-            await self.switch_tab(0)
-        values = {}
-        for k in SIZE_KEYS:
-            v = self.size_value(k)
-            values[k] = "" if v == 100 else f"{v}%"
-        r = self.size_value("row_spacing")
-        names = {v: n for n, v in self.ROW_NAMES.items()}
-        values["row_spacing"] = "" if r == 100 else names.get(r, f"{r}%")
-        new, _ = blocks.update_header(self.text, values)
-        self.opts["view_force"] = False
-        for k in (*SIZE_KEYS, "row_spacing"):
-            self.opts[k] = getattr(self.settings, k)
-        if new != self.text:
-            self.docs[0].history.record(self.text, new, time.monotonic(), group=False)
-            self.text = new
-            self.show_doc()
-            self.update_chrome()
-            self.toast(tr("ed.size_saved"))
-        await self.render()
-
-    def sync_size_texts(self):
-        for key, t in getattr(self, "size_texts", {}).items():
-            t.value = f"{self.size_value(key)}%"
-        if hasattr(self, "size_trial"):
-            self.size_trial.visible = self.size_reset.visible = bool(self.opts.get("view_force"))
+        self.show_look()
 
     def set_transpose(self, d: int):
         self.transpose += d
-        self.run(self.render())
-
-    def set_opt(self, key, value):
-        self.opts[key] = value
-        self.run(self.render())
-
-    def choose_notation(self, value):
-        """The switch over the sheet is the reader's choice: it beats the song's {notation} and its sections'."""
-        self.opts["notation"] = value
-        self.opts["notation_force"] = True
         self.run(self.render())
 
     # ---- saving
@@ -3549,7 +3513,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         MusicXML files it cites, never overwriting (library.import_song); then open the copy."""
         if not self.root:
             return
-        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip", *chordpro.EXTENSIONS],
+        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip", *chordpro.EXTENSIONS, "txt"],
                                              with_data=True)
         if not files:
             return
@@ -3560,13 +3524,18 @@ class App(FileOps, FullView, LookPanel, Setlists):
             return
         try:
             data = src.read_bytes() if src else f.bytes or b""
-            old = f.name.lower().endswith(tuple("." + x for x in chordpro.EXTENSIONS))
+            old = f.name.lower().endswith(tuple("." + x for x in (*chordpro.EXTENSIONS, "txt")))
             text = chordpro.decode(data) if old else data.decode("utf-8")
         except (OSError, UnicodeDecodeError) as err:
             self.toast(tr("ed.open_failed", name=f.name, err=err))
             return
         dest = self.target_folder()
-        if f.name.lower().endswith(tuple("." + x for x in chordpro.EXTENSIONS)):
+        if f.name.lower().endswith(".txt"):           # chords written over the words (SPEC §9e)
+            if not chords_over.looks_like(text):
+                self.toast(tr("lib.txt_unknown"))
+                return
+            text = chords_over.to_chordpro(text, title=chords_over.heading_title(text) or Path(f.name).stem[:1].upper() + Path(f.name).stem[1:])
+        if f.name.lower().endswith(tuple("." + x for x in (*chordpro.EXTENSIONS, "txt"))):
             await self.import_chordpro(dest, text, Path(f.name).stem)
             return
         try:

@@ -57,10 +57,13 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `tempo` | `{tempo: 96}` | BPM, mostrato come ♩ = 96. |
 | `capo` | `{capo: 2}` | Capotasto: mostrato in intestazione; nella [tablatura](#tablatura-per-chitarra) i tasti si contano dal capotasto. |
 | `tags` | `{tags: jazz, ballad}` | Etichette per la libreria (ricerca con `#jazz`); più righe si sommano. Non stampate. |
+| `theme`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`), pagine (`none`, `one`, `two`). Nell'app li scrive *Aspetto › Salva nel brano*. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (battute uguali, la *Griglia* dell'app) o `fit` (*Riempi*). Vedi [Impaginazione](#impaginazione). |
 | `bars_per_line` | `{bars_per_line: 6}` | Battute per riga. Vedi [Impaginazione](#impaginazione). |
 | `row_spacing` | `{row_spacing: wide}` | Spazio fra le righe: `compact`, `normal`, `wide`, `extra` o una percentuale fra 50% e 300% (`120%`). |
 | `view` | `{view: lyrics}` | Come si apre il brano: `lyrics`, testo con gli accordi sopra (ammette righe di sole parole), o `lead`, lo spartito |
+| `chords` | `{chords: hide}` | Vista Testo senza accordi, con le parole e le annotazioni: per chi canta |
+| `columns` | `{columns: 2}` | Vista Testo in due colonne: il testo scorre nella colonna sinistra e poi nella destra |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | Dimensioni di questo brano, in percentuale (50%–200%): pentagramma e note, sigle, testo, annotazioni e righe `{text}`. Valgono sopra le impostazioni dell'app; nell'app le scrive *Aspetto › Salva nel brano*. |
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colori dei box delle sezioni. Vedi [Colori delle sezioni](#colori-delle-sezioni). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Pentagramma e/o tablatura per le battute con le note. Vedi [Tablatura](#tablatura-per-chitarra). |

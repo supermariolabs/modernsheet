@@ -162,6 +162,12 @@ _PLAIN = [
     ("bars_per_line", "bars_per_line: ‹4›}"),
     ("bar_width", "bar_width: ‹fit›}"),
     ("view", "view: ‹lyrics›}"),
+    ("columns", "columns: ‹2›}"),
+    ("theme", "theme: ‹clean›}"),
+    ("chord_symbols", "chord_symbols: ‹jazz›}"),
+    ("note_names", "note_names: ‹italian›}"),
+    ("page_fit", "page_fit: ‹one›}"),
+    ("chords", "chords: ‹hide›}"),
     ("row_spacing", "row_spacing: ‹wide›}"),
     ("staff_size", "staff_size: ‹120%›}"),
     ("chord_size", "chord_size: ‹120%›}"),
@@ -274,6 +280,26 @@ def apply(text: str, caret: int, completion: Completion) -> tuple[str, int, int]
 
 # ---------------------------------------------------------------- caret position (for the popup)
 _WORD_RE = re.compile(r"\S+\s*|\s+")
+
+
+def rows_per_line(text: str, columns: int) -> list[int]:
+    """How many visual rows each source line takes in a monospaced box `columns` characters wide, wrapping as
+    caret_row_col does (the line numbers of the editor stand on the first one)."""
+    columns = max(1, columns)
+    out = []
+    for line in text.split("\n"):
+        r, c = 0, 0
+        for m in _WORD_RE.finditer(line):
+            word = m.group()
+            ink = len(word.rstrip())
+            if c and c + ink > columns:
+                r, c = r + 1, 0
+            for ch_i in range(len(word)):
+                if c >= columns and ch_i < ink:
+                    r, c = r + 1, 0
+                c += 1
+        out.append(r + 1)
+    return out
 
 
 def caret_row_col(text: str, caret: int, columns: int) -> tuple[int, int]:

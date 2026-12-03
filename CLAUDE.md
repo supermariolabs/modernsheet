@@ -23,6 +23,7 @@ python modernsheet_cli.py --check src/examples/*.chs              # solo validaz
 python chordsheet_cli.py convert --pdf examples-import/esempio_chordsheet_com.txt  # import chordsheet.com (fuori dall'app)
 python chordsheet_cli.py convert https://www.chordsheet.com/song/ID/titolo --email EMAIL  # da URL: anche tonalità, BPM, metro
 python chordsheet_cli.py account EMAIL -o cartella/ [--list]                      # brani di un account chordsheet.com
+python chordpro_cli.py examples-import/esempio_accordi_sopra.txt [-o cartella/] [--chs]  # testo con accordi sopra → ChordPro
 python ireal_cli.py examples-import/esempio_ireal.txt -o cartella/ [--list]       # link/playlist di iReal Pro
 flet run                                                    # app desktop (Flet 1.x)
 node --test tools/report_worker/*.test.js                    # servizio delle segnalazioni (SPEC §8.2c)
@@ -45,7 +46,7 @@ Controllo visivo di un PDF (i test non vedono la grafica):
    in coordinate schermo per Flet e SVG. I backend **riproducono** la DisplayList, non decidono nulla
    di impaginazione.
 
-Vista Testo (`{view: lyrics}`, SPEC §4.9): `lyrics_view.py`, sottoclasse di `Layout` che disegna `Section.lines`. Importazione da ChordPro standard: `chordpro.py` (SPEC §9d; il `.chs` non estende ChordPro, si converte). Importazione da iReal Pro: `src/modernsheet/ireal.py` (link `irealb://` → `.chs`, SPEC §9c), usato dall'app e da `ireal_cli.py` + `tools/ireal_import/`. Importazione da chordsheet.com: `src/modernsheet/chordsheet_com.py` (testo → `.chs` e link pubblico senza login, SPEC §9), usato dall'app; finestra comune `src/import_dialog.py`. Fuori dall'app (non entra in `flet build`): `chordsheet_cli.py` + `tools/chordsheet_import/` (`account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
+Vista Testo (`{view: lyrics}`, SPEC §4.9): `lyrics_view.py`, sottoclasse di `Layout` che disegna `Section.lines`. Testo con gli accordi sopra (`.txt`): `chords_over.py` → ChordPro (SPEC §9e, anche `chordpro_cli.py`). Importazione da ChordPro standard: `chordpro.py` (SPEC §9d; il `.chs` non estende ChordPro, si converte). Importazione da iReal Pro: `src/modernsheet/ireal.py` (link `irealb://` → `.chs`, SPEC §9c), usato dall'app e da `ireal_cli.py` + `tools/ireal_import/`. Importazione da chordsheet.com: `src/modernsheet/chordsheet_com.py` (testo → `.chs` e link pubblico senza login, SPEC §9), usato dall'app; finestra comune `src/import_dialog.py`. Fuori dall'app (non entra in `flet build`): `chordsheet_cli.py` + `tools/chordsheet_import/` (`account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
 mai salvata; login fuori dall'app dalla 0.49 per le regole degli store, SPEC §9).
 
 Altro: `library.py` (cartella di brani per
