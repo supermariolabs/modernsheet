@@ -110,7 +110,7 @@ The APK is for 64-bit devices, which means nearly all recent ones. Updates insta
 
 ## After installing
 
-On first start the library holds the **examples** folder with the example songs. To get started there is the [app guide](/en/guide/); to write songs, the [.chs format](/en/format/).
+The library shows the **Examples** folder with the example songs. To get started there is the [app guide](/en/guide/); to write songs, the [.chs format](/en/format/).
 
 <script src="/assets/releases.js" defer></script>
 <script src="/assets/download.js" defer></script>

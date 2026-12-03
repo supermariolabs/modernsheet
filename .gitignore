@@ -10,3 +10,8 @@ src/google_client.json
 
 # app data of `flet run` (settings, synced library copy): never public
 .flet/
+
+# the report service's own settings (see tools/report_worker/wrangler.example.toml)
+tools/report_worker/wrangler.toml
+tools/report_worker/.wrangler/
+tools/report_worker/.dev.vars

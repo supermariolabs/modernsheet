@@ -14,20 +14,23 @@ Typical use:
 from __future__ import annotations
 
 from .display import DisplayList
-from .layout import THEMES, Layout, layout_fitted
+from .layout import THEMES, Layout, layout_class, layout_fitted
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.63.0"
+__version__ = "0.64.0"
 
 
-def layout(song: Song, *, page_fit: str = "none", **opts) -> DisplayList:
+def layout(song: Song, *, page_fit: str = "none", view: str = "auto", **opts) -> DisplayList:
     """Lay out a parsed song. Options: bars_per_line, bar_width (uniform|fit), row_spacing (compact|normal|
     wide|extra or a factor / percentage), notation (staff|both|tab: guitar tablature), paper (A4|Letter),
     theme (realbook|clean), chord_symbols (text|jazz), note_names (letters|italian: Do Re Mi), label_colors (theme|by_type|#RRGGBB).
+    view (auto|lead|lyrics): the lead sheet, or words with the chords above; auto: what the song says ({view}).
     page_fit (none|one|two): one, shrink everything so that the whole song is on one page; two, landscape sheets
     with two pages side by side."""
-    return layout_fitted(song, page_fit, **opts) if page_fit != "none" else Layout(song, **opts).run()
+    if page_fit != "none":
+        return layout_fitted(song, page_fit, view=view, **opts)
+    return layout_class(song, view)(song, **opts).run()
 
 
 def render_pdf(song: Song, target, **opts) -> DisplayList:

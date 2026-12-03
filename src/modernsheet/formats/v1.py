@@ -39,9 +39,10 @@ DIRECTIVE_LINE_RE = re.compile(r"^\{([^}]*)\}$")
 SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # view sizes, % of the theme's (SPEC §2.2)
 META_KEYS = {"title", "subtitle", "artist", "composer", "tempo", "capo", "bar_width", "row_spacing", "label_colors",
              "section_colors", *SIZE_KEYS}
+VIEWS = ("lead", "lyrics")                       # {view}: how the song opens (SPEC §4.9)
 # directives that describe the whole song: they belong in the header, before the first section
 SONG_ONLY = {"title", "subtitle", "artist", "composer", "tempo", "capo", "row_spacing", "label_colors",
-             "section_colors", "tuning", *SIZE_KEYS}
+             "section_colors", "tuning", "view", *SIZE_KEYS}
 HALF = 0.5
 START_MARKS = ("segno", "coda")                  # signs at the start of the next bar
 END_MARKS = ("to_coda", "fine", "dc", "ds")      # instructions at the end of the current bar
@@ -143,10 +144,76 @@ class Parser:
         # {bar_width} / {notation} written between sections: they hold "from here on", for the sections
         # that follow (in the header they are the song's, inside a section that section's only)
         self.running: dict[str, str | None] = {"bar_width": None, "notation": None}
+        self.read_events: list[Event] = []       # chords of the line being read, for its TextLine
+        self.line_marks: list[str] = []          # {segno}, {volta}… on lines of their own: for the next TextLine
+        self.inline = False                      # reading a line of music (its directives are in its TextLine)
+        self.notes_from = 0                      # bars the section had before the notes block being read
+        self.mono: str | None = None             # inside a tab or grid kept as typed (only with {view: lyrics})
 
     # -- helpers ---------------------------------------------------------------
     def warn(self, msg: str) -> None:
         self.song.warnings.append(f"line {self.lineno}: {msg}")
+
+    @property
+    def lyrics(self) -> bool:
+        """A song of words and chords without real bars ({view: lyrics}): lines of words alone are allowed."""
+        return self.song.meta.get("view") == "lyrics"
+
+    MARK_TEXT = {"segno": "Segno", "coda": "Coda", "to_coda": "To Coda", "fine": "Fine", "dc": "D.C.", "ds": "D.S."}
+
+    def mark_text(self, name: str, value: str) -> str:
+        """What the lyrics view writes for a directive among the music; "" if it says nothing there."""
+        if name in self.MARK_TEXT:
+            return f"{self.MARK_TEXT[name]} {value}".strip()
+        if name == "volta":
+            return ", ".join(f"{x.strip().rstrip('.')}." for x in value.split(",") if x.strip()) or "1."
+        if name == "time":
+            return value
+        if name == "key" and self.song.bars:
+            try:
+                parse_key(value)
+                return "Key " + transpose_key(value, self.transpose)
+            except ValueError:
+                pass
+        return ""
+
+    def record(self, tokens: list[str], section: Section) -> None:
+        """Keep a music line as it is written, chords in their place among the words (TextLine)."""
+        segs = [Seg("mark", text=m) for m in self.line_marks]
+        self.line_marks = []
+        events = iter(self.read_events)
+        for tk in tokens:
+            if tk.startswith("["):
+                segs.append(Seg("text", next(events, None)))
+            elif tk.startswith("{"):
+                text = self.mark_text(*split_directive(tk[1:-1]))
+                if text:
+                    segs.append(Seg("mark", text=text))
+            elif tk in ("|", "||", "|:") or tk.startswith(":|"):
+                segs.append(Seg("bar", text=tk))
+            elif segs and segs[-1].kind == "text":
+                segs[-1].text += tk
+            elif tk.strip():
+                segs.append(Seg("text", None, tk))
+        if segs:
+            section.lines.append(TextLine("music", segs))
+
+    def record_bars(self, bars: list[Bar]) -> None:
+        """Notated bars in the lyrics view: their chord symbols and syllables, four bars to a line."""
+        for i in range(0, len(bars), 4):
+            segs: list[Seg] = []
+            for b in bars[i:i + 4]:
+                segs.append(Seg("bar", text="|"))
+                todo = [e for e in b.events if e.chord]
+                for n in (b.notation.notes if b.notation else []):
+                    while todo and todo[0].start <= n.start + 1e-6:
+                        segs.append(Seg("text", todo.pop(0)))
+                    if n.lyric:
+                        if segs[-1].kind != "text":
+                            segs.append(Seg("text"))
+                        segs[-1].text += n.lyric[:-1] if n.lyric.endswith("-") else n.lyric + " "
+                segs += [Seg("text", e) for e in todo]
+            self.section.lines.append(TextLine("music", [*segs, Seg("bar", text="|")]))
 
     def set_key(self, value: str) -> str:
         """The key in force after `{key: value}`, already transposed (an invalid key: unchanged)."""
@@ -237,8 +304,10 @@ class Parser:
         if len(name) > 2 and name.startswith("(") and name.endswith(")") and name.count("(") == name.count(")"):
             optional, name = True, strip_tail(name[1:-1]).removesuffix("?")
         chord, d = self.chord(name + colon + dur)
-        return Event(chord, dur=d, optional=optional, push=min(push, 2), tie="~" in tail or "tie" in marks,
-                     strokes=tail.count(","), fermata="fermata" in marks, diamond="diamond" in marks, note=note)
+        e = Event(chord, dur=d, optional=optional, push=min(push, 2), tie="~" in tail or "tie" in marks,
+                  strokes=tail.count(","), fermata="fermata" in marks, diamond="diamond" in marks, note=note)
+        self.read_events.append(dataclasses.replace(e))
+        return e
 
     def chord(self, raw: str) -> tuple[str, float | None]:
         """`Name:duration` → (transposed chord or None for %, duration in quarters or None). The
@@ -273,6 +342,13 @@ class Parser:
         between sections from there on, inside a section that section's only (SPEC §2.10, §9b).
         Song-wide directives (SONG_ONLY) after the first section still apply, with a warning."""
         name, value = split_directive(body)
+        if self.section is not None and not self.inline:         # on a line of its own: kept for the lyrics view
+            mark = self.mark_text(name, value)
+            last = next((ln for ln in reversed(self.section.lines) if ln.kind == "music"), None)
+            if mark and name in END_MARKS and last:
+                last.segs.append(Seg("mark", text=mark))
+            elif mark:
+                self.line_marks.append(mark)
         if name in SONG_ONLY and self.song.sections:
             self.warn(f"{{{name}}} applies to the whole song: write it in the header, before the first section")
         if name == "key":
@@ -302,6 +378,11 @@ class Parser:
                 self.section.bars_per_line = n
             else:
                 self.bpl = n
+        elif name == "view":
+            if value.strip().lower() in VIEWS:
+                self.song.meta["view"] = value.strip().lower()
+            else:
+                self.warn(f"view '{value}': expected lyrics or lead")
         elif name == "tuning":
             if tab_mod.parse_tuning(value) is None:
                 self.warn(f"tuning '{value}': expected a name (standard, drop D, DADGAD, open G, open D, open E, "
@@ -394,19 +475,27 @@ class Parser:
         elif name in END_MARKS:
             self.end_mark(name, value, self.song.bars[-1] if self.song.bars else None)
         elif name in ("text", "comment", "c"):        # {comment}/{c}: printed, as in ChordPro (hidden: #)
+            if self.section is None and self.lyrics and value:
+                self.start_section("verse", "")
             if self.section is None:
                 self.warn("{text} outside a section: ignored")
             elif value:
                 self.text_pending.append(value)
+                self.section.lines.append(TextLine("text", text=value))
         elif name in ("created", "modified"):
             if parse_stamp(value) is None:
                 self.warn(f"{{{name}}}: invalid date '{value}' (expected YYYY-MM-DD HH:MM:SS)")
             else:
                 self.song.meta[name] = value
         elif name == "ref":
+            if self.section is not None and self.lyrics and self.section.untitled:
+                self.close_untitled()
             self.reference(value)
         elif name == "musicxml":
+            n = len(self.section.bars) if self.section else 0
             self.musicxml(value)
+            if self.section:
+                self.record_bars(self.section.bars[n:])
         elif name == "format":
             pass                          # format: read by formats.detect() before parsing
         else:
@@ -425,13 +514,23 @@ class Parser:
     def start_section(self, kind: str, label: str) -> None:
         """Open a section ({start_of_KIND: label}); the label defaults to the kind ("Verse")."""
         self.tab_pos = None                      # a hand position lasts until the end of its section
-        if self.section is not None:
+        if self.section is not None and self.lyrics and self.section.untitled:
+            self.close_untitled()
+        elif self.section is not None:
             self.warn(f"section '{self.section.label}' not closed before '{kind}'")
         self.section = Section(kind=kind, label=label or kind.replace("_", " ").capitalize(),
                                key=self.key, bars_per_line=self.bpl, bar_width=self.running["bar_width"],
                                notation=self.running["notation"],
-                               break_before=self.pending.pop("br", False))   # its first bar starts a row anyway
+                               break_before=self.pending.pop("br", False),   # its first bar starts a row anyway
+                               untitled=kind == "verse" and not label)
         self.song.sections.append(self.section)
+
+    def close_untitled(self) -> None:
+        """With {view: lyrics} a paragraph without a name ends where the next section starts."""
+        self.close_volta("open")
+        self.section.text_after += self.text_pending
+        self.text_pending = []
+        self.section = None
 
     def reference(self, value: str) -> None:
         """{ref: Label} / {ref: Label x2 $volta 2 = New label | note}: repeat an earlier section here, as
@@ -511,6 +610,14 @@ class Parser:
             sec.short = True
             sec.ref_key = self.key if semis % 12 else ""
             return
+        for ln in src.lines:                     # the lyrics view repeats the words, in the key in force here
+            ln = copy.deepcopy(ln)
+            ln.segs = [g for g in ln.segs if g.kind != "mark"]
+            for g in ln.segs:
+                if g.event is not None:
+                    g.event.chord = transpose_chord(g.event.chord, semis, self.key)
+            if ln.kind != "text" and (ln.segs or ln.kind != "music"):
+                sec.lines.append(ln)
         outer, self.section = self.section, sec
         for _ in range(times):
             for b in bars:
@@ -667,10 +774,12 @@ class Parser:
         self.notes = notes_mod.NoteReader(transpose_key(self.key, -self.transpose), self.warn)
         self.notes.tab_pos = self.tab_pos
         self.notes_row = []
+        self.notes_from = len(self.section.bars)
 
     def end_notes(self) -> None:
         if self.notes is not None:
             self.notes.end_block()
+            self.record_bars(self.section.bars[self.notes_from:] if self.section else [])
         self.notes, self.notes_row = None, []
 
     def notes_line(self, line: str) -> None:
@@ -886,10 +995,14 @@ class Parser:
 
     def implicit_bars(self, tokens: list[str]) -> None:
         items: list[Event] = []
+        lead = ""                                # text before the first chord ("La [G]luna"): it goes with that chord
+        has_chords = any(tk.startswith("[") for tk in tokens)
         marks: list[tuple[int, str, str]] = []   # (items before it, name, value): placed once bars exist
         for tk in tokens:
             if tk.startswith("["):
                 items.append(self.event(tk[1:-1]))
+                if len(items) == 1:
+                    items[0].lyric = lead + items[0].lyric
             elif tk.startswith("{"):
                 name, value = split_directive(tk[1:-1])
                 if items and (name in END_MARKS or name in START_MARKS):
@@ -898,8 +1011,13 @@ class Parser:
                     self.directive(tk[1:-1])
             elif items:
                 items[-1].lyric += tk
+            elif has_chords:
+                lead += tk
+            elif self.lyrics:                    # a line of words alone: in the lead sheet, a line of text
+                self.text_pending.append("".join(t for t in tokens if not t.startswith("{")).strip())
+                break
             elif tk.strip():
-                # text before any chord, with no bar line: it has no bar to go to and would be lost
+                # text without any chord or bar line: it has no bar to go to and would be lost
                 self.warn("text without chords or bar lines: ignored (a line of text in the sheet: {text: …})")
                 break
         first_bar: dict[int, Bar] = {}           # item index → bar where it starts / ends
@@ -949,12 +1067,27 @@ class Parser:
                 else:
                     self.midi_lines.append((self.lineno, line))
                 continue
-            if not line or line.startswith("#"):
+            if self.mono is not None:            # a tab or grid of a {view: lyrics} song, kept as typed
+                m = DIRECTIVE_LINE_RE.match(line)
+                if m and split_directive(m.group(1))[0] == "end_of_" + self.mono:
+                    self.mono = None
+                    self.directive(m.group(1))
+                else:
+                    self.section.lines.append(TextLine("mono", text=raw.rstrip()))
+                continue
+            if not line:
+                if self.section is not None and self.section.lines and self.section.lines[-1].kind != "blank":
+                    self.section.lines.append(TextLine("blank"))
+                continue
+            if line.startswith("#"):
                 continue
             line = escape_line(line)               # \| \[ … are text from here on
             m = DIRECTIVE_LINE_RE.match(line)
             if m:
+                name = split_directive(m.group(1))[0]
                 self.directive(m.group(1))
+                if self.lyrics and name in ("start_of_tab", "start_of_grid") and self.section is not None:
+                    self.mono = name.removeprefix("start_of_")
                 continue
             if self.notes is not None:
                 if line.startswith("w:"):
@@ -965,20 +1098,26 @@ class Parser:
                     self.warn("inside {start_of_notes}: a row of bars (| … |) or a w: line expected")
                 continue
             if self.section is None:
-                self.warn("music outside a section: opening an untitled one")
+                if not self.lyrics:
+                    self.warn("music outside a section: opening an untitled one")
                 self.start_section("verse", "")
             tokens = TOKEN_RE.findall(line)
+            section, self.read_events, self.inline = self.section, [], True
             if any(t in ("|", "||", "|:") or t.startswith(":|") for t in tokens):
                 self.explicit_line(tokens)
             else:
                 self.implicit_line(tokens)
+            self.inline = False
+            self.record(tokens, section)
         if self.notes is not None:
             self.warn("{start_of_notes} not closed at end of file")
             self.end_notes()
         if self.midi_lines is not None:
             self.warn("{start_of_midi} not closed at end of file")
             self.end_midi()
-        if self.section is not None:
+        if self.section is not None and self.lyrics and self.section.untitled:
+            self.close_untitled()
+        elif self.section is not None:
             self.warn(f"section '{self.section.label}' not closed at end of file")
         self.song.meta.setdefault("key", self.key)
         self.song.meta.setdefault("time", f"{self.num}/{self.den}")
@@ -1001,6 +1140,12 @@ class Parser:
         for sec in song.sections:
             sec.label, sec.note, sec.ref_label = unescape(sec.label), unescape(sec.note), unescape(sec.ref_label)
             sec.text_after = [unescape(t) for t in sec.text_after]
+            for ln in sec.lines:
+                ln.text = unescape(ln.text)
+                for g in ln.segs:
+                    g.text = unescape(g.text)
+                    if g.event is not None:
+                        g.event.note = unescape(g.event.note)
         for b in song.bars:
             b.text_before = [unescape(t) for t in b.text_before]
             b.marks_end = [(n, unescape(v)) for n, v in b.marks_end]

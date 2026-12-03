@@ -161,6 +161,7 @@ _PLAIN = [
     ("start_of_notes", "start_of_notes}\n| ‹C4 D E F› |\n{end_of_notes}"),
     ("bars_per_line", "bars_per_line: ‹4›}"),
     ("bar_width", "bar_width: ‹fit›}"),
+    ("view", "view: ‹lyrics›}"),
     ("row_spacing", "row_spacing: ‹wide›}"),
     ("staff_size", "staff_size: ‹120%›}"),
     ("chord_size", "chord_size: ‹120%›}"),

@@ -25,6 +25,8 @@ python chordsheet_cli.py convert https://www.chordsheet.com/song/ID/titolo --ema
 python chordsheet_cli.py account EMAIL -o cartella/ [--list]                      # brani di un account chordsheet.com
 python ireal_cli.py examples-import/esempio_ireal.txt -o cartella/ [--list]       # link/playlist di iReal Pro
 flet run                                                    # app desktop (Flet 1.x)
+node --test tools/report_worker/*.test.js                    # servizio delle segnalazioni (SPEC §8.2c)
+tools/doctor.sh [--tests]                                   # verifica della macchina di sviluppo (sola lettura)
 python tools/build_site.py                                  # sito modernsheet.app: site/ → docs/ (GitHub Pages)
 ```
 
@@ -43,7 +45,7 @@ Controllo visivo di un PDF (i test non vedono la grafica):
    in coordinate schermo per Flet e SVG. I backend **riproducono** la DisplayList, non decidono nulla
    di impaginazione.
 
-Importazione da iReal Pro: `src/modernsheet/ireal.py` (link `irealb://` → `.chs`, SPEC §9c), usato dall'app e da `ireal_cli.py` + `tools/ireal_import/`. Importazione da chordsheet.com: `src/modernsheet/chordsheet_com.py` (testo → `.chs` e link pubblico senza login, SPEC §9), usato dall'app; finestra comune `src/import_dialog.py`. Fuori dall'app (non entra in `flet build`): `chordsheet_cli.py` + `tools/chordsheet_import/` (`account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
+Vista Testo (`{view: lyrics}`, SPEC §4.9): `lyrics_view.py`, sottoclasse di `Layout` che disegna `Section.lines`. Importazione da ChordPro standard: `chordpro.py` (SPEC §9d; il `.chs` non estende ChordPro, si converte). Importazione da iReal Pro: `src/modernsheet/ireal.py` (link `irealb://` → `.chs`, SPEC §9c), usato dall'app e da `ireal_cli.py` + `tools/ireal_import/`. Importazione da chordsheet.com: `src/modernsheet/chordsheet_com.py` (testo → `.chs` e link pubblico senza login, SPEC §9), usato dall'app; finestra comune `src/import_dialog.py`. Fuori dall'app (non entra in `flet build`): `chordsheet_cli.py` + `tools/chordsheet_import/` (`account.py` login al sito, elenco e sorgenti dei brani; nessuna API, si leggono le pagine; password
 mai salvata; login fuori dall'app dalla 0.49 per le regole degli store, SPEC §9).
 
 Altro: `library.py` (cartella di brani per
@@ -53,9 +55,11 @@ di sistema via ctypes, senza dipendenze: CoreMIDI macOS/iPad, WinMM, ALSA raw; S
 note da una tastiera MIDI per l'editor delle note, stesse API; SPEC §2.12c) / `midi_map.py` (mapping eventi MIDI → azioni della
 palette; la finestra è `src/midi_mapping.py`), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
 mai icone Material, ogni pulsante a sola icona con tooltip, SPEC §8.2), `cli.py`,
+`report.py` + `src/report_dialog.py` (segnalazioni di errore, SPEC §8.2c; servizio in `tools/report_worker/`, attivazione in `private/SEGNALAZIONI.md`),
+`src/busy.py` (velo "Un momento…" automatico per ogni azione, SPEC §8.2: mai chiamarlo a mano),
 `src/main.py` (app Flet: libreria + editor con anteprima + impostazioni),
-font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (copiati in `examples/`
-nella libreria "Modern Sheet" di una nuova installazione).
+font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (nell'app: cartella
+"Esempi" in sola lettura, mai copiata nella libreria, SPEC §8.2).
 
 ## Regole di lavoro
 
@@ -129,6 +133,6 @@ nella libreria "Modern Sheet" di una nuova installazione).
 - Segni ritmici e accordi opzionali dentro le parentesi dell'accordo (`[<(C)~,, fermata]`): SPEC §2.4b.
 - Annotazioni sugli accordi `[A "1°"]` (SPEC §2.4b). Importazione da chordsheet.com provata su 234 brani reali
   dell'utente: 230 puliti (gli altri 4 hanno problemi nel sorgente originale).
-- Candidati: salto pagina, pause puntate (`r2.`); vista classica (testo + accordi sopra);
+- Candidati: salto pagina, pause puntate (`r2.`); 
   richiami compatti e mappa del brano; setlist; anacrusi; casse di volta e repeat più complessi; strofe
   multiple sotto un ritornello. Elenco completo in `SPEC.md` §10.

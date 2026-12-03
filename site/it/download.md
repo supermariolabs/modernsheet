@@ -110,7 +110,7 @@ L'APK è per i dispositivi a 64 bit, cioè quasi tutti quelli degli ultimi anni.
 
 ## Dopo l'installazione
 
-Al primo avvio la libreria contiene la cartella **examples** con i brani di esempio. Per iniziare c'è la [guida all'app](/it/guida/); per scrivere i brani, il [formato .chs](/it/formato/).
+Nella libreria trovi la cartella **Esempi** con i brani di esempio. Per iniziare c'è la [guida all'app](/it/guida/); per scrivere i brani, il [formato .chs](/it/formato/).
 
 <script src="/assets/releases.js" defer></script>
 <script src="/assets/download.js" defer></script>

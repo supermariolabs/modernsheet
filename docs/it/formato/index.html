@@ -260,6 +260,11 @@
 <td>Spazio fra le righe: <code>compact</code>, <code>normal</code>, <code>wide</code>, <code>extra</code> o una percentuale fra 50% e 300% (<code>120%</code>).</td>
 </tr>
 <tr>
+<td><code>view</code></td>
+<td><code>{view: lyrics}</code></td>
+<td>Come si apre il brano: <code>lyrics</code>, testo con gli accordi sopra (ammette righe di sole parole), o <code>lead</code>, lo spartito</td>
+</tr>
+<tr>
 <td><code>staff_size</code> <code>chord_size</code> <code>lyric_size</code> <code>note_size</code></td>
 <td><code>{chord_size: 120%}</code></td>
 <td>Dimensioni di questo brano, in percentuale (50%–200%): pentagramma e note, sigle, testo, annotazioni e righe <code>{text}</code>. Valgono sopra le impostazioni dell'app; nell'app le scrive <em>Aspetto › Salva nel brano</em>.</td>
@@ -681,15 +686,15 @@
 </tr>
 <tr>
 <td><code>[A "1°"]</code></td>
-<td><strong>annotazione</strong> sopra l'accordo; <code>[% "ripeti"]</code> su una battuta ripetuta</td>
+<td><strong>annotazione</strong> sopra l'accordo, evidenziata in giallo; <code>[% "ripeti"]</code> su una battuta ripetuta</td>
 </tr>
 </tbody>
 </table>
 <p>Si combinano tra loro e con la durata, in quest'ordine: anticipo, nome (eventualmente tra parentesi), <code>:durata</code>, <code>~</code> e virgole, poi le parole: <code>[&lt;(G7):2~ fermata]</code>. Sono solo notazione: non spostano l'accordo nel tempo.</p>
 <div class="example"><pre><code class="language-chs">| [C,,,] | [&lt;F~] [F] | [(G7)] [A &quot;1°&quot;] | [C diamond] [/] |
 | [Dm7:3] [G7:1 fermata] | [C] | [% &quot;ripeti&quot;] | [C] |
-</code></pre><figure class="render" aria-label="Lo spartito disegnato da Modern Sheet per questo esempio"><svg xmlns="http://www.w3.org/2000/svg" viewBox="34.0 41.2 372.0 180.8" width="402" height="195" role="img">
-<rect x="34.0" y="41.2" width="372.0" height="180.8" fill="#ffffff"/>
+</code></pre><figure class="render" aria-label="Lo spartito disegnato da Modern Sheet per questo esempio"><svg xmlns="http://www.w3.org/2000/svg" viewBox="34.0 41.1 372.0 180.9" width="402" height="195" role="img">
+<rect x="34.0" y="41.1" width="372.0" height="180.9" fill="#ffffff"/>
 <text x="43.00" y="78.80" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
 <text x="72.20" y="67.60" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:11.65px" xml:space="preserve"></text>
 <text x="72.20" y="78.80" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:11.65px" xml:space="preserve"></text>
@@ -720,6 +725,8 @@
 <text x="271.39" y="78.95" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.76" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:16.92px" xml:space="preserve">)</text>
 <rect x="281.62" y="63.89" width="13.44" height="17.77" rx="0.00" fill="#ffffff"/>
 <text x="283.12" y="78.95" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.76" stroke-linejoin="round" style="font-family:'ms-Petaluma Script';font-size:16.92px" xml:space="preserve">A</text>
+<path d="M280.75 57.86 C280.03 54.80 281.49 51.31 282.21 49.13 C284.91 49.13 284.91 49.10 287.61 49.10 C290.31 49.10 290.31 49.57 293.01 49.57 C293.73 52.71 292.26 56.31 291.55 58.56 C288.85 58.56 288.85 58.50 286.15 58.50 C283.45 58.50 283.45 57.86 280.75 57.86 Z" fill="#fff16b"/>
+<path d="M283.22 56.75 C282.48 55.63 283.83 54.36 284.57 53.56 C286.58 53.56 286.58 53.97 288.59 53.97 C290.59 53.97 290.59 54.52 292.60 54.52 C293.34 55.32 291.99 56.23 291.25 56.80 C289.24 56.80 289.24 57.12 287.23 57.12 C285.23 57.12 285.23 56.75 283.22 56.75 Z" fill="#ffe442"/>
 <text x="283.12" y="56.00" fill="#40404c" style="font-family:'ms-Petaluma Script';font-size:8.50px" xml:space="preserve">1</text>
 <text x="285.56" y="56.00" fill="#40404c" style="font-family:'ms-Petaluma';font-size:6.80px" xml:space="preserve"></text>
 <line x1="320.75" y1="62.00" x2="320.75" y2="84.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
@@ -750,6 +757,8 @@
 <line x1="320.75" y1="124.00" x2="320.75" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
 <rect x="352.67" y="126.20" width="17.42" height="18.00" rx="0.00" fill="#ffffff"/>
 <text x="354.67" y="135.20" fill="#0f0f0f" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>
+<path d="M326.37 119.97 C325.33 116.61 326.76 112.77 327.80 110.37 C334.00 110.37 334.00 111.42 340.21 111.42 C346.41 111.42 346.41 111.80 352.61 111.80 C353.65 114.80 352.22 118.23 351.18 120.37 C344.98 120.37 344.98 119.83 338.78 119.83 C332.57 119.83 332.57 119.97 326.37 119.97 Z" fill="#fff16b"/>
+<path d="M330.36 119.66 C329.18 118.43 330.40 117.03 331.58 116.15 C336.18 116.15 336.18 115.87 340.78 115.87 C345.38 115.87 345.38 116.22 349.98 116.22 C351.16 117.27 349.94 118.47 348.76 119.23 C344.16 119.23 344.16 119.70 339.56 119.70 C334.96 119.70 334.96 119.66 330.36 119.66 Z" fill="#ffe442"/>
 <text x="328.75" y="118.00" fill="#40404c" style="font-family:'ms-Petaluma Script';font-size:8.50px" xml:space="preserve">ripeti</text>
 <line x1="398.00" y1="124.00" x2="398.00" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
 <text x="43.00" y="202.80" fill="#6b6b6b" style="font-family:'ms-Petaluma';font-size:22.40px" xml:space="preserve"></text>

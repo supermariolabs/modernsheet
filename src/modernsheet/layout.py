@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import math
+import random
 import re
+import zlib
 from dataclasses import dataclass, replace
 
 from . import fonts
@@ -641,6 +643,59 @@ class Layout:
         gap = self.st.row_height - 20 - self.STAFF_H          # the free space under a plain row's staff
         return (self.st.row_height + gap * (self.row_spacing - 1) + above + below
                 + (self.VOLTA_ROOM if self.row_has_volta(row) else 0) + self.mark_room(row) + self.note_room(row))
+
+    # -- annotations, as if a yellow highlighter had gone over them
+    HIGHLIGHT = (1.0, 0.945, 0.42)           # the stroke (opaque: it lies under the text, over nothing else)
+    HIGHLIGHT_DENSE = (1.0, 0.895, 0.26)     # where the tip went over twice and the ink is thicker
+
+    def annotation(self, x, y, text, bar, event):
+        """An annotation over the staff: the highlighter stroke, then its text."""
+        if not text:
+            return
+        size = self.NOTE_SIZE
+        # the same stroke every time the same note is drawn (preview, PDF, every device), another for the next one
+        seed = zlib.crc32(f"{text}|{self.bar_index.get(id(bar), 0)}|{event.start:g}".encode())
+        self.highlighter(x - size * 0.28, x + self.text_width(text, self.th.note, size) + size * 0.3,
+                         y - size * 0.24, y + size * 0.8, random.Random(seed))
+        self.text(x, y, text, self.th.note, size, self.NOTE_INK)
+
+    def highlighter(self, x0, x1, y0, y1, rnd):
+        """A hand-made highlighter stroke over the box: wavy edges, slanted ends like a chisel tip's, a slight tilt, and a
+        second pass that leaves a denser streak along part of it."""
+        h, c = y1 - y0, self.c
+
+        def band(xa, xb, ya, yb, wave, color):
+            n = max(2, round((xb - xa) / (h * 1.6)))           # a bend every now and then, not a saw
+            tilt = rnd.uniform(-0.05, 0.05) * h
+            slant = h * rnd.uniform(0.12, 0.26)
+
+            def edge(y, shift):
+                return [(xa + shift + (xb - xa) * i / n, y + tilt * (2 * i / n - 1) + rnd.uniform(-wave, wave) * h)
+                        for i in range(n + 1)]
+            top, bottom = edge(yb, slant), edge(ya, 0)
+            p = c.beginPath()
+            p.moveTo(*bottom[0])
+
+            def along(pts):
+                for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+                    mx = (ax + bx) / 2
+                    p.curveTo(mx, ay, mx, by, bx, by)
+            bulge = h * rnd.uniform(0.04, 0.14)
+            (lx, ly), (tx, ty) = bottom[0], top[0]
+            p.curveTo(lx - bulge, ly + (ty - ly) * 0.35, tx - bulge, ly + (ty - ly) * 0.75, tx, ty)
+            along(top)
+            (tx, ty), (rx, ry) = top[-1], bottom[-1]
+            p.curveTo(tx + bulge, ty + (ry - ty) * 0.35, rx + bulge, ty + (ry - ty) * 0.75, rx, ry)
+            along(bottom[::-1])
+            p.close()
+            c.setFillColorRGB(*color)
+            c.drawPath(p, stroke=0, fill=1)
+        band(x0, x1, y0, y1, 0.07, self.HIGHLIGHT)
+        w = x1 - x0
+        a = x0 + w * rnd.uniform(0.0, 0.25)                    # the second pass starts and ends where it happens
+        z = x1 - w * rnd.uniform(0.0, 0.3)
+        low = y0 + h * rnd.uniform(0.04, 0.2)
+        band(a, z, low, low + h * rnd.uniform(0.28, 0.42), 0.05, self.HIGHLIGHT_DENSE)
 
     # -- navigation marks and free text -------------------------------------------
     END_MARK_TEXT = {"to_coda": "To Coda", "fine": "Fine", "dc": "D.C.", "ds": "D.S."}
@@ -1745,14 +1800,12 @@ class Layout:
                 if e.note:
                     nxt = [o for o in chords if o.start > e.start and o.note]
                     room = (ax + nxt[0].start * cell - 4 if nxt else bx1 - 2) - ex
-                    self.text(ex, above, self.fit(e.note, th.note, self.NOTE_SIZE, max(room, 12)), th.note,
-                              self.NOTE_SIZE, self.NOTE_INK)
+                    self.annotation(ex, above, self.fit(e.note, th.note, self.NOTE_SIZE, max(room, 12)), b, e)
                 if e.fermata:
-                    self.mark_glyph(ex + w / 2, above - 2 + (11 if e.note else 0), "fermata", center=True)
+                    self.mark_glyph(ex + w / 2, above - 2 + (11 * self.NOTE_SIZE / Layout.NOTE_SIZE if e.note else 0), "fermata", center=True)
             elif e.note:                                 # [% "note"]: a note on a repeated bar
-                self.text(ex + 2, top + (17 if self.cur_row_lyrics else 6),
-                          self.fit(e.note, th.note, self.NOTE_SIZE, bx1 - ex - 6), th.note, self.NOTE_SIZE,
-                          self.NOTE_INK)
+                self.annotation(ex + 2, top + (17 if self.cur_row_lyrics else 6),
+                                self.fit(e.note, th.note, self.NOTE_SIZE, bx1 - ex - 6), b, e)
             if e.lyric:
                 nxt = [o for o in b.events if o.start > e.start and (o.lyric or o.chord)]
                 room = (ax + nxt[0].start * cell - 1 if nxt else bx1) - ex - 4
@@ -1832,6 +1885,15 @@ PAGE_FITS = ("none", "one", "two")
 FIT_MIN = 0.25                       # smallest scale of a song fitted on one page
 
 
+def layout_class(song: Song, view: str = "auto"):
+    """The layout of a view: "lead" the lead sheet, "lyrics" words and chords, "auto" the one the song asks for
+    ({view: lyrics}), the lead sheet if none."""
+    if (song.meta.get("view", "lead") if view == "auto" else view) == "lyrics":
+        from .lyrics_view import LyricsLayout
+        return LyricsLayout
+    return Layout
+
+
 def layout_fitted(song: Song, fit: str, **opts) -> DisplayList:
     """The "Pages" choices of the view (SPEC §4.2): "one" the whole song on a single page, "two" landscape sheets
     with two pages side by side."""
@@ -1843,7 +1905,7 @@ def layout_two_up(song: Song, **opts) -> DisplayList:
     out as wide as a normal one and shrunk to half a sheet; nothing is shrunk further to make the song fit."""
     w, h = PAGE_SIZES.get(str(opts.get("paper", "A4")).lower(), PAGE_SIZES["a4"])
     k = h / 2 / w
-    return Layout(song, page=(w, w / k), **opts).run().on_sheet(k, (h, w), 2)
+    return layout_class(song, opts.pop("view", "auto"))(song, page=(w, w / k), **opts).run().on_sheet(k, (h, w), 2)
 
 
 def layout_one_page(song: Song, **opts) -> DisplayList:
@@ -1851,10 +1913,11 @@ def layout_one_page(song: Song, **opts) -> DisplayList:
     A song that does not fit even at FIT_MIN keeps its normal pages, with a warning."""
     w, h = PAGE_SIZES.get(str(opts.get("paper", "A4")).lower(), PAGE_SIZES["a4"])
     warnings = list(song.warnings)
+    kind = layout_class(song, opts.pop("view", "auto"))
 
     def at(k: float) -> DisplayList:
         song.warnings[:] = warnings                  # every attempt would add the same ones again
-        return Layout(song, page=(w / k, h / k), **opts).run()
+        return kind(song, page=(w / k, h / k), **opts).run()
     full = at(1.0)
     if len(full.pages) == 1:
         return full

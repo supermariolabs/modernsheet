@@ -182,9 +182,9 @@ def test_new_installation_library_and_merge(tmp_path):
     import main
     from modernsheet import library as L
     root = main.default_library(str(tmp_path / "data"))
-    assert root.name == "Modern Sheet" and [p.name for p in root.iterdir()] == ["examples"]   # only the examples
-    ex = sorted(p.name for p in (root / "examples").iterdir())
-    assert ex == sorted(p.name for p in main.EXAMPLES.iterdir() if p.is_file())
+    assert root.name == "Modern Sheet" and list(root.iterdir()) == []        # empty: the examples are the app's own
+    (root / "examples").mkdir()                                              # a library made by a version up to 0.63
+    (root / "examples" / "demo.chs").write_text("old copy", encoding="utf-8")
     (root / "mine.chs").write_text("x", encoding="utf-8")
     assert main.default_library(str(tmp_path / "data")) == root and (root / "mine.chs").exists()  # made once
     # joining a synced library that already has examples/ (and other songs): only what it lacks is copied
@@ -362,3 +362,68 @@ def test_drive_copy_is_visible_on_ios(tmp_path, monkeypatch):
     assert app.home_label() == "Google Drive"
     app.settings.sync_account = "other@example.com"                      # another account: its own copy
     assert app.library_root() == docs / "Modern Sheet (Google Drive · other@example.com)"
+
+
+def test_built_in_examples_are_read_only(tmp_path):
+    """The "Examples" folder is the app's own files: new songs and imports go to the library, names and folders are found;
+    a copy of an example takes its MusicXML files along and leaves the original as it is."""
+    import main
+    from modernsheet import library as L
+    app = object.__new__(main.App)
+    app._examples, app.root, app.cwd, app.query, app.tree = None, tmp_path, main.EXAMPLES, "", L.scan(tmp_path)
+    demo = main.EXAMPLES / "demo.chs"
+    assert app.is_example(demo) and not app.is_example(tmp_path / "demo.chs") and not app.is_example(None)
+    assert app.find_folder(main.EXAMPLES).count() == len(list(main.EXAMPLES.glob("*.chs")))
+    assert app.target_folder() == tmp_path                                   # never into the examples
+    sub = tmp_path / "Jazz"
+    sub.mkdir()
+    app.cwd = sub
+    assert app.target_folder() == sub
+    before = demo.read_bytes()
+    result = L.import_song(tmp_path, "demo", demo.read_text(encoding="utf-8"), main.EXAMPLES)
+    assert result.path == tmp_path / "demo.chs" and result.copied == ["demo_intro.musicxml"] and not result.missing
+    assert demo.read_bytes() == before
+    app.root = main.EXAMPLES                                                 # development: the examples as the library
+    assert not app.is_example(demo)
+
+
+def test_long_lists_are_filled_near_the_screen():
+    """A long list has all its rows at once, empty but of their height; only those near the screen get a content."""
+    from types import SimpleNamespace as NS
+    import main
+    app = object.__new__(main.App)
+    app._lazy, app._unfilled, app.lib_scroll, app.page = True, {}, 0.0, NS(height=800)
+    rows = app.lazy_rows(list(range(1000)), 4, 236, lambda part: main.ft.Text(str(part)))
+    assert len(rows) == 250 and all(r.height == 236 and r.content is None for r in rows)
+    app.lib_results = NS(content=NS(controls=rows, spacing=10))
+
+    def filled():
+        return [i for i, r in enumerate(rows) if r.content is not None]
+    app.fill_visible(update=False)
+    assert filled() == list(range(filled()[-1] + 1)) and 4 <= filled()[-1] <= 7          # two screens
+    app.lib_scroll = 100 * 246.0
+    app.fill_visible(update=False)
+    assert set(range(97, 106)) <= set(filled()) and len(filled()) < 25 and rows[50].content is None
+    assert rows[100].content.value == "[400, 401, 402, 403]"
+    app._lazy = False
+    assert all(r.content is not None for r in app.lazy_rows([1, 2, 3], 2, 236, lambda part: main.ft.Text(str(part))))
+
+
+def test_running_commit_only_in_development(tmp_path):
+    """The commit next to the version: only when the app runs from its git repository."""
+    import subprocess
+    import main
+    assert main.running_commit(tmp_path) == ""                               # a published app
+    (tmp_path / "pyproject.toml").write_text("")
+    (tmp_path / "src").mkdir()
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.com",
+                        "-c", "commit.gpgsign=false", *a], check=True, capture_output=True)
+    git("init")
+    git("add", "-A")
+    git("commit", "-m", "x")
+    commit = main.running_commit(tmp_path)
+    assert len(commit) >= 4 and not commit.endswith("+")
+    (tmp_path / "src" / "a.py").write_text("x")
+    assert main.running_commit(tmp_path) == commit + "+"

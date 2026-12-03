@@ -28,7 +28,7 @@ from .theory import KEY_RE, PITCH
 
 EXT = ".chs"
 LINE_RE = re.compile(r"^line (\d+):")
-INDEX_VERSION = 4                   # bump when the index layout or what is read from the songs changes
+INDEX_VERSION = 5                   # bump when the index layout or what is read from the songs changes
 SORT_KEYS = ("title", "artist", "key", "tempo", "modified", "created")
 
 
@@ -46,6 +46,7 @@ class SongFile:
     ctime: float = 0.0              # creation time of the file (see file_created; seconds)
     created: str = ""               # {created: YYYY-MM-DD HH:MM}, written by the app
     modified: str = ""              # {modified: …}, written by the app at every save
+    view: str = ""                  # "lyrics" for a song of words and chords ({view: lyrics})
 
     @property
     def modified_at(self) -> datetime | None:
@@ -127,6 +128,8 @@ def read_info(path: Path) -> SongFile:
             continue
         if name == "tags":
             add_tags(info.tags, unescape(value))
+        elif name == "view":
+            info.view = value.strip().lower() if value.strip().lower() == "lyrics" else ""
         elif name == "composer" and not composer:
             composer = unescape(value)
         elif name in ("title", "artist", "key", "time", "tempo") and value and not getattr(info, name):

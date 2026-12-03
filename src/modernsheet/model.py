@@ -79,6 +79,28 @@ class Bar:
 
 
 @dataclass
+class Seg:
+    """A piece of a source line, for the lyrics view: a chord with the text that follows it, text alone (event None), a bar
+    line or repeat sign (kind "bar") or a mark such as "D.S. al Coda" (kind "mark")."""
+    kind: str = "text"                   # text | bar | mark
+    event: "Event | None" = None
+    text: str = ""
+
+
+@dataclass
+class TextLine:
+    """A line of the source as words and chords (lyrics view, SPEC §4.9). kind: music (words and/or chords), text ({text}),
+    mono (tablature or grid of a ChordPro song, kept as typed), blank (between two stanzas)."""
+    kind: str
+    segs: list[Seg] = field(default_factory=list)
+    text: str = ""
+
+    @property
+    def has_words(self) -> bool:
+        return any(s.kind == "text" and s.text.strip() for s in self.segs)
+
+
+@dataclass
 class Section:
     kind: str
     label: str
@@ -95,6 +117,8 @@ class Section:
     short: bool = False              # a {ref … short}: just the box (no bars: they are printed further up)
     ref_key: str = ""                # a short {ref} in another key than the original: that key
     times: int = 1
+    lines: list[TextLine] = field(default_factory=list)      # the section as written, for the lyrics view
+    untitled: bool = False           # no box in the lyrics view (a verse without a name)
     break_before: bool = False       # {br} before it: a box without bars starts a new line of boxes
 
 

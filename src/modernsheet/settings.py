@@ -53,6 +53,8 @@ class Settings:
     library_view: str = "cards"         # library screen: cards or list
     sort_by: str = "title"
     sort_desc: bool = False
+    show_examples: bool = True          # the built-in "Examples" folder in the library
+    examples_told: bool = False         # the notice about the old copied "examples" folder was read
     language: str = "it"                # user interface language (see i18n.LANGUAGES)
     sync_mode: str = "none"             # none | folder | gdrive: see sync.py, gdrive.py
     sync_folder: str | None = None      # folder mode: the remote folder (e.g. inside iCloud Drive)

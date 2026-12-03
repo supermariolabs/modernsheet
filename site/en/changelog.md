@@ -12,6 +12,36 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.64.0 — 3 December 2026 {#v0.64.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.64.0) · apps for macOS, Windows, Linux and Android
+
+**Lyrics view and ChordPro**
+
+- **Lyrics view**, in *Appearance*: the words with the chords above their syllable, without a staff, for any song and in the
+  PDF too. A song with `{view: lyrics}` opens like this and has a green band in the library.
+- **Import of ChordPro files** (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`) from the import button
+  ([guide](/en/guide/#importing-songs)).
+
+**Report a problem**
+
+- A round button at the bottom right of every screen: write what happened and press *Send*. Nothing leaves by itself, and
+  the technical data are shown before sending ([privacy](/en/privacy/#error-reports-optional)).
+
+**Library**
+
+- The **Examples** are part of the app: a purple folder, always up to date and read only, with *Save a copy in the library*.
+  The `examples` folder of earlier versions stays where it is.
+- Folders with many songs open **at once** (1460 songs in a tenth of a second), and coming back from a song the library is
+  where you left it.
+- If something takes time, "One moment…" appears.
+- The app's version is written in the top bar.
+
+**Sheet**
+
+- The **annotations** on chords are highlighted in yellow, as with a highlighter pen.
+- Fixed: a line without bar lines that started with text (`La [G]luna`) was lost.
+
 ## 0.63.0 — 2 December 2026 {#v0.63.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.63.0) · apps for macOS, Windows, Linux and Android

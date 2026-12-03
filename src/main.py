@@ -16,11 +16,12 @@ Build for devices:    flet build ipa | apk | macos | windows | linux
 from __future__ import annotations
 
 import asyncio
+import logging
 import math
 import os
 import platform
 import re
-import shutil
+import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
@@ -30,8 +31,10 @@ import flet.canvas as cv
 
 from dataclasses import dataclass, field
 
-from modernsheet import blocks, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, sync, syntax, xml_syntax
-from modernsheet import midi_out
+from busy import CURRENT, Busy
+from report_dialog import ReportDialog
+from modernsheet import blocks, chordpro, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, sync, syntax, xml_syntax
+from modernsheet import __version__, midi_out, report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
@@ -46,7 +49,7 @@ from import_dialog import CHORDSHEET, IREAL, ImportDialog
 from midi_mapping import MappingDialog
 
 HERE = Path(__file__).resolve().parent
-EXAMPLES = HERE / "examples"                 # bundled examples: the default library folder
+EXAMPLES = HERE / "examples"                 # bundled examples: shown read only next to the library
 PAGE_GAP = 18
 MAX_SCALE = 2.2
 FULLSCREEN_MAX_ZOOM = 4.0      # pinch zoom in full screen on phones and tablets (SPEC §8.2)
@@ -155,14 +158,32 @@ def code_style(color: str | None = EDITOR_FG, **kw) -> ft.TextStyle:
                         color=color, **kw)
 
 
+def running_commit(project: Path = HERE.parent) -> str:
+    """In development (the app run from its git repository) the commit of the code, with a "+" if src/ has changes not
+    committed yet; "" in the published apps, which have no repository."""
+    if not (project / ".git").exists() or not (project / "pyproject.toml").exists():
+        return ""
+
+    def git(*args: str) -> str:
+        return subprocess.run(["git", "-C", str(project), *args], capture_output=True, text=True, timeout=3,
+                              stdin=subprocess.DEVNULL, check=True).stdout.strip()
+    try:
+        return git("rev-parse", "--short", "HEAD") + ("+" if git("status", "--porcelain", "--", "src") else "")
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+COMMIT = running_commit()                    # read once, at start: the code that is running, not the latest
+
+
 DEFAULT_LIBRARY = "Modern Sheet"             # the library of a new installation, in the app's data folder
 
 
 def default_library(data: str | None = None) -> Path:
     """The library of a new installation: a "Modern Sheet" folder in the app's data (on iPad/iPhone in
-    its Documents folder, `data` given by the app, so that the Files app shows it) with the bundled
-    examples in its "examples" subfolder, made on first start (the user's own songs and folders go
-    next to it; the examples can be edited). Without a data folder: the bundled examples themselves."""
+    its Documents folder, `data` given by the app, so that the Files app shows it) with
+    nothing in it, made on first start: the examples are not copied, the app shows its own (App.examples).
+    Without a data folder: the bundled examples themselves."""
     data = data or os.environ.get("FLET_APP_STORAGE_DATA")
     if not data:
         return EXAMPLES
@@ -170,12 +191,15 @@ def default_library(data: str | None = None) -> Path:
     if not root.exists():
         try:
             root.mkdir(parents=True)
-            shutil.copytree(EXAMPLES, root / "examples")
         except OSError:
             return EXAMPLES
     return root
 
 
+MANY_SONGS = 60               # a longer list is filled as it is scrolled (lazy_rows)
+FILL_PAUSE = 0.06             # between two fillings while scrolling (seconds)
+ACTION_H = 44                 # height of the buttons at the bottom right, the round "report a problem" one too
+LETTER_H = 42                 # A–Z header
 CARD_MAX_W = 300
 CARD_H = 236                  # fixed card height: the grid ratio follows the actual card width (draw_library)
 CARD_GAP = 10
@@ -183,6 +207,9 @@ FOLDER_H = 124
 SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save
 FOLDER_COLOR = ft.Colors.AMBER_800             # folder icons (cards and list)
 CARD_TITLE_BG = "#0066CC"     # same blue as the section boxes of the sheet
+EXAMPLES_COLOR = "#6A3FA0"    # the "Examples" folder (read only, part of the app): purple, with its own icon
+EXAMPLES_BG = "#F1EAFA"
+CARD_LYRICS_BG = "#2E7D32"    # songs of words and chords ({view: lyrics}): green, with a "Lyrics" label
 
 
 @dataclass
@@ -306,6 +333,15 @@ class App:
         self.clipboard = ft.Clipboard()
         self.share = ft.Share()
         self.paths = ft.StoragePaths()
+        self.busy = Busy(page)                    # "one moment…" for every action, by itself
+        # "Report a problem": a round button over every screen, bottom right. Published apps show it only once the
+        # service is active (report.URL); in development it is always there
+        self.report_on = bool(report.service_url() or COMMIT)
+        self.report_btn = self.round_report(right=20, bottom=16, visible=self.report_on)
+        page.overlay.append(self.report_btn)
+        logging.getLogger().addHandler(report.ErrorLog(level=logging.ERROR))
+        self.busy.waits_for_user(self.picker)
+        self.busy.waits_for_user(self.share)
         page.services.extend([self.picker, self.prefs, self.launcher, self.clipboard, self.share, self.paths])
         # store mode (iPad/iPhone, Android, Mac App Store): the library lives inside the app, no folders in
         # the settings, files in and out through the system dialogs (SPEC §8.6, library.store_mode)
@@ -316,6 +352,7 @@ class App:
         self.settings = Settings()
 
         # library
+        self._examples: library.Folder | None = None     # the built-in examples, read once (see examples)
         self.root: Path | None = None
         self.tree: library.Folder | None = None
         self.cwd: Path | None = None             # folder shown in the browser
@@ -353,6 +390,9 @@ class App:
         self._closing = False                     # the window is going away: no new sync
         self._running_syncer: sync.Syncer | None = None
         self._undo_key: tuple[str, float] | None = None   # ⌘Z / ⌘⇧Z just pressed: (action, when)
+        self._lazy, self._unfilled = False, {}    # library rows still empty: id → what makes their content
+        self._drawn, self._remounted = None, True          # what the library list shows; it is new on the page
+        self.lib_scroll, self._filling = 0.0, False
 
         self.build_library()
         self.build_editor()
@@ -386,6 +426,12 @@ class App:
         return self.docs[self.doc_index]
 
     async def start(self):
+        async with self.busy.working():          # the first reading of a large library takes seconds
+            await self.load()
+        self.run(self.sync_now())
+        self.run(self.sync_loop())
+
+    async def load(self):
         raw = await self.prefs.get(PREF_SETTINGS) or await self.prefs.get(PREF_LEGACY_SETTINGS)
         self.settings = Settings.from_json(raw)
         if not self.settings.library_root:
@@ -394,8 +440,6 @@ class App:
         await self.find_home()
         self.apply_language()
         self.set_root(self.library_root())
-        self.run(self.sync_now())
-        self.run(self.sync_loop())
 
     async def find_home(self):
         """iPad/iPhone: the library goes in the app's Documents folder, which the Files app shows ("On My
@@ -422,6 +466,7 @@ class App:
         self.page.locale_configuration = ft.LocaleConfiguration(
             supported_locales=[ft.Locale(code) for code in LANGUAGES],
             current_locale=ft.Locale(self.settings.language))
+        self.report_btn.tooltip = tr("rep.title")
         self.build_library()
         self.build_editor()
         self.build_settings()
@@ -536,7 +581,8 @@ class App:
                 if d.path and d.dirty and d.path.resolve().is_relative_to(root.resolve())}
         self._running_syncer = syncer
         try:
-            report = await asyncio.to_thread(syncer.sync, busy)
+            with self.busy.paused():             # it has its own icon
+                report = await asyncio.to_thread(syncer.sync, busy)
         finally:
             # cancelled (the window was closed some other way, e.g. quitting from the Dock): without this the
             # thread would go on to the last file and Python would wait for it, with no window
@@ -561,7 +607,7 @@ class App:
 
     async def reload_after_sync(self, root: Path, report: sync.Report):
         if self.screen == "library":
-            self.rescan()
+            await self.rescan_in_background()
         elif self.screen == "editor":
             changed = {(root / rel).resolve() for rel in report.downloaded}
             reloaded = []
@@ -613,7 +659,7 @@ class App:
             ic.set_icon(self.sync_btn, name, color=color)
             if self._syncing and not self._spinning:
                 self._spinning = True
-                self.run(self.spin_sync_icon())
+                self.run(self.spin_sync_icon(), background=True)
             self.sync_btn.tooltip = self.sync_status_text() + "\n" + tr("sync.now")
         if self.screen == "settings":
             self.draw_settings()
@@ -785,6 +831,9 @@ class App:
         self.lib_appbar = ft.AppBar(
             title=ft.Text(tr("library"), size=18, weight=ft.FontWeight.W_600),
             actions=[
+                # which version is running, at a glance
+                ft.Text(tr("lib.version", v=__version__) + (f" · {COMMIT}" if COMMIT else ""), size=12, color=ft.Colors.BLUE_GREY_600, no_wrap=True),
+                ft.Container(width=6),
                 self.sync_btn,
                 ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
                 ft.PopupMenuButton(
@@ -818,18 +867,25 @@ class App:
         self.lib_tools = ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
             self.search, ft.Container(width=4), self.sort_menu, self.view_btn])
         self.crumbs = ft.Row(spacing=0, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.items = ft.ListView(expand=True, spacing=0, padding=ft.Padding.only(bottom=80))
+        self.items = ft.ListView(expand=True, spacing=0, on_scroll=self.on_lib_scroll, scroll_interval=50, padding=ft.Padding.only(bottom=80))
         # cards: rows of fixed-size cards, with full-width A–Z headers between them (built lazily by the list)
-        self.cards = ft.ListView(expand=True, spacing=CARD_GAP, padding=ft.Padding.only(top=4, bottom=80))
-        # bottom-right actions (two buttons: a page has a single floating action button)
-        big = ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=20, vertical=18),
+        self.cards = ft.ListView(expand=True, spacing=CARD_GAP, on_scroll=self.on_lib_scroll, scroll_interval=50, padding=ft.Padding.only(top=4, bottom=80))
+        # bottom-right actions (a page has a single floating action button): all as tall as the round one
+        big = ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=20),
                              shape=ft.RoundedRectangleBorder(radius=16), elevation=3)
-        self.lib_actions = ft.Row(tight=True, spacing=12, controls=[
-            ft.FilledTonalButton(tr("new_folder"), icon=ic.icon("folder-plus", color=ft.Colors.ON_SECONDARY_CONTAINER),
-                                 style=big, on_click=self.new_folder),
+        self.folder_btn = ft.FilledTonalButton(
+            tr("new_folder"), icon=ic.icon("folder-plus", color=ft.Colors.ON_SECONDARY_CONTAINER), style=big,
+            height=ACTION_H, on_click=self.new_folder)
+        self.folder_icon_btn = ft.Container(          # on narrow screens
+            width=ACTION_H, height=ACTION_H, border_radius=16, ink=True, alignment=ft.Alignment.CENTER, visible=False,
+            bgcolor=ft.Colors.SECONDARY_CONTAINER, tooltip=tr("new_folder"), on_click=self.new_folder,
+            shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.3, ft.Colors.BLACK)),
+            content=ic.icon("folder-plus", color=ft.Colors.ON_SECONDARY_CONTAINER))
+        self.lib_actions = ft.Row(tight=True, spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            self.folder_btn, self.folder_icon_btn,
             ft.FilledButton(tr("new_song"), icon=ic.icon("plus", color=ft.Colors.ON_PRIMARY), style=big,
-                            on_click=self.new_song),
-        ])
+                            height=ACTION_H, on_click=self.new_song),
+            self.round_report(visible=self.report_on)])
         self.lib_body = ft.Container(expand=True, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
                                      bgcolor=ft.Colors.WHITE)
         # built once: redrawing only swaps the results, so the search field keeps its focus while typing
@@ -848,17 +904,69 @@ class App:
     def rescan(self):
         if not self.root:
             return
+        self.show_tree(self.read_tree(self.root))
+
+    @staticmethod
+    def read_tree(root: Path) -> library.Folder:
         data = os.environ.get("FLET_APP_STORAGE_DATA")
-        index = library.Index(library.index_path(Path(data), self.root) if data else None)
-        self.tree = library.scan(self.root, index)
-        if self.cwd is None or self.tree.find(self.cwd) is None:
+        return library.scan(root, library.Index(library.index_path(Path(data), root) if data else None))
+
+    async def rescan_in_background(self):
+        """Like rescan, reading off the UI thread: after a sync there may be a thousand new files to read."""
+        root, before = self.root, self.tree
+        tree = await asyncio.to_thread(self.read_tree, root)
+        if root == self.root and self.tree is before:      # else it was read again meanwhile: that one is newer
+            self.show_tree(tree)
+
+    def show_tree(self, tree: library.Folder):
+        self.tree = tree
+        if self.cwd is None or self.find_folder(self.cwd) is None:
             self.cwd = self.root
         self.draw_library()
+
+    # ---- the examples: the app's own files, read only, always those of this version, never synced (SPEC §8.2)
+    @property
+    def examples(self) -> library.Folder:
+        if self._examples is None:
+            self._examples = library.scan(EXAMPLES)
+        return self._examples
+
+    def is_example(self, path: Path | None) -> bool:
+        """A song or folder of the built-in examples. Not when they are the library itself (development)."""
+        return path is not None and self.root != EXAMPLES and path.is_relative_to(EXAMPLES)
+
+    def find_folder(self, path: Path) -> library.Folder | None:
+        return self.examples.find(path) if self.is_example(path) else self.tree.find(path)
+
+    def target_folder(self) -> Path:
+        """Where a new or imported song goes: the open folder, the main one during a search or in the examples."""
+        return self.root if not self.cwd or self.query.strip() or self.is_example(self.cwd) else self.cwd
+
+    def old_examples(self) -> bool:
+        """The library has the "examples" folder that versions up to 0.63 copied into it."""
+        old = self.root / "examples"
+        return self.root != EXAMPLES and (old / "demo.chs").is_file() and (old / "amazing_grace.chs").is_file()
+
+    def examples_notice(self) -> ft.Control:
+        def done(e):
+            self.settings.examples_told = True
+            self.run(self.save_settings())
+            self.draw_library()
+        return ft.Container(
+            bgcolor=EXAMPLES_BG, border_radius=8, padding=ft.Padding.only(left=14, right=6, top=6, bottom=6),
+            content=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("book-open", 20, EXAMPLES_COLOR), ft.Text(tr("lib.examples_notice"), size=13, expand=True),
+                ft.TextButton(tr("lib.examples_ok"), on_click=done)]))
 
     def on_resize(self, e=None):
         if self.screen == "editor":
             self.draw()
-        elif self.screen == "library" and self.settings.library_view == "cards":
+        elif self.screen == "library":
+            self.place_actions()
+            self.lib_actions.update()
+            self.fill_visible()                   # a taller window shows more rows
+            if self.settings.library_view != "cards":
+                return
             self._resize_ticket = getattr(self, "_resize_ticket", 0) + 1
             self.run(self.relayout_cards(self._resize_ticket))
 
@@ -871,6 +979,19 @@ class App:
         n, w = self.fit_cards()
         if self.card_layout != (n, round(w)):
             self.draw_library()
+
+    def round_report(self, **kw) -> ft.Container:
+        return ft.Container(
+            width=ACTION_H, height=ACTION_H, shape=ft.BoxShape.CIRCLE, ink=True, alignment=ft.Alignment.CENTER,
+            bgcolor="#C2410C", tooltip=tr("rep.title"), on_click=self.open_report, content=ic.icon("bug", 22, ft.Colors.WHITE),
+            shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.3, ft.Colors.BLACK)), **kw)
+
+    def place_actions(self):
+        """The library has its own round button, in one row with the other two; on a narrow screen "New folder" is
+        its icon alone, so that the three fit."""
+        narrow = (self.page.width or 1000) < 440
+        self.folder_btn.visible, self.folder_icon_btn.visible = not narrow, narrow
+        self.report_btn.visible = False
 
     def fit_cards(self) -> tuple[int, float]:
         """Columns and card width for the current window: as many columns as fit cards at most
@@ -888,7 +1009,7 @@ class App:
     def letter_header(self, letter: str) -> ft.Control:
         """ "A ─────────" between the groups of songs."""
         return ft.Container(
-            padding=ft.Padding.only(left=2, right=4, top=10, bottom=2),
+            height=LETTER_H, padding=ft.Padding.only(left=2, right=4, top=10, bottom=2),
             content=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(letter, size=20, weight=ft.FontWeight.W_700, color=CARD_TITLE_BG),
                 ft.Container(expand=True, height=1.5, bgcolor=ft.Colors.BLUE_GREY_200)]))
@@ -900,6 +1021,8 @@ class App:
         self.page.appbar = self.lib_appbar
         self.page.floating_action_button = None
         self.page.controls = [ft.SafeArea(expand=True, content=self.lib_body)]
+        self.cards.controls, self.items.controls = [], []       # drawn again below: never sent twice
+        self._remounted = True
         if self.root:
             self.rescan()             # titles or files may have changed meanwhile
         else:
@@ -907,9 +1030,64 @@ class App:
         self.draw_sync_status()
         self.run(self.sync_now())
 
+    # ---- long lists: rows empty but already as tall as they will be, filled when they come near the screen
+    def lazy_rows(self, songs: list, per_row: int, height: float, build) -> list[ft.Control]:
+        """The rows of `songs`, `build(songs of the row)` making each one's content: now, or on arrival if the
+        list is long (Flet compares a whole list at every update: 1460 cards took 1.5 s before anything moved)."""
+        rows = []
+        for i in range(0, len(songs), per_row):
+            part = songs[i:i + per_row]
+            row = ft.Container(height=height)
+            if self._lazy:
+                self._unfilled[id(row)] = lambda part=part: build(part)
+            else:
+                row.content = build(part)
+            rows.append(row)
+        return rows
+
+    def fill_visible(self, update: bool = True):
+        """Fill the empty rows on the screen and within a screen of it, above and below; and always those at the
+        top, where a list put on the page again starts without saying so."""
+        if not self._unfilled:
+            return
+        view = self.lib_results.content
+        screen = max(self.page.height or 800, 400)
+        low, high = self.lib_scroll - screen, self.lib_scroll + 2 * screen
+        y, new = 0.0, []
+        for row in view.controls:
+            h = (row.height or 72) + (view.spacing or 0)
+            if y > high:
+                break
+            if (y + h >= low or y < screen) and id(row) in self._unfilled:
+                row.content = self._unfilled.pop(id(row))()
+                new.append(row)
+            y += h
+        if update and new:
+            self.page.update(*new)                # these rows alone
+
+    def on_lib_scroll(self, e: ft.OnScrollEvent):
+        self.lib_scroll = e.pixels
+        if self._unfilled and not self._filling:
+            self._filling = True
+            self.run(self.fill_soon())
+
+    async def fill_soon(self):
+        """Fill where the list is, not everywhere it passed: one filling at a time, for the latest position, with room
+        for clicks in between (dragging the bar through 1460 songs kept the app busy for seconds)."""
+        try:
+            at = None
+            while self.screen == "library" and at != self.lib_scroll:
+                at = self.lib_scroll
+                await asyncio.sleep(FILL_PAUSE)
+                if at == self.lib_scroll or abs(at - self.lib_scroll) < (self.page.height or 800):
+                    self.fill_visible()           # still, or slow enough to read: not while it flies past
+        finally:
+            self._filling = False
+
     def draw_library(self):
         """Redraw the library: breadcrumbs, then folders and songs of the open folder (or the search
-        results) as cards or as a list, grouped A–Z when sorted by title or artist."""
+        results) as cards or as a list, grouped A–Z when sorted by title or artist. Long lists
+        are filled as they are scrolled (lazy_rows)."""
         if self.screen != "library":
             return
         self.page.floating_action_button = None
@@ -933,34 +1111,52 @@ class App:
         ic.set_icon(self.view_btn, "list" if cards else "layout-grid")     # the view the button switches to
         self.view_btn.tooltip = tr("lib.view_list") if cards else tr("lib.view_cards")
         self.draw_sort_menu()
-        folder = self.tree.find(self.cwd) or self.tree
+        folder = self.find_folder(self.cwd) or self.tree
+        in_examples = self.is_example(folder.path)
         searching = bool(self.query.strip())
         self.search.suffix_icon = self.clear_btn if self.query else None
         if searching:
-            songs = library.sort_songs(library.search(self.tree, self.query), st.sort_by, st.sort_desc)
-            self.crumbs.controls = [ft.Text(tr("lib.results", n=len(songs), folder=self.tree.name),
+            songs = library.sort_songs(library.search(self.examples if in_examples else self.tree, self.query), st.sort_by, st.sort_desc)
+            self.crumbs.controls = [ft.Text(tr("lib.results", n=len(songs), folder=self.place_label(EXAMPLES) if in_examples else self.tree.name),
                                             color=ft.Colors.BLUE_GREY_700)]
             folders = []
         else:
             songs = library.sort_songs(folder.songs, st.sort_by, st.sort_desc)
             self.crumbs.controls = self.breadcrumbs(folder)
             folders = folder.folders
+        self._lazy, self._unfilled = len(songs) > MANY_SONGS, {}
+        self.place_actions()                      # the width may be known only now (phones)
         self.tell_apart = tell_apart(songs)
+        # the built-in examples: a folder of their own, first in the main folder
+        at_home = not searching and folder is self.tree and self.root != EXAMPLES
+        show_examples = at_home and st.show_examples
         # A–Z groups when sorted by title or artist (by that field's initial); folders always first
         field = library.GROUPED_SORTS.get(st.sort_by)
         groups = library.group_by_letter(songs, field, st.sort_desc) if field else [(None, songs)]
         if cards:
-            items = self.card_rows([self.folder_card(f.name, f.count(), f.path) for f in folders], FOLDER_H)
+            first = [self.folder_card(tr("lib.examples"), self.examples.count(), EXAMPLES)] if show_examples else []
+            items = self.card_rows(first + [self.folder_card(f.name, f.count(), f.path) for f in folders], FOLDER_H)
             for letter, group in groups:
                 if letter:
                     items.append(self.letter_header(letter))
-                items += self.card_rows([self.song_card(s, show_folder=searching) for s in group])
+                items += self.lazy_rows(group, self.fit_cards()[0], CARD_H, lambda part: self.card_rows(
+                    [self.song_card(s, show_folder=searching) for s in part])[0])
         else:
-            items = [self.folder_tile(f) for f in folders]
+            items = [self.folder_tile(f) for f in ([self.examples] if show_examples else []) + folders]
             for letter, group in groups:
                 if letter:
                     items.append(self.letter_header(letter))
-                items += [self.song_tile(s, show_folder=searching) for s in group]
+                if self._lazy:                    # rows of a known height: the text of a tile is cut to fit
+                    narrow = (self.page.width or 1000) < 700
+                    items += self.lazy_rows(group, 1, 88 if narrow else 72, lambda part: self.song_tile(
+                        part[0], show_folder=searching, lines=2 if narrow else 1))
+                else:
+                    items += [self.song_tile(s, show_folder=searching) for s in group]
+        if show_examples and not st.examples_told and self.old_examples():
+            items.insert(0, self.examples_notice())
+        if show_examples and not folders and not songs:            # only the examples: the library itself is empty
+            items.append(ft.Container(ft.Text(tr("lib.empty_folder"), color=ft.Colors.BLUE_GREY_600),
+                                      padding=ft.Padding.all(16)))
         if not items:
             view: ft.Control = ft.Container(ft.Text(tr("lib.no_songs") if searching else tr("lib.empty_folder"),
                                                     color=ft.Colors.BLUE_GREY_600), padding=ft.Padding.all(16))
@@ -975,7 +1171,23 @@ class App:
             self.lib_body.content = self.lib_main
         n, w = self.fit_cards()
         self.card_layout = (n, round(w))
+        # another folder, search or order starts from the top; the same one (back from a song, after a sync) stays
+        # where it was
+        key = (folder.path, self.query.strip(), st.sort_by, st.sort_desc, cards)
+        moved = key != self._drawn
+        if moved:
+            self._drawn, self.lib_scroll = key, 0.0
+        self.fill_visible(update=False)
         self.page.update()
+        if (moved or self._remounted) and view in (self.cards, self.items):
+            self.run(self.scroll_library(view, self.lib_scroll))
+        self._remounted = False
+
+    async def scroll_library(self, view: ft.ListView, offset: float):
+        try:
+            await view.scroll_to(offset=offset, duration=0)
+        except Exception:                         # noqa: BLE001 — the list left the screen meanwhile
+            return
 
     def home_label(self) -> str:
         """Name of the main folder as the user knows it: for a synced library its local copy (a folder
@@ -988,6 +1200,8 @@ class App:
 
     def place_label(self, folder: Path) -> str:
         """`folder` for dialogs: "Google Drive › Jazz › Ballads" (main folder label, then the subfolders)."""
+        if self.is_example(folder):
+            return " › ".join([tr("lib.examples"), *folder.relative_to(EXAMPLES).parts])
         rel = folder.relative_to(self.root).parts if self.root and folder.is_relative_to(self.root) else None
         if rel is None:
             return str(folder)
@@ -995,18 +1209,21 @@ class App:
 
     def breadcrumbs(self, folder: library.Folder) -> list[ft.Control]:
         """⬆ (parent folder) · 🏠 main folder › sub › sub: every part but the last opens that folder."""
-        rel = folder.path.relative_to(self.root).parts
-        parts = [self.root.joinpath(*rel[:i]) for i in range(len(rel) + 1)]
+        if self.is_example(folder.path):
+            parts = [self.root, EXAMPLES]                       # they have no subfolders
+        else:
+            rel = folder.path.relative_to(self.root).parts
+            parts = [self.root.joinpath(*rel[:i]) for i in range(len(rel) + 1)]
         at_root = folder.path == self.root
         out: list[ft.Control] = [
-            (up := ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(folder.path.parent))),
+            (up := ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(parts[-2]))),
             ft.VerticalDivider(width=12),
         ]
         ic.set_enabled(up, not at_root)
         for i, p in enumerate(parts):
             if i:
                 out.append(ic.icon("chevron-right", ic.SMALL, ft.Colors.BLUE_GREY_400))
-            label = self.home_label() if i == 0 else p.name
+            label = self.home_label() if i == 0 else tr("lib.examples") if p == EXAMPLES else p.name
             current = p == folder.path
             if i == 0:
                 home = ft.Row(tight=True, spacing=6, controls=[
@@ -1021,8 +1238,8 @@ class App:
                 out.append(ft.TextButton(label, on_click=lambda e, p=p: self.go(p)))
         return out
 
-    def song_tile(self, s: library.SongFile, show_folder: bool = False) -> ft.ListTile:
-        where = s.path.relative_to(self.root).as_posix() if show_folder else s.path.name
+    def song_tile(self, s: library.SongFile, show_folder: bool = False, lines: int | None = None) -> ft.ListTile:
+        where = s.path.relative_to(self.root).as_posix() if show_folder and not self.is_example(s.path) else s.path.name
         mark = self.tell_apart.get(s.path)
         parts = [(x, None) for x in (s.artist, song_meta(s)) if x] + [(where, "file")] + \
                 [(text, field) for field, text in song_dates(s).items()]
@@ -1033,13 +1250,20 @@ class App:
             spans.append(ft.TextSpan(text, ft.TextStyle(color=SAME_TITLE_COLOR, weight=ft.FontWeight.W_600)
                                      if field and field == mark else None))
         return ft.ListTile(
-            leading=ic.icon("file-music", 22, CARD_TITLE_BG),
-            title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.BLUE_GREY_500),
+            leading=ic.icon("file-text", 22, CARD_LYRICS_BG, tooltip=tr("lib.lyrics_tip")) if s.view == "lyrics"
+            else ic.icon("file-music", 22, CARD_TITLE_BG),
+            title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.BLUE_GREY_500, max_lines=lines,
+                                                         overflow=ft.TextOverflow.ELLIPSIS if lines else None),
             trailing=ft.Row(tight=True, spacing=4, controls=[self.tag_chip(t) for t in s.tags[:4]]) if s.tags else None,
             on_click=lambda e, p=s.path: self.open_song(p))
 
     def folder_tile(self, f: library.Folder) -> ft.ListTile:
         n = f.count()
+        if self.is_example(f.path):
+            return ft.ListTile(
+                leading=ic.icon("book-open", 22, EXAMPLES_COLOR), title=ft.Text(tr("lib.examples")),
+                subtitle=ft.Text(tr_count(n, "songs") + " · " + tr("lib.read_only")), trailing=ic.icon("chevron-right"),
+                tooltip=tr("lib.examples_tip"), on_click=lambda e, p=f.path: self.go(p))
         return ft.ListTile(
             leading=ic.icon("folder", 22, FOLDER_COLOR),
             title=ft.Text(f.name), subtitle=ft.Text(tr_count(n, "songs")),
@@ -1097,9 +1321,14 @@ class App:
         self.run(self.sync_now())
 
     def song_card(self, s: library.SongFile, show_folder: bool = False) -> ft.Control:
-        """Title in a blue band, then artist, key · time · tempo, tags, file and dates, one line each;
+        """Title in a blue band (green for words and chords), then artist, key · time · tempo, tags, file and dates, one line each;
         every card has the same height (CARD_H), the file and the dates sit at the bottom."""
+        lyrics = s.view == "lyrics"
         meta = []
+        if lyrics:                                # the colour alone is not enough for everybody
+            meta.append(ft.Container(ft.Text(tr("lib.lyrics"), size=11, weight=ft.FontWeight.W_600, color=CARD_LYRICS_BG),
+                                     bgcolor=ft.Colors.GREEN_50, border_radius=4, tooltip=tr("lib.lyrics_tip"),
+                                     padding=ft.Padding.symmetric(horizontal=6, vertical=1)))
         if s.key:
             meta.append(meta_item("music", pretty_chord(s.key)))
         if s.time:
@@ -1127,7 +1356,7 @@ class App:
             rows.append(ft.Text(text, size=12, color=SAME_TITLE_COLOR if hit else DATE_COLOR,
                                 weight=ft.FontWeight.W_600 if hit else None, **one_line))
         title = ft.Container(
-            bgcolor=CARD_TITLE_BG, height=60, alignment=ft.Alignment.CENTER_LEFT,
+            bgcolor=CARD_LYRICS_BG if lyrics else CARD_TITLE_BG, height=60, alignment=ft.Alignment.CENTER_LEFT,
             padding=ft.Padding.symmetric(horizontal=14, vertical=8),
             content=ft.Text(s.title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE, max_lines=2,
                             overflow=ft.TextOverflow.ELLIPSIS))
@@ -1145,18 +1374,21 @@ class App:
         the top right corner over the content, so it does not take a row of its own (on phones the count
         ended up against the bottom edge)."""
         sub = tr_count(count, "songs")
+        example = self.is_example(path)                  # purple, its own icon, no actions (read only)
+        if example:
+            sub += " · " + tr("lib.read_only")
         return ft.Card(
-            elevation=0, margin=0, bgcolor=ft.Colors.AMBER_50, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            elevation=0, margin=0, bgcolor=EXAMPLES_BG if example else ft.Colors.AMBER_50, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             content=ft.Stack(controls=[
                 ft.Container(
                     padding=ft.Padding.only(left=14, right=14, top=12, bottom=12), ink=True,
-                    on_click=lambda e: self.go(path), expand=True,
+                    on_click=lambda e: self.go(path), expand=True, tooltip=tr("lib.examples_tip") if example else None,
                     content=ft.Column(spacing=5, controls=[
-                        ic.icon("folder", 30, FOLDER_COLOR),
+                        ic.icon("book-open", 30, EXAMPLES_COLOR) if example else ic.icon("folder", 30, FOLDER_COLOR),
                         ft.Container(ft.Text(name, size=16, weight=ft.FontWeight.W_600, max_lines=2,
                                              overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
                         ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])),
-                ft.Container(self.folder_menu(path), right=0, top=0)]))
+                *([] if example else [ft.Container(self.folder_menu(path), right=0, top=0)])]))
 
     def tag_chip(self, tag: str) -> ft.Control:
         return ft.Container(
@@ -1231,7 +1463,7 @@ class App:
     async def new_folder(self, e=None):
         """Create a subfolder of the open folder (of the main folder during a search) and open it."""
         name = ft.TextField(label=tr("lib.folder_name"), autofocus=True, value="")
-        where = self.cwd if self.cwd and not self.query.strip() else self.root
+        where = self.target_folder()
         choice = await self.ask(tr("new_folder"), ft.Column(tight=True, controls=[
             name, ft.Text(tr("lib.new_in", folder=self.place_label(where)), size=12, color=ft.Colors.BLUE_GREY_600)]),
             [(tr("cancel"), None), (tr("lib.create"), "ok")])
@@ -1249,7 +1481,7 @@ class App:
 
     async def new_song(self, e):
         title = ft.TextField(label=tr("lib.new_title"), autofocus=True, value="")
-        where = self.cwd if self.cwd and not self.query.strip() else self.root
+        where = self.target_folder()
         choice = await self.ask(tr("new_song"), ft.Column(tight=True, controls=[
             title, ft.Text(tr("lib.new_in", folder=self.place_label(where)),
                            size=12, color=ft.Colors.BLUE_GREY_600)]), [(tr("cancel"), None), (tr("lib.create"), "ok")])
@@ -1330,6 +1562,7 @@ class App:
             selected=[self.settings.language], show_selected_icon=False,
             segments=[ft.Segment(value=code, label=ft.Text(name)) for code, name in LANGUAGES.items()],
             on_change=lambda e: self.set_language(e.control.selected[0]))
+        self.set_examples = ft.Switch(value=True, on_change=lambda e: self.set_default("show_examples", e.control.value))
         self.set_colors = ft.Switch(value=False, on_change=lambda e: self.set_default(
             "label_colors", "by_type" if e.control.value else "theme"))
 
@@ -1373,6 +1606,7 @@ class App:
                     ft.Container(ft.Row(wrap=True, spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                         controls=[self.sync_now_btn, self.sync_info]),
                                  padding=ft.Padding.only(left=16, bottom=8)),
+                    option(tr("set.show_examples"), tr("set.show_examples_help"), self.set_examples),
                     ft.Divider(height=24),
                     heading(tr("set.display")),
                     ft.Container(ft.Text(tr("set.display_help"), size=12, color=ft.Colors.BLUE_GREY_600),
@@ -1413,11 +1647,12 @@ class App:
                         self.map_rows,
                         ft.TextButton(tr("map.new"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
                                       on_click=lambda e: self.run(self.edit_mapping(None)))]),
-                                 padding=ft.Padding.only(left=72, right=16, bottom=12)),
+                                 padding=ft.Padding.only(left=72, right=16, bottom=12 + ACTION_H + 16)),
                     ]))])]))
 
     def show_settings(self, e=None):
         self.screen = "settings"
+        self.report_btn.visible = self.report_on
         self.page.appbar = self.set_appbar
         self.page.floating_action_button = None
         self.page.controls = [ft.SafeArea(expand=True, content=self.set_body)]
@@ -1479,6 +1714,7 @@ class App:
         self.set_chords.selected = [st.chord_symbols]
         self.set_names.selected = [st.note_names]
         self.set_turn.selected = [st.page_turn]
+        self.set_examples.value = st.show_examples
         self.set_colors.value = st.label_colors == "by_type"
         self.set_lang.selected = [st.language]
         self.draw_midi_ports()
@@ -1699,6 +1935,12 @@ class App:
                 ft.Container(width=4),
             ])
         self.theme_seg = theme_selector(lambda v: self.set_opt("theme", v))
+        # lead sheet or words and chords: the song says how it opens ({view}), this is for the open song only
+        self.view_seg = ft.SegmentedButton(
+            selected=["lead"], show_selected_icon=False,
+            segments=[ft.Segment(value=v, label=ft.Text(tr(f"ed.view.{v}")), tooltip=tr(f"ed.view_tip.{v}"))
+                      for v in ("lead", "lyrics")],
+            on_change=lambda e: self.set_opt("view", e.control.selected[0]))
         self.width_seg = bar_width_selector(lambda v: self.set_opt("bar_width", v))
         self.notation_seg = notation_selector(self.choose_notation)
         self.jazz_sw = ft.Switch(value=False, on_change=lambda e: self.set_opt(
@@ -1717,6 +1959,7 @@ class App:
         toolbar = ft.Row(
             wrap=True, spacing=14, run_spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
+                self.view_seg,
                 self.theme_seg,
                 self.width_seg,
                 self.notation_seg,
@@ -1740,8 +1983,9 @@ class App:
                 ic.button("minus", tr("ed.size_smaller"), lambda e: self.step_size(key, -10), size=16),
                 t,
                 ic.button("plus", tr("ed.size_bigger"), lambda e: self.step_size(key, 10), size=16)])
+        self.staff_stepper = stepper("staff_size", "ed.size_staff")
         sizes = ft.Row(wrap=True, spacing=18, run_spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            stepper("staff_size", "ed.size_staff"), stepper("chord_size", "ed.size_chords"),
+            self.staff_stepper, stepper("chord_size", "ed.size_chords"),
             stepper("lyric_size", "ed.size_lyrics"), stepper("note_size", "ed.size_notes"),
             stepper("row_spacing", "ed.size_rows"),
             ft.TextButton(tr("ed.size_save"), tooltip=tr("ed.size_save_tip"),
@@ -1919,6 +2163,7 @@ class App:
         self.opts = self.settings.layout_options()          # every song starts from the defaults
         self.show_editor = edit                             # view mode unless asked (new or imported song)
         self.fullscreen = False
+        self.pages.controls, self.single_page.content = [], None       # not the sheet of the song open before
         self.sync_option_controls()
         self.show_doc()
         self.show_editor_screen()
@@ -1929,6 +2174,7 @@ class App:
 
     def show_editor_screen(self):
         self.screen = "editor"
+        self.report_btn.visible = self.report_on
         self.page.appbar = self.ed_appbar
         self.page.floating_action_button = None
         self.page.controls = [ft.SafeArea(expand=True, content=self.ed_body)]
@@ -2055,7 +2301,10 @@ class App:
         dirty = self.dirty()
         self.title.value = ("● " if dirty else "") + (self.song_title or self.name)
         # Save: disabled until something changes (song or a MusicXML tab), then enabled and green
-        ic.set_enabled(self.save_btn, dirty)
+        example = self.is_example(self.path)                    # read only: Save makes a copy in the library
+        ic.set_enabled(self.save_btn, dirty or example)
+        ic.set_icon(self.save_btn, "save-plus" if example else "save")
+        self.save_btn.tooltip = tr("ed.save_copy") if example else tr("ed.save")
         self.save_btn.icon.color = SAVE_COLOR if dirty else ic.COLOR
         self.title.tooltip = str(self.path) if self.path else tr("ed.not_saved_tooltip")
         self.editor_panel.visible = self.divider.visible = self.show_editor
@@ -2065,12 +2314,13 @@ class App:
         ic.set_enabled(self.redo_btn, self.docs[0].history.can_redo)
         ic.set_icon(self.toggle_btn, "book-open" if self.show_editor else "pencil")
         # a song never saved has no file to delete
-        self.delete_item.visible = self.delete_sep.visible = self.path is not None
+        self.delete_item.visible = self.delete_sep.visible = self.path is not None and not example
         self.toggle_btn.tooltip = tr("ed.hide_editor") if self.show_editor else tr("ed.show_editor")
         if self.fullscreen:
             self.editor_panel.visible = self.divider.visible = False
         where = self.path.relative_to(self.root).as_posix() if self.path and self.root and \
-            self.path.is_relative_to(self.root) else (str(self.path) if self.path else tr("ed.not_saved"))
+            self.path.is_relative_to(self.root) else \
+            self.place_label(self.path) if example else (str(self.path) if self.path else tr("ed.not_saved"))
         self.draw_tabs()
         if self.doc.kind == "xml":
             lines = self.doc.text.count("\n") + 1
@@ -2105,6 +2355,7 @@ class App:
             return
         self.fullscreen = on
         self.toolbar_box.visible = not on
+        self.report_btn.opacity = 0.25 if on else 1          # over the music: there, but out of the way
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
         single = self.settings.page_turn == "single"
@@ -2656,12 +2907,17 @@ class App:
             dl, title, song_notation, bar_lines = await asyncio.to_thread(self.build, text, semis, opts, base)
         except Exception as err:          # keep typing even if the engine chokes on a half-written line
             self.error = f"{type(err).__name__}: {err}"
+            report.remember(err)
         else:
             if text != self.text or semis != self.transpose or opts != self.opts:
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
             self.bar_lines, self.song_view, self.song_midi = bar_lines
             self.midi_btn.visible = bool(self.song_midi)
+            view = opts.get("view") or self.song_view.get("view", "lead")
+            self.view_seg.selected = [view]
+            # no staff and no bar grid in the lyrics view: the controls that only act on them go away
+            self.width_seg.visible = self.notation_seg.visible = self.staff_stepper.visible = view != "lyrics"
             self.sync_size_texts()
             if not opts.get("notation_force"):      # until the reader switches: show the song's own choice
                 self.notation_seg.selected = [song_notation or opts["notation"]]
@@ -2676,7 +2932,7 @@ class App:
         ref = {id(b): sec.ref_line for sec in song.sections if sec.is_ref for b in sec.bars}
         bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
                      for b in song.bars]
-        view = {k: song.meta[k] for k in (*SIZE_KEYS, "row_spacing") if k in song.meta}   # the song's own sizes
+        view = {k: song.meta[k] for k in (*SIZE_KEYS, "row_spacing", "view") if k in song.meta}   # the song's own sizes
         return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, view, song.midi)
 
     def draw(self):
@@ -2954,7 +3210,13 @@ class App:
 
     async def save(self, e=None):
         """Save every open file with changes: the song and its MusicXML tabs (nothing if none changed)."""
-        if self.screen != "editor" or (self.path and not self.dirty()):
+        if self.screen != "editor":
+            return
+        if self.is_example(self.path):
+            if await self.save_copy():
+                await self.refresh_tabs([self.path.name])
+            return
+        if self.path and not self.dirty():
             return
         if not self.path:
             if await self.save_as():
@@ -2989,6 +3251,37 @@ class App:
         self.toast(msg)
         self.run(self.sync_now())
 
+    async def save_copy(self) -> bool:
+        """An example is never written: its text, as edited, becomes a song of the library, with the MusicXML files
+        it cites (library.import_song, never overwriting), and that copy is the open song from then on."""
+        name = ft.TextField(label=tr("ed.file_name"), autofocus=True, suffix=ft.Text(library.EXT), value=self.path.stem)
+        choice = await self.ask(tr("ed.save_copy_title"), ft.Column(tight=True, spacing=8, controls=[
+            ft.Text(tr("ed.save_copy_text")), name,
+            ft.Text(tr("lib.new_in", folder=self.place_label(self.root)), size=12, color=ft.Colors.BLUE_GREY_600)]),
+            [(tr("cancel"), None), (tr("save"), "ok")])
+        if choice != "ok":
+            return False
+        old = self.text
+        self.stamp(new_file=True)
+        try:
+            result = library.import_song(self.root, (name.value or "").strip() or self.path.stem, self.text, self.base_dir)
+            text = result.path.read_text(encoding="utf-8")
+        except OSError as err:
+            self.text = old
+            self.show_doc()
+            self.toast(tr("ed.save_failed", err=err))
+            return False
+        self.path, self.base_dir, self.name = result.path, result.path.parent, result.path.stem
+        self.docs[0].name, self.docs[0].path = result.path.name, result.path
+        self.text = self.saved_text = text                  # references to renamed MusicXML files
+        self.docs = self.docs[:1]                            # their tabs: those of the copies
+        self.doc_index = 0
+        self.load_musicxml_docs()
+        self.show_doc()
+        self.cwd = self.root
+        self.draw()
+        return True
+
     async def save_as_clicked(self, e=None):
         if await self.save_as():
             await self.refresh_tabs([self.path.name if self.path else self.name])
@@ -3018,7 +3311,9 @@ class App:
         system dialog is a button away (*Other location…*), and the only way for files outside the library."""
         if not await self.confirm_newer_format():
             return False
-        folder = self.path.parent if self.path else (self.cwd or self.root)
+        if self.is_example(self.path):
+            return await self.save_copy()
+        folder = self.path.parent if self.path else self.target_folder()
         if self.root and folder and folder.is_relative_to(self.root):
             name = ft.TextField(label=tr("ed.file_name"), autofocus=True, suffix=ft.Text(library.EXT),
                                 value=self.path.stem if self.path else (self.song_title or self.name))
@@ -3052,7 +3347,7 @@ class App:
         old = self.text
         self.stamp(new_file=True)
         data = self.text.encode("utf-8")
-        start = self.path.parent if self.path else (self.cwd or self.root)
+        start = self.path.parent if self.path else self.target_folder()
         path = await self.picker.save_file(dialog_title=tr("ed.save_source"),
                                            file_name=f"{library.safe_filename(self.song_title or self.name)}.chs",
                                            initial_directory=str(start) if start else None,
@@ -3081,7 +3376,7 @@ class App:
 
     async def delete_song(self, e=None):
         """Delete the open song after confirmation, then go back to the library."""
-        if self.screen != "editor" or not self.path:
+        if self.screen != "editor" or not self.path or self.is_example(self.path):
             return
         path = self.path
         synced = self.sync_state() is not None and self.root is not None and path.is_relative_to(self.root)
@@ -3155,7 +3450,7 @@ class App:
         MusicXML files it cites, never overwriting (library.import_song); then open the copy."""
         if not self.root:
             return
-        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip"],
+        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip", *chordpro.EXTENSIONS],
                                              with_data=True)
         if not files:
             return
@@ -3165,11 +3460,16 @@ class App:
             await self.import_zip_file(f, src)
             return
         try:
-            text = src.read_text(encoding="utf-8") if src else (f.bytes or b"").decode("utf-8")
+            data = src.read_bytes() if src else f.bytes or b""
+            old = f.name.lower().endswith(tuple("." + x for x in chordpro.EXTENSIONS))
+            text = chordpro.decode(data) if old else data.decode("utf-8")
         except (OSError, UnicodeDecodeError) as err:
             self.toast(tr("ed.open_failed", name=f.name, err=err))
             return
-        dest = self.cwd if self.cwd and not self.query.strip() else self.root
+        dest = self.target_folder()
+        if f.name.lower().endswith(tuple("." + x for x in chordpro.EXTENSIONS)):
+            await self.import_chordpro(dest, text, Path(f.name).stem)
+            return
         try:
             # on a phone or the web the file comes without its folder: its MusicXML cannot be copied
             result = library.import_song(dest, f.name, text, src.parent if src else None)
@@ -3184,6 +3484,24 @@ class App:
         self.rescan()
         self.open_song(result.path)
         self.toast(msg)
+        self.run(self.sync_now())
+
+    async def import_chordpro(self, dest: Path, text: str, name: str):
+        """A ChordPro file: each of its songs becomes a .chs that opens in the lyrics view (chordpro.import_text)."""
+        try:
+            songs, to_check = await asyncio.to_thread(chordpro.import_text, dest, text, name)
+        except (OSError, ValueError) as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        if not songs:
+            self.toast(tr("lib.import_chs_failed", err=tr("csm.none")))
+            return
+        self.rescan()
+        if len(songs) == 1:
+            self.open_song(songs[0])
+        self.toast((tr("lib.imported_chs", name=songs[0].name, folder=self.place_label(dest)) if len(songs) == 1
+                    else tr("lib.zip_imported", n=len(songs), folder=self.place_label(dest))) +
+                   (tr("ireal.to_check", n=to_check) if to_check else ""))
         self.run(self.sync_now())
 
     async def open_ireal(self, e=None):
@@ -3204,7 +3522,7 @@ class App:
 
     async def import_chordsheet(self, text: str, file_name: str | None):
         """A source text, or (no file name) a public link, read from the site now and only once; then opened."""
-        dest = self.cwd if self.cwd and not self.query.strip() else self.root
+        dest = self.target_folder()
         title, artist, origin = Path(file_name or "").stem, "", ""
         try:
             if file_name is None:
@@ -3225,7 +3543,7 @@ class App:
     async def import_ireal(self, text: str):
         """The songs of the iReal Pro links in `text` into the open folder (ireal.import_text): one song is then
         opened, a playlist goes into a new folder."""
-        dest = self.cwd if self.cwd and not self.query.strip() else self.root
+        dest = self.target_folder()
         try:
             result = await asyncio.to_thread(ireal.import_text, dest, text)
         except (OSError, ValueError, IndexError) as err:
@@ -3248,7 +3566,7 @@ class App:
     async def import_zip_file(self, f, src: Path | None):
         """A .zip into the open folder (library.import_zip): one song with its MusicXML (then opened), or
         several songs, e.g. an exported library, in a new folder named after the archive."""
-        dest = self.cwd if self.cwd and not self.query.strip() else self.root
+        dest = self.target_folder()
         try:
             data = src.read_bytes() if src else (f.bytes or b"")
             result = await asyncio.to_thread(library.import_zip, dest, data, f.name)
@@ -3385,10 +3703,33 @@ class App:
         except Exception as err:                  # noqa: BLE001 — report, never crash the editor
             self.toast(tr("ed.share_failed", err=err))
 
+    # ---- error reports
+    def open_report(self, e=None):
+        """The window to report a problem (report_dialog.py), with the technical data of now; the open song only if
+        the user adds it."""
+        p, editing = self.page, self.screen == "editor"
+        screen = self.screen + (" (full screen)" if self.fullscreen else "")
+        if editing:
+            screen += f", view {self.view_seg.selected[0]}, editor {'open' if self.show_editor else 'closed'}"
+        info = report.details(
+            commit=COMMIT, platform=getattr(p.platform, "value", p.platform), system=f"{platform.system()} {platform.release()}",
+            language=self.settings.language, window=f"{round(p.width or 0)} x {round(p.height or 0)}", screen=screen,
+            format=formats.label(formats.detect(self.text).version) if editing else None, sync=self.settings.sync_mode)
+        ReportDialog(p, self.clipboard, info, self.text if editing else None).open()
+
     # ---- helpers
-    def run(self, coro):
+    def run(self, coro, background: bool = False):
+        """Start a coroutine. Started by an action of the user it is part of it for the veil (busy.py), unless
+        `background`."""
+        part = CURRENT.get() is not None and not background
+
         async def task():
-            await coro
+            if part:
+                async with self.busy.working():
+                    await coro
+            else:
+                CURRENT.set(None)
+                await coro
         self.page.run_task(task)
 
     def toast(self, msg: str):

@@ -543,3 +543,33 @@ def test_chordsheet_dialog():
     assert (d.link.disabled, d.ok.disabled) == (True, False) and "3" in d.status.value
     d.set_file("x.txt", "")
     assert d.ok.disabled
+
+
+# ---- import from standard ChordPro (SPEC §9d)
+def test_chordpro_import(tmp_path):
+    """Short names spelled out, {chorus} → {ref}, N.C. and annotations, lines of words kept, tabs as typed, several songs in
+    a file; the result opens in the lyrics view and reads without warnings."""
+    from modernsheet import chordpro, library, parse
+    text = ("{t: Luna}\n{st: Prova}\n{artist: Uno}\n{artist: Due}\n{key: G}\n{capo: 2}\n{meta: tempo 92}\n{time: 4/4}\n"
+            "{copyright: nessuno}\n{np}\n\n{sov: Strofa}\nLa [G]luna | di car[Em7/B]ta\nsolo parole\n[N.C.]fer[*forte]mo [(C)]qui\n{eov}\n\n"
+            "{soc}\nE can[C]to\n{eoc}\n{soc}\nAltro [D]coro\n{eoc}\n{chorus}\n{c: Assolo {x}\n{sot}\ne|--0--|  [1]\n{eot}\n"
+            "Riga senza [Bb]sezione\n{new_song}\n{title: Seconda}\n[A]Ciao\n")
+    songs = chordpro.convert(text)
+    assert [s.title for s in songs] == ["Luna", "Seconda"] and all(s.notes == [] for s in songs)
+    chs = songs[0].chs
+    for line in ("{view: lyrics}", "{subtitle: Prova}", "{artist: Uno, Due}", "{tempo: 92}", "{capo: 2}", "# copyright: nessuno",
+                 "{start_of_verse: Strofa}", "La [G]luna \\| di car[Em7/B]ta", "solo parole", '[/]fer[% "forte"]mo [(C)]qui',
+                 "{start_of_chorus: Chorus}", "{start_of_chorus: Chorus 2}", "{ref: Chorus 2}", "e|--0--|  [1]", "{end_of_tab}"):
+        assert line in chs.split("\n"), line
+    for s in songs:
+        assert parse(s.chs).warnings == []
+    odd = chordpro.convert("{title: X}\n{define: A frets 0 0 2 2 2 0}\n{boh: 1}\n{start_of_abc}\nX:1\n{end_of_abc}\n[Assolo]ciao [A]qui\n{chorus}\n")[0]
+    assert len(odd.notes) == 5 and "import_warn" in odd.chs and '[% "Assolo"]ciao' in odd.chs and "# X:1" in odd.chs
+    assert parse(odd.chs).warnings == []
+    paths, to_check = chordpro.import_text(tmp_path, text, "file")
+    assert [p.name for p in paths] == ["Luna.chs", "Seconda.chs"] and to_check == 0
+    assert chordpro.import_text(tmp_path, "[A]Ciao", "nome file")[0][0].name == "nome file.chs"
+    assert library.read_info(tmp_path / "Luna.chs").view == "lyrics"
+    (tmp_path / "Luna.chs").write_text(chs.replace("{view: lyrics}\n", ""))      # without the directive it is like any other
+    assert library.read_info(tmp_path / "Luna.chs").view == ""
+    assert chordpro.decode("perché".encode("cp1252")) == "perché" == chordpro.decode("﻿perché".encode())

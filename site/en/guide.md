@@ -16,7 +16,7 @@ Download the app for macOS, Windows (also from the Microsoft Store), Linux or An
 
 ## The library
 
-On first start the library holds the **examples** folder with the example songs: a good way to see every feature. Your songs go next to it, in folders of your choice.
+The purple **Examples** folder holds the app's example songs, always up to date: a good way to see every feature. You can open and edit them while watching the preview; they are read only, so *Save* makes **a copy in the library**. If you do not need them, hide them in the settings. Your songs go next to it, in folders of your choice.
 
 - **Cards** with title, artist, key, time, BPM, tags, file name and creation and modification dates. The icon on the right switches to the **list** view.
 - **Sorting** by title, artist, key, BPM, last modified or date created, ascending or descending, from the button next to the search. By title and artist the songs are **grouped by letter** (A, B, C…).
@@ -42,7 +42,7 @@ Search looks through the whole library, subfolders included, ignoring case and a
 Tapping a card opens the song in **view mode**: just the sheet, with transposition above it and the **Appearance** button, which opens the other options.
 
 - **Transpose** – / +: changes chords and key signatures.
-- **Appearance**: **Fake Book** or **Clean**; **Grid** (all bars equal) or **Fill** (a song or a section can set one in the source with `{bar_width}`); **jazz symbols**; **Do Re Mi** (chords and keys with Italian note names; the source keeps the letters); **colours by section**; **Pages**: **Normal**; **One page**, which shrinks everything in proportion to fit the song (longer ones get small); **2 pages landscape**, landscape sheets with two pages side by side (a 4-page song becomes 2 sheets), handy on a tablet held sideways. They apply to the PDF too, and the choice is never saved; and the **sizes**, with − and +: **staff** (and notes), **chords**, **lyrics**, **annotations** and **row spacing**, from 60% to 180%. It is a **trial** that applies only while you look at the song: **Save in the song** writes it into the header (`{staff_size: 120%}`, `{chord_size: …}`, `{lyric_size: …}`, `{note_size: …}`, `{row_spacing: …}`), so the song always opens like this, on other devices too; *Back to the song's sizes* drops it. Sizes for **every** song are chosen in the Settings.
+- **Appearance**: **Lead sheet** or **Lyrics** (the words with the chords above, without a staff; for the open song. A song with `{view: lyrics}` opens like this and has a **green** band in the library); **Fake Book** or **Clean**; **Grid** (all bars equal) or **Fill** (a song or a section can set one in the source with `{bar_width}`); **jazz symbols**; **Do Re Mi** (chords and keys with Italian note names; the source keeps the letters); **colours by section**; **Pages**: **Normal**; **One page**, which shrinks everything in proportion to fit the song (longer ones get small); **2 pages landscape**, landscape sheets with two pages side by side (a 4-page song becomes 2 sheets), handy on a tablet held sideways. They apply to the PDF too, and the choice is never saved; and the **sizes**, with − and +: **staff** (and notes), **chords**, **lyrics**, **annotations** and **row spacing**, from 60% to 180%. It is a **trial** that applies only while you look at the song: **Save in the song** writes it into the header (`{staff_size: 120%}`, `{chord_size: …}`, `{lyric_size: …}`, `{note_size: …}`, `{row_spacing: …}`), so the song always opens like this, on other devices too; *Back to the song's sizes* drops it. Sizes for **every** song are chosen in the Settings.
 - **Staff / Both / Tab**: for guitar players, the notated parts also as **tablature**, under the staff or in its place (with the rhythm under the numbers). The app chooses string and fret to stay in a comfortable position; with `{capo}` frets start from the capo. Where needed, correct it in the song: `{tab_position: 5}` (the hand around the 5th fret), `~3` after a note (that string), `{tuning: drop D}` (tuning, also bass and ukulele).
 - **Full screen** (the icon with four corners): only the pages remain. On phones and tablets you can **zoom in with two fingers** and move sideways with one. In the Settings you choose the **page turning**: **Continuous** (the pages scroll) or **Single page** (one whole page at a time: a tap on the upper half of the screen goes to the previous one, on the lower half to the next). To leave, use the button at the top right or the **Esc** key.
 - Arrow keys, Page Up/Down, the space bar and **Bluetooth pedals** that send those keys turn the pages.
@@ -107,6 +107,10 @@ With the caret inside a notes block (`{start_of_notes}`) the **Notes** button ap
 
 A block with comments or directives inside it is edited as text: the app tells you so.
 
+## Reporting a problem
+
+The **round button** with the bug, at the bottom right of every screen, opens *Report a problem*: write what happened and press **Send**. The window shows the technical data sent with the text. The email is only for getting an answer, and the open song is attached only if you tick the box. If sending fails your text stays there, and *Copy* puts it on the clipboard. What we receive and how long we keep it is in the [privacy policy](/en/privacy/#error-reports-optional).
+
 ## Sync
 
 The library is always **local**: the app works without a network. In *Settings › Sync* you can keep it in step with:
@@ -118,6 +122,7 @@ Sync runs at start, after every save, every 5 minutes and with *Sync now*. Nothi
 
 ## Importing songs
 
+- **From ChordPro**: with *.chs, .zip or ChordPro file* choose a `.cho`, `.crd`, `.chopro`, `.chordpro` or `.pro` file. Words, chords, sections and tablatures stay, and the song opens in the **Lyrics** view: ChordPro has no bars. To make a lead sheet of it, add the bar lines and remove `{view: lyrics}`.
 - **Import a .chs or .zip file** (icon in the library bar): copies a `.chs` into the open folder, with the MusicXML files it cites, never overwriting anything. A **`.zip`** with one song brings its MusicXML files too (handy on iPad and Android); a `.zip` with several songs, such as an exported library, goes into a new folder named after the archive.
 - **Export the library** (*Settings › Folders*): all songs and MusicXML files in a `.zip`, with their folders: a backup, or the way to move to another device.
 - **From chordsheet.com**: from the import button choose **From chordsheet.com**, then the `.txt` file with the song's source or its **public link** (`https://www.chordsheet.com/public/…`). No login is needed. Key, BPM and time are not in the source: add them in the header. To import your whole account there is the [command-line tool](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) (it needs Python).

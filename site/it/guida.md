@@ -16,7 +16,7 @@ Scarica l'app per macOS, Windows (anche dal Microsoft Store), Linux o Android da
 
 ## La libreria
 
-Al primo avvio la libreria contiene la cartella **examples** con i brani di esempio: sono un buon modo per vedere tutte le funzioni. I tuoi brani vanno accanto, in cartelle a piacere.
+La cartella viola **Esempi** contiene i brani di esempio dell'app, sempre aggiornati: sono un buon modo per vedere tutte le funzioni. Puoi aprirli e modificarli guardando l'anteprima; sono in sola lettura, quindi *Salva* ne fa **una copia nella libreria**. Se non ti servono, nascondili dalle impostazioni. I tuoi brani vanno accanto, in cartelle a piacere.
 
 - **Card** con titolo, artista, tonalità, metro, BPM, tag, nome del file e date di creazione e modifica. Con l'icona a destra si passa alla vista a **elenco**.
 - **Ordinamento** per titolo, artista, tonalità, BPM, ultima modifica o data di creazione, crescente o decrescente, dal pulsante accanto alla ricerca. Per titolo e artista i brani sono **raggruppati per lettera** (A, B, C…).
@@ -42,7 +42,7 @@ La ricerca guarda in tutta la libreria, sottocartelle comprese, senza distinguer
 Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con la trasposizione in alto e il pulsante **Aspetto**, che apre le altre opzioni.
 
 - **Trasposizione** – / +: cambia sigle e armature.
-- **Aspetto**: **Fake Book** o **Clean**; **Griglia** (battute tutte uguali) o **Riempi** (un brano o una sezione possono fissarne una nel sorgente con `{bar_width}`); **sigle jazz**; **Do Re Mi** (accordi e tonalità con i nomi italiani; il sorgente resta con le lettere); **colori per sezione**; **Pagine**: **Normale**; **Una pagina**, che riduce tutto in proporzione per farci stare il brano (i più lunghi diventano piccoli); **2 pagine orizzontale**, fogli orizzontali con due pagine affiancate (un brano di 4 pagine diventa 2 fogli), comodi su un tablet in orizzontale. Valgono anche per il PDF e la scelta non viene salvata; e le **dimensioni**, con − e +: **pentagramma** (e note), **accordi**, **testo**, **annotazioni** e **spazio fra le righe**, dal 60% al 180%. È una **prova** che vale solo mentre guardi il brano: **Salva nel brano** la scrive nell'intestazione (`{staff_size: 120%}`, `{chord_size: …}`, `{lyric_size: …}`, `{note_size: …}`, `{row_spacing: …}`), così il brano si apre sempre così, anche sugli altri dispositivi; *Torna alle dimensioni del brano* la annulla. Le dimensioni per **tutti** i brani si scelgono nelle Impostazioni.
+- **Aspetto**: **Spartito** o **Testo** (le parole con gli accordi sopra, senza pentagramma; vale per il brano aperto. Un brano con `{view: lyrics}` si apre così e nella libreria ha la fascia **verde**); **Fake Book** o **Clean**; **Griglia** (battute tutte uguali) o **Riempi** (un brano o una sezione possono fissarne una nel sorgente con `{bar_width}`); **sigle jazz**; **Do Re Mi** (accordi e tonalità con i nomi italiani; il sorgente resta con le lettere); **colori per sezione**; **Pagine**: **Normale**; **Una pagina**, che riduce tutto in proporzione per farci stare il brano (i più lunghi diventano piccoli); **2 pagine orizzontale**, fogli orizzontali con due pagine affiancate (un brano di 4 pagine diventa 2 fogli), comodi su un tablet in orizzontale. Valgono anche per il PDF e la scelta non viene salvata; e le **dimensioni**, con − e +: **pentagramma** (e note), **accordi**, **testo**, **annotazioni** e **spazio fra le righe**, dal 60% al 180%. È una **prova** che vale solo mentre guardi il brano: **Salva nel brano** la scrive nell'intestazione (`{staff_size: 120%}`, `{chord_size: …}`, `{lyric_size: …}`, `{note_size: …}`, `{row_spacing: …}`), così il brano si apre sempre così, anche sugli altri dispositivi; *Torna alle dimensioni del brano* la annulla. Le dimensioni per **tutti** i brani si scelgono nelle Impostazioni.
 - **Pentagramma / Entrambi / Tablatura**: per chi suona la chitarra, le parti in notazione anche in **tablatura**, sotto il pentagramma o al suo posto (con il ritmo sotto i numeri). Corda e tasto li sceglie l'app, per restare in una posizione comoda; con `{capo}` i tasti partono dal capotasto. Dove serve si corregge nel brano: `{tab_position: 5}` (la mano attorno al 5° tasto), `~3` dopo una nota (quella corda), `{tuning: drop D}` (accordatura, anche basso e ukulele).
 - **Schermo intero** (l'icona con i quattro angoli): restano solo le pagine. Su telefono e tablet lo spartito si **ingrandisce con due dita**, e con un dito si sposta di lato. Nelle Impostazioni scegli il **cambio pagina**: **Continua** (le pagine scorrono) o **Singola pagina** (una pagina intera alla volta: un tocco nella metà alta dello schermo va alla precedente, nella metà bassa alla successiva). Per uscire c'è il pulsante in alto a destra, oppure il tasto **Esc**.
 - Le frecce, Pagina su/giù, lo spazio e le **pedaliere Bluetooth** girano le pagine.
@@ -107,6 +107,10 @@ Con il cursore dentro un blocco di note (`{start_of_notes}`) compare invece il p
 
 Un blocco con commenti o direttive al suo interno si modifica come testo: l'app te lo dice.
 
+## Segnalare un errore
+
+Il **pulsante rotondo** con l'insetto, in basso a destra in ogni schermata, apre *Segnala un errore*: scrivi che cosa è successo e premi **Invia**. La finestra mostra i dati tecnici che partono con il testo. L'e-mail serve solo se vuoi una risposta, e il brano aperto si allega solo spuntando la casella. Se l'invio non riesce il testo resta lì, e *Copia* lo mette negli appunti. Che cosa riceviamo e per quanto tempo lo conserviamo è nell'[informativa](/it/privacy/#segnalazioni-di-errore-facoltative).
+
 ## Sincronizzazione
 
 La libreria è sempre **locale**: l'app funziona anche senza rete. In *Impostazioni › Sincronizzazione* puoi tenerla allineata con:
@@ -118,6 +122,7 @@ La sincronizzazione parte all'avvio, dopo ogni salvataggio, ogni 5 minuti e con 
 
 ## Importare brani
 
+- **Da ChordPro**: con *File .chs, .zip o ChordPro* scegli un file `.cho`, `.crd`, `.chopro`, `.chordpro` o `.pro`. Parole, accordi, sezioni e tablature restano, e il brano si apre nella vista **Testo**: ChordPro non ha le battute. Se vuoi farne uno spartito, aggiungi le stanghette e togli `{view: lyrics}`.
 - **Importa file .chs o .zip** (icona nella barra della libreria): copia un `.chs` nella cartella aperta, con i MusicXML che cita, senza sovrascrivere nulla. Uno **`.zip`** con un brano porta con sé anche i suoi MusicXML (utile su iPad e Android); uno `.zip` con più brani, per esempio una libreria esportata, finisce in una nuova cartella con il nome dell'archivio.
 - **Esporta la libreria** (*Impostazioni › Cartelle*): tutti i brani e i MusicXML in un `.zip`, con le cartelle: un backup, o il modo per passare a un altro dispositivo.
 - **Da chordsheet.com**: dal pulsante di importazione scegli **Da chordsheet.com**, poi il file `.txt` con il sorgente del brano oppure il suo **link pubblico** (`https://www.chordsheet.com/public/…`). Non serve il login. Tonalità, BPM e metro non sono nel sorgente: aggiungili nell'intestazione. Per importare tutto il tuo account c'è lo [strumento a riga di comando](https://github.com/supermariolabs/modernsheet/tree/main/tools/chordsheet_import) (richiede Python).

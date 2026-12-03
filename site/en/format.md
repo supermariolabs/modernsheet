@@ -60,6 +60,7 @@ The directives at the top of the file, before the first section, describe the so
 | `bar_width` | `{bar_width: fit}` | `uniform` (equal bars, the app's *Grid*) or `fit`. See [Layout](#layout). |
 | `bars_per_line` | `{bars_per_line: 6}` | Bars per row. See [Layout](#layout). |
 | `row_spacing` | `{row_spacing: wide}` | Space between rows: `compact`, `normal`, `wide`, `extra` or a percentage between 50% and 300% (`120%`). |
+| `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), or `lead`, the lead sheet |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | This song's sizes, as a percentage (50%–200%): staff and notes, chord symbols, lyrics, annotations and `{text}` lines. They win over the app's settings; in the app *Appearance › Save in the song* writes them. |
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colours of the section boxes. See [Section colours](#section-colours). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Staff and/or tablature for bars with notes. See [Tablature](#guitar-tablature). |
@@ -176,7 +177,7 @@ In `section_colors` a key can be a section's **label** (`Chorus`), its **kind** 
 | `[C,,,]` | **rhythm slashes**, one per comma, spread over the duration |
 | `[C fermata]` | **fermata** |
 | `[C diamond]` or `[C <>]` | **diamond**: held chord, let ring |
-| `[A "1st"]` | **annotation** above the chord; `[% "repeat"]` on a repeated bar |
+| `[A "1st"]` | **annotation** above the chord, highlighted in yellow; `[% "repeat"]` on a repeated bar |
 
 They combine with each other and with the duration, in this order: push, name (optionally in parentheses), `:duration`, `~` and commas, then the words: `[<(G7):2~ fermata]`. They are notation only: they do not move the chord in time.
 

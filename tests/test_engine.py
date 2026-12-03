@@ -750,3 +750,96 @@ def test_sections_without_bars_share_a_line():
     ys = [op[2] for p in _layout(_parse("{format: v1}\n{title: T}\n" + empty("Una sezione") * 30)).pages for op in p
           if op[0] == "text" and op[3] == "Una sezione"]
     assert 1 < len(set(ys)) < 30                                    # they wrap at the margin
+
+
+def test_annotations_are_highlighted():
+    """An annotation has a hand-made yellow stroke under it: irregular, around the whole text, the same at every drawing
+    and different from one annotation to the next; nothing is highlighted without annotations."""
+    from modernsheet import layout as _layout, parse as _parse
+    from modernsheet.layout import Layout as _Layout
+    yellow = (_Layout.HIGHLIGHT, _Layout.HIGHLIGHT_DENSE)
+
+    def draw(body, **opts):
+        ops = _layout(_parse("{format: v1}\n{title: T}\n{start_of_verse: A}\n" + body + "\n{end_of_verse}\n"), **opts).pages[0]
+        return ops, [(i, o) for i, o in enumerate(ops) if o[0] == "path" and o[2] in yellow]
+
+    def points(op):
+        return [(s[k], s[k + 1]) for s in op[1] for k in range(1, len(s), 2)]
+    assert draw("| [C] | [F] |")[1] == []
+    body = '| [C "piano"] | [F "piano"] | [% "tutti"] | [G] |'
+    for opts in ({}, {"theme": "clean"}, {"note_size": 180}):
+        ops, strokes = draw(body, **opts)
+        assert len(strokes) == 6 and draw(body, **opts)[0] == ops                # two passes each, always the same
+        texts = [(i, o) for i, o in enumerate(ops) if o[0] == "text" and o[3] in ("piano", "tutti")]
+        assert len(texts) == 3
+        for n, (ti, t) in enumerate(texts):
+            i, stroke = strokes[2 * n]
+            xs, ys = zip(*points(stroke))
+            assert i < strokes[2 * n + 1][0] < ti                                # under the text
+            assert min(xs) < t[1] and min(ys) < t[2] and max(ys) > t[2] + t[5] * 0.6
+            assert len({round(y, 3) for y in ys}) > 4                            # not a rectangle
+        shape = [[(round(x - t[1], 3), round(y - t[2], 3)) for x, y in points(strokes[2 * n][1])] for n, (_, t) in enumerate(texts[:2])]
+        assert shape[0] != shape[1]                                              # the same word, another stroke
+
+
+def test_text_before_the_first_chord_without_bar_lines():
+    """"La [G]luna": the text before the first chord goes with it, as between bar lines; the whole line, chords included,
+    used to be dropped. A line with no chord at all is still reported."""
+    s = parse("{start_of_verse: A}\nLa [G]luna di car[Em]ta\nE can[C]to\nsolo parole\n{end_of_verse}\n")
+    assert [(b.events[0].chord, b.events[0].lyric) for b in s.bars] == [("G", "La luna di car"), ("Em", "ta"), ("C", "E canto")]
+    assert len(s.warnings) == 1 and s.warnings[0].startswith("line 4: text without chords")
+
+
+def test_lyrics_view():
+    """The lyrics view: every chord over its own syllable, words kept in lines, {ref} repeated in the key in force,
+    sections, tabs as typed; {view: lyrics} makes it the song's own view, the option wins over it."""
+    from modernsheet import layout as _layout, parse as _parse
+    head = "{view: lyrics}\n{title: T}\n{key: G}\n"
+    s = _parse(head + "La [G]luna di car[Em]ta\nsolo parole\n\naltra [C]riga\n{start_of_chorus}\nE can[C]to\n{end_of_chorus}\n"
+               "{start_of_tab}\ne|--0--|\n{end_of_tab}\n{key: A}\n{ref: Chorus}\n{c: fine}\n")
+    assert s.warnings == []
+    assert [(x.kind, x.untitled) for x in s.sections] == [("verse", True), ("chorus", False), ("tab", False), ("chorus", False), ("verse", True)]
+    assert [ln.kind for ln in s.sections[0].lines] == ["music", "music", "blank", "music"]
+    assert s.sections[3].lines[0].segs[1].event.chord == "D"                    # the chorus, a tone up
+    auto, lead, lyrics = _layout(s), _layout(s, view="lead"), _layout(s, view="lyrics")
+    assert auto.pages == lyrics.pages != lead.pages
+    at = {}
+    for op in auto.pages[0]:
+        if op[0] == "text":
+            at.setdefault(op[3], (op[1], op[2]))
+    assert at["luna"][0] == at["G"][0] and at["G"][1] > at["luna"][1] and at["La"][0] < at["G"][0]
+    assert at["ta"][0] == at["E"][0] > at["car"][0]         # the E of Em, in the middle of "carta"
+    assert "solo" in at and "parole" in at and "fine" in at and "Verse" not in at and "Chorus" in at
+    plain = _parse("{title: T}\n{start_of_verse}\nsolo parole\n{end_of_verse}\n")
+    assert len(plain.warnings) == 1                                              # without {view} it is still reported
+    assert "view 'x'" in _parse("{view: x}\n").warnings[0]
+    song = _parse(head + "\n".join("[G]parole " * 40 for _ in range(30)))
+    for opts in ({}, {"theme": "clean"}, {"page_fit": "one"}, {"page_fit": "two"}, {"lyric_size": 180}):
+        dl = _layout(song, **opts)
+        w = dl.page_size[0]
+        for page in dl.pages:
+            assert all(0 < op[1] < w for op in page if op[0] == "text")          # long lines wrap inside the page
+    assert len(_layout(song, page_fit="one").pages) == 1
+
+
+@pytest.mark.parametrize("path", sorted(EX.glob("*.chs")), ids=lambda p: p.stem)
+def test_lyrics_view_of_every_example(path):
+    """Every song can be read as words and chords: no chord of the source is lost."""
+    s = parse(path.read_text(encoding="utf-8"), base_dir=EX)
+    from modernsheet import layout as _layout
+    assert _layout(s, view="lyrics").pages[0]
+    for sec in s.sections:
+        if not sec.is_ref:
+            there = [g.event.chord for ln in sec.lines for g in ln.segs if g.event is not None and g.event.chord]
+            bars = [e.chord for b in sec.bars for e in b.events if e.chord]
+            assert there == bars
+
+
+@pytest.mark.parametrize("path", sorted(EX.glob("*.chs")), ids=lambda p: p.stem)
+def test_lyrics_view_ignores_staff_options(path):
+    """The options the app hides in the lyrics view really change nothing there."""
+    from modernsheet import layout as _layout
+    s = parse(path.read_text(encoding="utf-8"), base_dir=EX)
+    base = _layout(s, view="lyrics", view_force=True).pages
+    for opts in ({"bar_width": "fit"}, {"notation": "tab", "notation_force": True}, {"staff_size": 150}):
+        assert _layout(s, view="lyrics", view_force=True, **opts).pages == base

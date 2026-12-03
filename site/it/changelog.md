@@ -12,6 +12,36 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.64.0 — 3 dicembre 2026 {#v0.64.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.64.0) · app per macOS, Windows, Linux e Android
+
+**Vista Testo e ChordPro**
+
+- **Vista Testo**, in *Aspetto*: le parole con gli accordi sopra la sillaba, senza pentagramma, per qualsiasi brano e anche
+  nel PDF. Un brano con `{view: lyrics}` si apre così e nella libreria ha la fascia verde.
+- **Importazione dei file ChordPro** (`.cho`, `.crd`, `.chopro`, `.chordpro`, `.pro`) dal pulsante di importazione
+  ([guida](/it/guida/#importare-brani)).
+
+**Segnala un errore**
+
+- Un pulsante rotondo in basso a destra, in ogni schermata: scrivi che cosa è successo e premi *Invia*. Non parte nulla da
+  solo, e i dati tecnici si vedono prima dell'invio ([privacy](/it/privacy/#segnalazioni-di-errore-facoltative)).
+
+**Libreria**
+
+- Gli **Esempi** fanno parte dell'app: una cartella viola, sempre aggiornata e in sola lettura, con *Salva una copia nella
+  libreria*. La cartella `examples` delle versioni precedenti resta dov'è.
+- Le cartelle con molti brani si aprono **subito** (1460 brani in un decimo di secondo), e tornando da un brano la libreria
+  è al punto in cui era.
+- Se un'operazione richiede tempo compare "Un momento…".
+- La versione dell'app è scritta nella barra in alto.
+
+**Spartito**
+
+- Le **annotazioni** sugli accordi sono evidenziate in giallo, come con un evidenziatore.
+- Corretto: una riga senza stanghette che iniziava con del testo (`La [G]luna`) andava persa.
+
 ## 0.63.0 — 2 dicembre 2026 {#v0.63.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.63.0) · app per macOS, Windows, Linux e Android

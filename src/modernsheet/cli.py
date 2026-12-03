@@ -40,6 +40,8 @@ def main(argv=None):
                        ("note", "annotations and text lines")):
         ap.add_argument(f"--{name}-size", type=int, default=100, metavar="PERCENT",
                         help=f"size of {what}, %% of the theme's (default 100)")
+    ap.add_argument("--view", choices=["auto", "lead", "lyrics"], default="auto",
+                    help="lead: lead sheet; lyrics: words with the chords above; auto: what the song says ({view})")
     ap.add_argument("--page-fit", choices=PAGE_FITS, default="none",
                     help="one: shrink everything so that the whole song is on one page; two: landscape sheets with two "
                          "pages side by side")
@@ -63,7 +65,7 @@ def main(argv=None):
             out = output_path(args, src, ".pdf")
             render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
                        staff_size=args.staff_size, chord_size=args.chord_size, lyric_size=args.lyric_size,
-                       note_size=args.note_size, page_fit=args.page_fit,
+                       note_size=args.note_size, page_fit=args.page_fit, view=args.view,
                        paper=args.paper, theme=args.theme, chord_symbols=args.chord_symbols,
                        note_names=args.note_names, label_colors=args.label_colors)
             print(f"{src} -> {out}")
