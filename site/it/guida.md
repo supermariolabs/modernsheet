@@ -53,7 +53,7 @@ Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con
 
 ## Setlist: suonare dal vivo
 
-La cartella magenta **Setlist** raccoglie le sequenze di brani delle tue serate. Con **Nuova setlist** dai un nome e scegli i brani; con *Aggiungi brani* quelli nuovi entrano subito dopo il brano selezionato; dalla libreria puoi anche usare *Aggiungi a una setlist* nel menu ⋮ di un brano.
+La cartella magenta **Setlist** raccoglie le sequenze di brani delle tue serate. Con **Nuova setlist** dai un nome e scegli i brani; con *Aggiungi brani* quelli nuovi entrano subito dopo il brano selezionato; dalla libreria puoi anche usare *Aggiungi a una setlist* nel menu ⋮ di un brano. Una setlist può avere una **data**, scelta dal calendario, e delle **note**.
 
 - A sinistra c'è l'elenco, a destra lo spartito del brano selezionato. **Trascina** la maniglia per cambiare l'ordine e usa **− / +** per la **tonalità della serata**: il brano nella libreria non cambia, e può stare in più setlist in tonalità diverse.
 - Se il file di un brano non c'è più, la riga è **rossa e barrata**: dal menu ⋮ lo ricolleghi o lo togli.

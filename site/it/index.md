@@ -53,7 +53,7 @@ Accordi tra parentesi quadre, stanghette, sezioni e testo cantato. Si scrive con
 </div>
 <div markdown="1">
 ### Lo spartito completo
-Ritornelli, volte, Segno e Coda, D.C. e D.S., richiami di sezioni già scritte. Trasposizione con un tocco, sigle standard o jazz, nomi delle note in lettere o in Do Re Mi.
+Ritornelli, volte, Segno e Coda, D.C. e D.S., richiami di sezioni già scritte. Oppure solo il **testo con gli accordi sopra**, anche da file ChordPro. Trasposizione con un tocco, sigle standard o jazz, nomi delle note in lettere o in Do Re Mi.
 </div>
 <div markdown="1">
 ### Note e tablatura dove servono
@@ -61,7 +61,7 @@ Intro, riff e temi scritti nel brano, sulla stessa pagina delle sigle; per la ch
 </div>
 <div markdown="1">
 ### Pronto per il palco
-Libreria con ricerca e cartelle, schermo intero, pagine girate con la pedaliera Bluetooth. Il brano può preparare i suoni di tastiere ed expander quando lo apri.
+**Setlist** con l'ordine dei brani e la tonalità della serata: a schermo intero vedi sempre il prossimo brano. Pagine girate con un tocco o con la pedaliera Bluetooth. Il brano può preparare i suoni di tastiere ed expander quando lo apri.
 </div>
 <div markdown="1">
 ### I brani restano tuoi

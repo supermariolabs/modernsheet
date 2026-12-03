@@ -53,7 +53,7 @@ Tapping a card opens the song in **view mode**: just the sheet, with transpositi
 
 ## Setlists: playing live
 
-The magenta **Setlists** folder holds the running orders of your gigs. With **New setlist** you give a name and choose the songs; with *Add songs* the new ones go right after the selected song; from the library you can also use *Add to a setlist* in a song's ⋮ menu.
+The magenta **Setlists** folder holds the running orders of your gigs. With **New setlist** you give a name and choose the songs; with *Add songs* the new ones go right after the selected song; from the library you can also use *Add to a setlist* in a song's ⋮ menu. A setlist can have a **date**, picked from the calendar, and **notes**.
 
 - The list is on the left, the sheet of the selected song on the right. **Drag** the handle to change the order and use **− / +** for the **key of the gig**: the song in the library does not change, and can be in several setlists in different keys.
 - If a song's file is gone its row is **red and struck through**: from the ⋮ menu you relink it or remove it.

@@ -53,7 +53,7 @@ Chords in square brackets, bar lines, sections and lyrics. Write it with any edi
 </div>
 <div markdown="1">
 ### The whole chart
-Repeats, endings, Segno and Coda, D.C. and D.S., references to sections already written. Transpose with one tap, standard or jazz chord symbols, note names in letters or in Do Re Mi.
+Repeats, endings, Segno and Coda, D.C. and D.S., references to sections already written. Or just the **words with the chords above**, from ChordPro files too. Transpose with one tap, standard or jazz chord symbols, note names in letters or in Do Re Mi.
 </div>
 <div markdown="1">
 ### Notes and tablature where needed
@@ -61,7 +61,7 @@ Intros, riffs and heads written in the song, on the same page as the chord symbo
 </div>
 <div markdown="1">
 ### Ready for the stage
-Library with search and folders, full screen, page turns with a Bluetooth pedal. A song can set up the sounds of keyboards and sound modules when you open it.
+**Setlists** with the order of the songs and the key of the gig: in full screen you always see the next song. Pages turned with a tap or a Bluetooth pedal. A song can set up the sounds of keyboards and sound modules when you open it.
 </div>
 <div markdown="1">
 ### Your songs stay yours
