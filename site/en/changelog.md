@@ -12,6 +12,27 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.65.1 — 3 December 2026 {#v0.65.1}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.65.1) · apps for macOS, Windows, Linux and Android
+
+**Full screen**
+
+- At 100% the sheet is **always whole**, with *Continuous* (pages one under the other) and with *Single page*.
+- **Dragging** moves the sheet; to enlarge it there are the **− 100% +** buttons, instead of the two-finger zoom. It moves
+  sideways only when it is wider than the screen.
+- While enlarged it always **scrolls**, and a tap does not turn the page.
+- **‹ ›** buttons to go back and forward, like the pedal: they are dimmed when there is nothing more that way.
+
+**Setlists**
+
+- A **date** picked from the calendar (dd/mm/yyyy, today by default) and a free **note**.
+
+**Library**
+
+- During a sync the songs **appear as they arrive**, and a badge on the icon says how far it is (234/500).
+- A song of the *Examples* has a bar that says **read-only**, with *Save to the library*.
+
 ## 0.65.0 — 3 December 2026 {#v0.65.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.65.0) · apps for macOS, Windows, Linux and Android

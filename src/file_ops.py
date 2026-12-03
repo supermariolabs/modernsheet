@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from pathlib import Path
 
 import flet as ft
@@ -14,16 +15,40 @@ from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr, tr_count
 
 
+MENU_MAX = 60                    # seconds a menu may hold a redrawing back
+
+
 class FileOps:
+    _menu_open: float | None = None          # when the menu now open was opened
+
     def song_menu(self, path: Path, title: str, color: str | None = ic.COLOR) -> ft.Control:
         """⋮ on a song of the library (the examples have none: they are read only)."""
         def item(icon: str, key: str, action, icon_color=ic.COLOR) -> ft.PopupMenuItem:
             return ft.PopupMenuItem(content=ft.Text(tr(key)), icon=ic.icon(icon, ic.SMALL + 2, icon_color),
                                     on_click=lambda e: self.run(action(path, title)))
-        return ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical", color=color), tooltip=tr("lib.song_actions"), items=[
+        return self.watch_menu(ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical", color=color), tooltip=tr("lib.song_actions"), items=[
             item("list-music", "sl.add_to", self.add_to_setlist),
             item("pencil-line", "lib.rename", self.rename_song), item("folder-input", "lib.move", self.move_song),
-            ft.PopupMenuItem(), item("trash-2", "ed.delete", self.delete_file, ft.Colors.ERROR)])
+            ft.PopupMenuItem(), item("trash-2", "ed.delete", self.delete_file, ft.Colors.ERROR)]))
+
+    # ---- a menu open in the library: what it belongs to must not be drawn again under it (by a sync)
+    def watch_menu(self, menu: ft.PopupMenuButton) -> ft.PopupMenuButton:
+        def opened(e):
+            self._menu_open = time.monotonic()
+
+        def closed(e):
+            self._menu_open = None
+        menu.on_open, menu.on_cancel, menu.on_select = opened, closed, closed
+        return menu
+
+    async def menu_closed(self):
+        """Wait for the open menu, if any, and for the click it may have ended with; a minute at most."""
+        if self._menu_open is None:
+            return
+        while self._menu_open is not None and time.monotonic() - self._menu_open < MENU_MAX:
+            await asyncio.sleep(0.1)
+        self._menu_open = None
+        await asyncio.sleep(0.3)
 
     # ---- helpers
     def rel(self, path: Path) -> str:

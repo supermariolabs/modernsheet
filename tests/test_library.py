@@ -427,3 +427,81 @@ def test_running_commit_only_in_development(tmp_path):
     assert len(commit) >= 4 and not commit.endswith("+")
     (tmp_path / "src" / "a.py").write_text("x")
     assert main.running_commit(tmp_path) == commit + "+"
+
+
+def test_songs_appear_while_a_sync_runs(tmp_path, monkeypatch):
+    """Every SYNC_SHOW seconds the library is read again and drawn, only if something arrived (a song, a folder, a setlist)."""
+    import asyncio
+    import main
+    monkeypatch.setattr(main, "SYNC_SHOW", 0.02)
+    monkeypatch.delenv("FLET_APP_STORAGE_DATA", raising=False)
+    app = object.__new__(main.App)
+    app.root, app.cwd, app.screen, app._closing, drawn = tmp_path, tmp_path, "library", False, []
+    app.draw_library = lambda: drawn.append(app.tree.count())
+    app.show_tree(app.read_tree(tmp_path))
+
+    async def scene():
+        done = asyncio.Event()
+        task = asyncio.ensure_future(app.show_arrivals(tmp_path, done))
+        await asyncio.sleep(0.15)
+        assert drawn == [0]                                                    # nothing new, nothing drawn
+        (tmp_path / "a.chs").write_text("{title: A}")
+        await asyncio.sleep(0.15)
+        assert drawn == [0, 1]
+        (tmp_path / "Setlist").mkdir()
+        (tmp_path / "Setlist" / "x.setlist").write_text("{setlist: X}")
+        await asyncio.sleep(0.15)
+        shown = len(drawn)
+        assert shown > 2
+        await asyncio.sleep(0.1)
+        assert len(drawn) == shown
+        done.set()
+        await asyncio.wait_for(task, 1)
+    asyncio.run(scene())
+
+
+def test_nothing_is_drawn_under_an_open_menu(tmp_path, monkeypatch):
+    import asyncio
+    import flet as ft
+    import file_ops
+    import main
+    monkeypatch.delenv("FLET_APP_STORAGE_DATA", raising=False)
+    app = object.__new__(main.App)
+    app.root, app.cwd, drawn = tmp_path, tmp_path, []
+    app.draw_library = lambda: drawn.append(app.tree.count())
+    app.show_tree(app.read_tree(tmp_path))
+    menu = app.watch_menu(ft.PopupMenuButton())
+
+    async def arrives(name, close):
+        (tmp_path / name).write_text("{title: A}")
+        menu.on_open(None)
+        before = len(drawn)
+        task = asyncio.ensure_future(app.rescan_in_background(only_changes=True))
+        await asyncio.sleep(0.4)
+        assert len(drawn) == before                             # the menu is open
+        close()
+        await asyncio.wait_for(task, 2)
+        assert len(drawn) == before + 1
+
+    async def scene():
+        await arrives("a.chs", lambda: menu.on_select(None))
+        await arrives("b.chs", lambda: menu.on_cancel(None))
+        monkeypatch.setattr(file_ops, "MENU_MAX", 0.5)
+        await arrives("c.chs", lambda: None)                    # a closing never told does not stop the library for good
+    asyncio.run(scene())
+
+
+def test_sync_badge_says_how_far_it_is():
+    from types import SimpleNamespace as NS
+    import main
+    app = object.__new__(main.App)
+    app.sync_count = NS(visible=False, content=NS(value=""))
+    app._running_syncer = NS(progress=(234, 500))
+    app.draw_sync_count(1)
+    assert not app.sync_count.visible                        # a short sync shows nothing
+    app.draw_sync_count(3)
+    assert app.sync_count.visible and app.sync_count.content.value == "234/500"
+    for nothing in (NS(progress=None), NS(progress=(0, 0)), None):
+        app._running_syncer = nothing
+        app.draw_sync_count(9)
+        assert not app.sync_count.visible

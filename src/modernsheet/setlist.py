@@ -3,6 +3,7 @@
 
     {setlist: Wedding}
     {date: 2026-12-13}
+    {note: dinner at 8}
     Jazz/Blue Bossa.chs | key: Bb | note: the voice starts alone
 
 Paths are relative to the library. `key` is the key to play in, or "+2" / "-3" for a song without a key: the song itself is
@@ -13,6 +14,7 @@ import os
 import re
 import unicodedata
 from dataclasses import dataclass, field, replace
+from datetime import date
 from pathlib import Path
 
 from .theory import parse_key, semitones_between, transpose_key
@@ -32,13 +34,30 @@ class Entry:
 class Setlist:
     name: str
     path: Path | None = None
-    date: str = ""
+    date: str = ""                       # "2026-12-13"; shown and typed as 13/12/2026
+    note: str = ""                       # free text
     entries: list[Entry] = field(default_factory=list)
     extra: list[str] = field(default_factory=list)       # lines of a newer version, kept as they are
 
 
 def _one_line(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("|", "/")).strip()
+
+
+def read_date(text: str) -> str:
+    """A date as typed (13/12/2026, also 13.12.2026 or 13-12-2026) or as in the file → "2026-12-13"; "" if it is not one."""
+    text = text.strip()
+    m = re.fullmatch(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})", text)
+    y, mo, d = (m.group(3), m.group(2), m.group(1)) if m else (text.split("-") + ["", "", ""])[:3]
+    try:
+        return date(int(y), int(mo), int(d)).isoformat()
+    except ValueError:
+        return ""
+
+
+def show_date(iso: str) -> str:
+    """ "2026-12-13" → "13/12/2026" """
+    return "/".join(reversed(iso.split("-"))) if iso else ""
 
 
 def parse(text: str, path: Path | None = None) -> Setlist:
@@ -50,8 +69,10 @@ def parse(text: str, path: Path | None = None) -> Setlist:
         m = re.fullmatch(r"\{\s*(\w+)\s*:\s*(.*?)\s*\}", line)
         if m and m.group(1) == "setlist":
             s.name = m.group(2) or s.name
-        elif m and m.group(1) == "date":
-            s.date = m.group(2)
+        elif m and m.group(1) == "date" and read_date(m.group(2)):
+            s.date = read_date(m.group(2))
+        elif m and m.group(1) in ("note", "date"):           # 0.65.0 took any text as a date: that is a note
+            s.note = " · ".join(x for x in (s.note, m.group(2)) if x)
         elif m:
             s.extra.append(line)
         else:
@@ -65,6 +86,8 @@ def to_text(s: Setlist) -> str:
     out = [f"{{setlist: {_one_line(s.name).replace('}', ')')}}}"]
     if s.date:
         out.append(f"{{date: {s.date}}}")
+    if s.note.strip():
+        out.append(f"{{note: {_one_line(s.note).replace('}', ')')}}}")
     out += s.extra
     for e in s.entries:
         line = "./" + e.song if e.song[:1] in "#{" else e.song
@@ -110,8 +133,8 @@ def free_path(root: Path, name: str) -> Path:
     return path
 
 
-def create(root: Path, name: str, date: str = "") -> Setlist:
-    s = Setlist(name.strip(), free_path(root, name), date)
+def create(root: Path, name: str, date: str = "", note: str = "") -> Setlist:
+    s = Setlist(name.strip(), free_path(root, name), date, note)
     save(s)
     return s
 

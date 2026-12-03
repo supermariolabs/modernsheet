@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from pathlib import Path
 
 import flet as ft
@@ -22,8 +23,16 @@ from modernsheet.theory import pretty_chord
 COLOR = "#AD1457"                # dark magenta: folders are amber, examples purple, songs blue or green
 BG = "#FCE4EC"
 LIST_W = 400                     # the songs' column of the setlist screen
-STRIP_H = 34                     # the line at the top of the live mode
+STRIP_H = 44                     # the line at the top of the live mode
 SYNC_AFTER = 3                   # seconds without changes before a setlist is synced
+
+
+def picked_day(value: datetime | date) -> date:
+    """The day chosen in Flet's calendar. It arrives as midnight of that day turned into UTC, the evening before in Italy
+    (flet #6145): back to the time of here before taking the day."""
+    if isinstance(value, datetime):
+        return (value.astimezone() if value.tzinfo else value).date()
+    return value
 
 
 def offset_label(semis: int) -> str:
@@ -81,7 +90,7 @@ class Setlists:
                         ic.icon(icon, 30, color),
                         ft.Container(ft.Text(title, size=16, weight=ft.FontWeight.W_600, max_lines=2,
                                              overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
-                        ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])),
+                        ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)])),
                 *([ft.Container(menu, right=0, top=0)] if menu else [])]))
 
     def setlist_items(self, cards: bool) -> list[ft.Control]:
@@ -90,10 +99,10 @@ class Setlists:
 
         def sub(s: setlist.Setlist) -> str:
             lost = sum(1 for e in s.entries if not setlist.song_path(self.root, e))
-            return " · ".join([x for x in (s.date, tr_count(len(s.entries), "songs"),
-                                           tr("sl.lost_count", n=lost) if lost else "") if x])
+            return " · ".join([x for x in (setlist.show_date(s.date), tr_count(len(s.entries), "songs"),
+                                           tr("sl.lost_count", n=lost) if lost else "", s.note) if x])
         if cards:
-            return [self.special_card("list-music", s.name, sub(s), COLOR, BG, s.name, lambda e, s=s: self.show_setlist(s),
+            return [self.special_card("list-music", s.name, sub(s), COLOR, BG, s.note or s.name, lambda e, s=s: self.show_setlist(s),
                                       self.setlist_menu(s)) for s in lists]
         return [ft.ListTile(leading=ic.icon("list-music", 22, COLOR), title=ft.Text(s.name), subtitle=ft.Text(sub(s)),
                             trailing=self.setlist_menu(s), on_click=lambda e, s=s: self.show_setlist(s)) for s in lists]
@@ -102,22 +111,44 @@ class Setlists:
         def item(icon: str, key: str, action, color=ic.COLOR):
             return ft.PopupMenuItem(content=ft.Text(tr(key)), icon=ic.icon(icon, ic.SMALL + 2, color),
                                     on_click=lambda e: self.run(action(s)))
-        return ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical"), tooltip=tr("sl.actions"), items=[
+        return self.watch_menu(ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical"), tooltip=tr("sl.actions"), items=[
             item("pencil-line", "sl.edit", self.edit_setlist), item("copy-plus", "sl.duplicate", self.duplicate_setlist),
-            ft.PopupMenuItem(), item("trash-2", "ed.delete_confirm", self.delete_setlist, ft.Colors.ERROR)])
+            ft.PopupMenuItem(), item("trash-2", "ed.delete_confirm", self.delete_setlist, ft.Colors.ERROR)]))
 
-    async def setlist_form(self, title: str, name: str = "", date: str | None = "", ok: str = "lib.create") -> tuple[str, str] | None:
-        """Name and date of a setlist; `date` None: the name alone."""
+    async def setlist_form(self, title: str, name: str = "", date: str | None = "", note: str = "",
+                           ok: str = "lib.create") -> tuple[str, str, str] | None:
+        """Name, date and note of a setlist; `date` None: the name alone. A wrong date is said and asked again."""
         f_name = ft.TextField(label=tr("sl.name"), value=name, autofocus=True)
-        f_date = ft.TextField(label=tr("sl.date"), value=date or "", hint_text="2026-12-13")
-        choice = await self.ask(title, ft.Column(tight=True, spacing=12, controls=[f_name] + ([f_date] if date is not None else [])),
-                                [(tr("cancel"), None), (tr(ok), "ok")])
-        if choice != "ok" or not (f_name.value or "").strip():
-            return None
-        return f_name.value.strip(), (f_date.value or "").strip()
+        f_date = ft.TextField(label=tr("sl.date"), value=setlist.show_date(date or ""), hint_text=tr("sl.date_hint"),
+                              keyboard_type=ft.KeyboardType.DATETIME)
+        f_date.suffix_icon = ic.button("calendar", tr("sl.calendar"), lambda e: self.pick_date(f_date), size=ic.SMALL + 4)
+        f_note = ft.TextField(label=tr("sl.notes"), value=note)
+        while True:
+            choice = await self.ask(title, ft.Column(tight=True, spacing=12, controls=[f_name] + (
+                [f_date, f_note] if date is not None else [])), [(tr("cancel"), None), (tr(ok), "ok")])
+            if choice != "ok" or not (f_name.value or "").strip():
+                return None
+            typed = (f_date.value or "").strip()
+            iso = setlist.read_date(typed)
+            if iso or not typed:
+                return f_name.value.strip(), iso, (f_note.value or "").strip()
+            f_date.error = tr("sl.date_wrong")
+
+    def pick_date(self, field_: ft.TextField):
+        """The calendar over the form, on the date already written, or today; it only fills the field in."""
+        def chosen(e):
+            if e.control.value is not None:
+                field_.value, field_.error = setlist.show_date(picked_day(e.control.value).isoformat()), None
+                field_.update()
+        day = date.fromisoformat(setlist.read_date(field_.value or "") or date.today().isoformat())
+        day = min(max(day, date(2000, 1, 1)), date(2100, 12, 31))
+        self.page.show_dialog(ft.DatePicker(
+            value=datetime(day.year, day.month, day.day, 12),                    # noon: the same day in UTC too
+            first_date=datetime(2000, 1, 1, 12), last_date=datetime(2100, 12, 31, 12),
+            entry_mode=ft.DatePickerEntryMode.CALENDAR_ONLY, on_change=chosen))
 
     async def new_setlist(self, e=None):
-        got = await self.setlist_form(tr("sl.new"))
+        got = await self.setlist_form(tr("sl.new"), date=date.today().isoformat())
         if not got:
             return
         try:
@@ -136,11 +167,11 @@ class Setlists:
         self.run(self.sync_now())
 
     async def edit_setlist(self, s: setlist.Setlist):
-        got = await self.setlist_form(tr("sl.edit"), s.name, s.date, "save")
+        got = await self.setlist_form(tr("sl.edit"), s.name, s.date, s.note, "save")
         if not got:
             return
         try:
-            name, s.date = got
+            name, s.date, s.note = got
             if name != s.name:
                 setlist.rename(self.root, s, name)
             else:
@@ -284,7 +315,7 @@ class Setlists:
                     ic.icon("grip-vertical", 18, ft.Colors.BLUE_GREY_300), padding=ft.Padding.all(6))),
                 ft.Text(str(i + 1), width=24, size=13, color=ft.Colors.BLUE_GREY_500),
                 ft.Column(text, spacing=1, expand=True), *right,
-                ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical", 18), tooltip=tr("lib.song_actions"), items=menu)]))
+                self.watch_menu(ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical", 18), tooltip=tr("lib.song_actions"), items=menu))]))
 
     @staticmethod
     def key_label(song: library.SongFile, e: setlist.Entry, key: str) -> ft.Control:
@@ -458,7 +489,7 @@ class Setlists:
             height=STRIP_H, bgcolor=BG, padding=ft.Padding.only(left=14, right=4), ink=True, tooltip=tr("sl.jump"),
             on_click=self.jump_live, content=ft.Row(vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", 18, COLOR), self.strip_text,
-                ic.button("x", tr("sl.stop"), lambda e: self.set_fullscreen(False), size=18)]))
+                self.turn_bar, ft.Container(width=6), self.zoom_bar, ic.button("x", tr("sl.stop"), lambda e: self.set_fullscreen(False), size=18)]))
 
     def strip_label(self) -> str:
         live = self.live
@@ -518,6 +549,7 @@ class Setlists:
         else:
             self.strip_text.value = self.strip_label()
             self.draw()
+            await self.full_go(None, 1e9 if last_page and self.zoom != 1 else 0)
         for k in [k for k in live.ready if abs(k - n) > 1]:
             del live.ready[k]
         for k in (n + 1, n - 1):                             # the next one is ready before it is needed
@@ -528,11 +560,16 @@ class Setlists:
 
     async def live_turn(self, d: int):
         """A page on or back; past the last page, the next song; before the first, the end of the previous one."""
+        if self.zoom != 1:                                   # enlarged: first the rest of the song
+            if not await self.full_scroll(d) and 0 <= self.live.at + d < len(self.live.places):
+                await self.show_live(self.live.at + d, last_page=d < 0)
+            return
         at = self.current_page + d
         if 0 <= at < len(self.dl.pages):
             self.current_page = at
             self.draw_single()
             self.page.update()
+            await self.full_go(None, 0)
         elif 0 <= self.live.at + d < len(self.live.places):
             await self.show_live(self.live.at + d, last_page=d < 0)
 

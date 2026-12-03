@@ -683,23 +683,167 @@ def test_header_size_directives():
     assert parse(new).warnings == []
 
 
-def test_fullscreen_pinch_zoom_only_on_touch_devices():
-    """Full screen: on phones and tablets the pages sit in a viewer that zooms with two fingers (from the
-    page width up); on desktop they stay as they are, so wheel and keys keep scrolling them."""
+def full_screen_app(pages=3, zoom=1.0, turn="single", window=(1000, 800)):
+    """An app in full screen with blank pages, drawn as the real one does; its viewer moves as Flet's."""
+    from types import SimpleNamespace as NS
     import flet as ft
     import main
-    pages = ft.ListView()
-    for platform in (ft.PagePlatform.IOS, ft.PagePlatform.ANDROID):
-        viewer = main.fullscreen_pages(pages, platform)
-        assert isinstance(viewer, ft.InteractiveViewer) and viewer.content is pages
-        assert viewer.min_scale == 1.0 and viewer.max_scale == main.FULLSCREEN_MAX_ZOOM and viewer.expand
-        assert main.fullscreen_pages(pages, platform) is not viewer        # each time at the page width
-    for platform in main.DESKTOP:
-        assert main.fullscreen_pages(pages, platform) is pages
+    app = object.__new__(main.App)
+    app.page, app.live, app.fullscreen, app.zoom, app.current_page = NS(width=window[0], height=window[1]), None, True, zoom, 0
+    app.dl, app.settings = NS(pages=[0] * pages, page_size=(595, 842)), NS(page_turn=turn)
+    app.build_full_view()
+    app.full_room = window                                            # as Flet measured it
+    at = [0.0, 0.0]
+
+    class Viewer:
+        async def get_transform(self):
+            return NS(translation_x=-at[0], translation_y=-at[1])
+
+        async def pan(self, dx, dy=0):
+            at[0], at[1] = at[0] - dx, at[1] - dy
+    app.viewer = Viewer()
+
+    def draw():
+        app.scale = 784 / 842 * app.zoom                              # 100%: the whole page
+        app.page_views = [ft.Container(width=595 * app.scale, height=842 * app.scale) for _ in range(pages)]
+        app.draw_full(main.PAGE_GAP)
+    app.draw = draw
+    app.zoom = zoom
+    draw()
+    return app, at
+
+
+def test_full_screen_moves_by_dragging_and_zooms_with_buttons():
+    import asyncio
+    import main
+    app, at = full_screen_app(zoom=1.25)
+    real = object.__new__(main.App)
+    real.build_full_view()
+    assert real.viewer.pan_enabled and not real.viewer.scale_enabled          # two fingers never zoom
+    assert tuple(round(v) for v in app.full_size) == (999, 3 * 980 + 2 * main.PAGE_GAP + 32)
+
+    async def scene():
+        await app.full_go(50, 900)
+        assert at == [0, 900]                                                 # as wide as the screen: not sideways
+        await app.full_go(None, 1e6)
+        assert at == [0, app.full_size[1] - 800]
+        await app.full_go(0, 500)
+        middle = await app.middle()
+        for _ in range(3):
+            await app.step_zoom(1)
+        assert app.zoom == 2.0 and app.zoom_text.content.value == "200%" and round(app.full_size[0]) == 1108
+        assert all(abs(a - b) < 2e-3 for a, b in zip(await app.middle(), middle))       # around what was in the middle
+        await app.full_go(100, None)
+        assert at[0] == 100                                                   # wider than the screen: now sideways too
+        for _ in range(9):
+            await app.step_zoom(1)
+        assert app.zoom == 3.0
+        await app.set_zoom(1.0)
+        assert at[0] == 0
+    asyncio.run(scene())
+
+
+def test_enlarged_it_always_scrolls():
+    """The pages follow one another, a tap turns nothing, keys and pedal go on by a screen."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app()
+    app.current_page = 1
+    app.draw()
+    tap = NS(global_position=NS(y=700), local_position=None)
+
+    async def scene():
+        await app.set_zoom(1.5)
+        assert not app.single_mode() and app.full_size[1] > 3 * 1100
+        assert (await app.middle())[0] == 1                                    # still on the second page
+        before = list(at)
+        await app.on_single_tap(tap)
+        assert at == before and app.current_page == 1
+        await app.turn_page(1)
+        assert abs(at[1] - before[1] - 800 * 0.85) < 1e-6
+        for _ in range(9):
+            await app.turn_page(1)
+        assert at[1] == app.full_size[1] - 800 and not await app.full_scroll(1)
+        await app.set_zoom(1.0)
+        assert app.single_mode() and app.current_page == 2 and at == [0, 0]     # the page reached, whole again
+    asyncio.run(scene())
+
+
+def test_continuous_full_screen_stops_between_two_pages():
+    """100% is the whole page in both ways; in the continuous one the pages follow one another, and a tap turns nothing."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app(turn="scroll")
+    page, gap = app.page_views[0].height, app.full_gap
+    assert page <= 800 and not app.single_mode() and app.full_size[1] == 3 * page + 2 * gap + 800 - page
+
+    async def scene():
+        await app.full_go(None, page / 2)                                      # half of the first, half of the second
+        assert at[1] == page / 2
+        before = list(at)
+        await app.on_single_tap(NS(global_position=NS(y=700), local_position=None))
+        assert at == before
+        await app.turn_page(1)
+        assert app.current_page in (1, 2) and abs(at[1] - app.current_page * (page + gap)) < 1
+        await app.turn_page(-1)
+        app.live = object()
+        assert app.single_mode()                                               # live, always one at a time
+    asyncio.run(scene())
+
+
+def test_entering_full_screen_moves_nothing():
+    """The first page begins centred, at position zero; the real room told by Flet draws it again around the same page, and
+    across nothing is ever wider than that room unless the sheet itself is."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app(turn="scroll")
+    drawn = app.draw
+
+    def draw():
+        app.page.width, app.page.height = app.viewport()
+        drawn()
+    app.draw = draw
+
+    async def scene():
+        app.full_start = 0
+        await app.scroll_to_page(0, 1)
+        assert at == [0, 0] and app.page_corner(0)[1] == (800 - app.page_views[0].height) / 2
+        await app.on_full_size(NS(width=960, height=790))                       # less than the window: insets, a notch…
+        assert app.viewport() == (960, 790) and app.full_size[0] == 959 and at == [0, 0]
+        app.full_start = 2                                                     # entered on the third page
+        await app.on_full_size(NS(width=900, height=800))
+        step = app.page_views[0].height + app.full_gap
+        assert app.current_page == 2 and abs(at[1] - 2 * step) < 1 and at[0] == 0
+        app.on_full_touched(None)
+        await app.full_go(None, step * 1.5)
+        await app.on_full_size(NS(width=1200, height=800))                     # the tablet turned: where the reader was
+        assert abs(at[1] - step * 1.5) < 1.5
+        count = at[1]
+        await app.on_full_size(NS(width=1200, height=800))
+        assert at[1] == count
+    asyncio.run(scene())
+
+
+def test_room_before_flet_tells_it():
+    from types import SimpleNamespace as NS
+    import flet as ft
+    app, _ = full_screen_app()
+    app.full_room, app.page = None, NS(width=1194, height=830)
+    assert app.viewport() == (1174, 810)                                       # Flet's own padding around a page
+    app.page.media = NS(padding=ft.Padding(left=0, top=24, right=0, bottom=20))
+    assert app.viewport() == (1174, 766)
+
+
+def test_a_page_that_fits_cannot_be_dragged_away():
+    import asyncio
+    app, at = full_screen_app()
+    assert app.full_size == (999, 799)                                         # a point less: Flutter does not move it
+    asyncio.run(app.full_go(300, 300))
+    assert at == [0, 0]
 
 
 def test_single_page_fullscreen():
-    """Full screen, single page (Settings, saved): a tap above the middle of the screen goes back, below it ahead;
+    """Full screen: a tap above the middle of the screen goes back, below it ahead;
     the page is whole on screen, inside the safe areas, and starts from the one in view."""
     import flet as ft
     import main
@@ -729,3 +873,87 @@ def test_sync_icon_colours():
             (False, R(conflicts=["x"]), ("cloud-alert", main.SYNC_PROBLEM)),
             (False, R(auth_required=True, errors=["x"]), ("cloud-alert", main.SYNC_PROBLEM))):
         assert main.sync_look(syncing, report) == want and want[0] in ic.NAMES
+
+
+def test_full_screen_waits_for_the_new_size():
+    """Right after a drawing Flet's viewer still stops at the edges of the old content: the move is repeated."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app(zoom=1.25)
+    edge = [100.0]
+
+    class Late:
+        async def get_transform(self):
+            return NS(translation_x=-at[0], translation_y=-at[1])
+
+        async def pan(self, dx, dy=0):
+            at[1] = min(at[1] - dy, edge[0])
+            edge[0] = 1e6                                  # the new size arrives after the first try
+    app.viewer = Late()
+    asyncio.run(app.full_go(None, 900))
+    assert at[1] == 900
+
+
+def test_back_and_on_only_where_there_is_somewhere_to_go():
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app()
+
+    def buttons():
+        return not app.back_btn.disabled, not app.on_btn.disabled
+    assert buttons() == (False, True)                                          # one page at a time, the first of three
+    for page, want in ((1, (True, True)), (2, (True, False))):
+        app.current_page = page
+        app.draw()
+        assert buttons() == want
+    app.live = NS(at=0, places=[0, 1])                                          # live: the last page of the first song…
+    app.draw()
+    assert buttons() == (True, True)
+    app.live.at = 1
+    app.draw()
+    assert buttons() == (True, False)                                          # …and of the last one
+    app, at = full_screen_app(turn="scroll")
+
+    async def scene():
+        assert buttons() == (False, True)
+        await app.full_go(None, 300)
+        assert buttons() == (True, True)                                       # half of the first: back to its top
+        await app.full_go(None, 1e9)
+        assert buttons() == (True, False)
+        await app.turn_page(-1)
+        await app.turn_page(-1)
+        assert at[1] == 0 and buttons() == (False, True)
+    asyncio.run(scene())
+    app, _ = full_screen_app(pages=1)
+    assert buttons() == (False, False)
+
+
+def test_full_screen_with_a_client_that_does_not_tell_where_the_sheet_is():
+    """The preview app of a tablet may be older than the app: without get_transform "back" saw the sheet always at the top."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app(turn="scroll")
+
+    class Old:
+        async def get_transform(self):
+            raise RuntimeError("Exception: Unknown InteractiveViewer method: get_transform")
+
+        async def reset(self):
+            at[:] = [0.0, 0.0]
+
+        async def pan(self, dx, dy=0):
+            at[0], at[1] = at[0] - dx, at[1] - dy
+
+        def update(self):
+            pass
+    app.viewer = Old()
+    step = app.page_views[0].height + app.full_gap
+
+    async def scene():
+        for d, page in ((1, 1), (1, 2), (-1, 1), (-1, 0)):
+            await app.turn_page(d)
+            assert app.current_page == page and abs(at[1] - page * step) < 1
+        app.on_full_touched(NS(local_focal_point=NS(x=100, y=600)))             # a finger drags it up by 400
+        app.on_full_dragged(NS(local_focal_point=NS(x=100, y=200)))
+        assert await app.full_position() == (0, 400)
+    asyncio.run(scene())

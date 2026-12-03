@@ -12,6 +12,27 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.65.1 — 3 dicembre 2026 {#v0.65.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.65.1) · app per macOS, Windows, Linux e Android
+
+**Schermo intero**
+
+- A 100% il foglio si vede **sempre intero**, con *Continua* (pagine una sotto l'altra) e con *Singola pagina*.
+- **Trascinando** lo spartito si sposta; per ingrandirlo ci sono i bottoni **− 100% +**, al posto dello zoom con due dita.
+  In orizzontale si sposta solo se è più largo dello schermo.
+- Ingrandito si **scorre** sempre, e il tocco non gira la pagina.
+- Bottoni **‹ ›** per andare indietro e avanti, come la pedaliera: si spengono quando da quella parte non c'è altro.
+
+**Setlist**
+
+- Una **data** scelta dal calendario (gg/mm/aaaa, di base oggi) e una **nota** libera.
+
+**Libreria**
+
+- Durante una sincronizzazione i brani **compaiono man mano**, e un bollino sull'icona dice a che punto è (234/500).
+- Un brano degli *Esempi* ha una striscia che dice **sola lettura**, con *Salva nella libreria*.
+
 ## 0.65.0 — 3 dicembre 2026 {#v0.65.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.65.0) · app per macOS, Windows, Linux e Android

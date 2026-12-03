@@ -27,10 +27,10 @@ def songs(root):
 
 
 def test_file_round_trip():
-    text = ("{setlist: Wedding}\n{date: 2026-12-13}\n{future: x}\nJazz/Blue Bossa.chs | key: Bb | note: voice: alone\n"
+    text = ("{setlist: Wedding}\n{date: 2026-12-13}\n{note: dinner at 8}\n{future: x}\nJazz/Blue Bossa.chs | key: Bb | note: voice: alone\n"
             "./#1 hit.chs | key: +2\nPop/Luna.chs\n")
     s = S.parse(text)
-    assert (s.name, s.date, s.extra) == ("Wedding", "2026-12-13", ["{future: x}"])
+    assert (s.name, s.date, s.note, s.extra) == ("Wedding", "2026-12-13", "dinner at 8", ["{future: x}"])
     assert s.entries == [S.Entry("Jazz/Blue Bossa.chs", "Bb", "voice: alone"), S.Entry("#1 hit.chs", "+2"), S.Entry("Pop/Luna.chs")]
     assert S.to_text(s) == text
     s.name, s.entries[0].note = "A } b", "two\nlines | bar"
@@ -62,9 +62,18 @@ def test_create_duplicate_rename(root):
     old = c.path
     S.rename(root, c, "Other")
     assert not old.exists() and S.load(c.path).name == "Other"
-    c.date = "2027-01-01"
+    c.note, c.date = "at {8}\nsharp", "2027-01-01"
     S.save(c)
+    assert S.load(c.path).note == "at {8) sharp"
     assert [s.name for s in S.load_all(root)] == ["Other", "Gig", "Gig"]
+    old = S.parse("{setlist: A}\n{date: 2026-12-13}\n")                # written by 0.65.0
+    assert (old.date, old.note) == ("2026-12-13", "")
+    old = S.parse("{setlist: A}\n{date: Saturday, at 9}\n")
+    assert (old.date, old.note) == ("", "Saturday, at 9") and "{date" not in S.to_text(old)
+    assert S.duplicate(root, c, "Copy").date == "" and c.date
+    assert [S.read_date(x) for x in ("03/12/2026", "3/12/2026", " 3.12.2026 ", "2026-12-03")] == ["2026-12-03"] * 4
+    assert [S.read_date(x) for x in ("31/02/2026", "12/13/2026", "3/12/26", "soon", "")] == [""] * 5
+    assert S.show_date("2026-12-03") == "03/12/2026" and S.show_date("") == ""
     assert not list((root / S.FOLDER).glob(".*"))
 
 
@@ -141,8 +150,12 @@ def test_live_goes_through_the_songs_that_are_there(root):
     app = object.__new__(main.App)
     app.root, app.sl, app.tree, app.page = root, s, L.scan(root), NS(update=lambda: None)
     app.sl_songs = {x.path: x for x in app.tree.walk()}
-    app.live, app.dl, app.current_page = Live([0, 2], 0), NS(pages=[1, 2]), 0
+    app.live, app.dl, app.current_page, app.zoom = Live([0, 2], 0), NS(pages=[1, 2]), 0, 1
     app.draw_single = lambda: None
+
+    async def full_go(x, y):
+        pass
+    app.full_go = full_go
     shown = []
 
     async def show_live(n, last_page=False):
@@ -157,6 +170,16 @@ def test_live_goes_through_the_songs_that_are_there(root):
     assert shown == [(1, False), (0, True)]
     app.current_page = 1
     asyncio.run(app.live_turn(1))                                     # the end: stays there
+    app.zoom, app.live.at, room = 1.5, 0, [True, False]                # enlarged: first the rest of the song, then the next
+
+    async def full_scroll(d):
+        return room.pop(0)
+    app.full_scroll = full_scroll
+    asyncio.run(app.live_turn(1))
+    assert len(shown) == 2
+    asyncio.run(app.live_turn(1))
+    assert shown.pop() == (1, False)
+    app.zoom, app.live.at = 1, 1
     assert len(shown) == 2 and app.strip_label().startswith("2/2 · \u22123 · ")
 
 
@@ -197,3 +220,22 @@ def test_badge_says_how_far_the_key_is_from_the_song_s():
         return c.controls[1].content.value if hasattr(c, "controls") else None
     assert badge("G", "A") == "+2" and badge("Cm", "Am") == "\u22123"
     assert badge("G", "") is badge("G", "G") is badge("", "+2") is None
+
+
+@pytest.mark.parametrize("zone", ["Europe/Rome", "America/Los_Angeles", "Asia/Tokyo", "UTC"])
+def test_the_day_of_the_calendar_does_not_slip(zone, monkeypatch):
+    """Flet's calendar gives midnight of the chosen day as UTC: in Italy, the evening before."""
+    import time
+    from datetime import date, datetime, timezone
+    from setlist_view import picked_day
+    if not hasattr(time, "tzset"):
+        pytest.skip("no time zones to set here")
+    monkeypatch.setenv("TZ", zone)
+    time.tzset()
+    try:
+        for day in (date(2026, 12, 3), date(2026, 7, 1), date(2026, 3, 29)):
+            sent = datetime(day.year, day.month, day.day).astimezone(timezone.utc)
+            assert picked_day(sent) == day == picked_day(datetime(day.year, day.month, day.day)) == picked_day(day)
+    finally:
+        monkeypatch.undo()
+        time.tzset()

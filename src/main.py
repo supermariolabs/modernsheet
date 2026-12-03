@@ -16,6 +16,7 @@ Build for devices:    flet build ipa | apk | macos | windows | linux
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import math
 import os
@@ -33,9 +34,10 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
+from full_view import FullView
 from report_dialog import ReportDialog
-from setlist_view import STRIP_H, Setlists
-from modernsheet import blocks, chordpro, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, sync, syntax, xml_syntax
+from setlist_view import Setlists
+from modernsheet import blocks, chordpro, chords_edit, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
 from modernsheet import __version__, midi_out, report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
@@ -54,18 +56,6 @@ HERE = Path(__file__).resolve().parent
 EXAMPLES = HERE / "examples"                 # bundled examples: shown read only next to the library
 PAGE_GAP = 18
 MAX_SCALE = 2.2
-FULLSCREEN_MAX_ZOOM = 4.0      # pinch zoom in full screen on phones and tablets (SPEC §8.2)
-
-
-def fullscreen_pages(pages: ft.Control, platform) -> ft.Control:
-    """The pages in full screen: on phones and tablets inside a viewer that zooms with two fingers (from the
-    page width up to FULLSCREEN_MAX_ZOOM, moved with one finger sideways; one finger up and down still
-    scrolls the pages). A new viewer each time, so full screen always starts at the page width. On desktop
-    the pages as they are: wheel, keys and pedal keep scrolling them."""
-    if platform in DESKTOP:
-        return pages
-    return ft.InteractiveViewer(content=pages, expand=True, min_scale=1.0, max_scale=FULLSCREEN_MAX_ZOOM,
-                                boundary_margin=ft.Margin.all(0))
 
 
 SINGLE_MARGIN = 8              # free points around the page in single page full screen
@@ -109,6 +99,7 @@ def visible_page(offset: float, viewport: float, page_height: float, count: int)
 
 
 PREVIEW_DELAY = 0.35            # seconds of typing pause before the preview is redrawn
+SYNC_SHOW = 5                   # seconds between two looks at what a running sync has brought
 SYNC_EVERY = 300                # seconds between automatic syncs while the app is open
 PREF_SETTINGS = "modernsheet.settings"
 PREF_LEGACY_SETTINGS = "chordsheet.settings"   # 0.10–0.18, when the app was called Chord Sheet
@@ -318,7 +309,7 @@ def bar_width_selector(on_change) -> ft.SegmentedButton:
         on_change=lambda e: on_change(e.control.selected[0]))
 
 
-class App(FileOps, Setlists):
+class App(FileOps, FullView, Setlists):
     """The whole app: three screens (library, settings, editor with preview) on one Flet page.
 
     The engine does the music (parse → layout → DisplayList); this class only shows it, edits the
@@ -395,6 +386,7 @@ class App(FileOps, Setlists):
         self._running_syncer: sync.Syncer | None = None
         self._undo_key: tuple[str, float] | None = None   # ⌘Z / ⌘⇧Z just pressed: (action, when)
         self._lazy, self._unfilled = False, {}    # library rows still empty: id → what makes their content
+        self._setlists_shown = None               # the setlist files when the library was last drawn
         self._drawn, self._remounted = None, True          # what the library list shows; it is new on the page
         self.lib_scroll, self._filling = 0.0, False
 
@@ -587,8 +579,14 @@ class App(FileOps, Setlists):
                 if d.path and d.dirty and d.path.resolve().is_relative_to(root.resolve())}
         self._running_syncer = syncer
         try:
-            with self.busy.paused():             # it has its own icon
-                report = await asyncio.to_thread(syncer.sync, busy)
+            done = asyncio.Event()
+            showing = asyncio.ensure_future(self.show_arrivals(root, done))
+            try:
+                with self.busy.paused():         # it has its own icon
+                    report = await asyncio.to_thread(syncer.sync, busy)
+            finally:
+                done.set()
+            await showing                        # never two readings of the library at once
         finally:
             # cancelled (the window was closed some other way, e.g. quitting from the Dock): without this the
             # thread would go on to the last file and Python would wait for it, with no window
@@ -611,11 +609,26 @@ class App(FileOps, Setlists):
         if self._sync_again:                     # settings or files changed during the sync
             await self.sync_now()
 
+    async def show_arrivals(self, root: Path, done: asyncio.Event):
+        """During a sync, every SYNC_SHOW seconds: the songs arrived so far appear in the library (a first sync may take
+        minutes). Read off the UI thread, and drawn only if something changed, so that nothing moves under the finger."""
+        while not done.is_set():
+            try:
+                await asyncio.wait_for(done.wait(), SYNC_SHOW)
+            except asyncio.TimeoutError:
+                if self.screen == "library" and self.root == root and not self._closing:
+                    try:
+                        await self.rescan_in_background(only_changes=True)
+                    except Exception as err:      # noqa: BLE001 — the sync goes on; the next round tries again
+                        report.remember(err)
+
     async def reload_after_sync(self, root: Path, report: sync.Report):
         if self.screen == "library":
             await self.rescan_in_background()
         elif self.screen == "setlist":
-            self.reload_setlist()
+            await self.menu_closed()
+            if self.screen == "setlist":
+                self.reload_setlist()
         elif self.screen == "editor":
             changed = {(root / rel).resolve() for rel in report.downloaded}
             reloaded = []
@@ -661,7 +674,9 @@ class App(FileOps, Setlists):
 
     def draw_sync_status(self):
         on = self.syncer() is not None
-        self.sync_btn.visible = on
+        self.sync_btn.visible = self.sync_box.visible = on
+        if not self._syncing:
+            self.sync_count.visible = False
         if on:
             name, color = sync_look(self._syncing, self.sync_report)
             ic.set_icon(self.sync_btn, name, color=color)
@@ -674,6 +689,12 @@ class App(FileOps, Setlists):
         else:
             self.page.update()
 
+    def draw_sync_count(self, turns: int):
+        """ "234/500" on the icon, once the sync has been running for a couple of turns: a short one shows nothing."""
+        done, total = (self._running_syncer and self._running_syncer.progress) or (0, 0)
+        self.sync_count.visible = turns > 2 and total > 0
+        self.sync_count.content.value = f"{done}/{total}"
+
     async def spin_sync_icon(self):
         """Turn the sync icon while a sync is running: one animated turn at a time."""
         img = self.sync_btn.icon
@@ -685,7 +706,8 @@ class App(FileOps, Setlists):
                     turns += 1
                     img.rotate = turns * 2 * math.pi
                     self.sync_btn.tooltip = self.sync_status_text() + "\n" + tr("sync.now")
-                    self.page.update(img, self.sync_btn)
+                    self.draw_sync_count(turns)
+                    self.page.update(img, self.sync_btn, self.sync_box)
                 elif self.screen == "settings":
                     self.sync_info.value = self.sync_status_text()
                     self.page.update(self.sync_info)
@@ -836,13 +858,19 @@ class App(FileOps, Setlists):
         """Controls of the library screen, built once: app bar (sync state, refresh, import, settings),
         search with sorting and view switch, the breadcrumbs and the body that draw_library fills."""
         self.sync_btn = ic.button("cloud-check", tr("sync.now"), self.sync_now, visible=False)
+        # how far a running sync is, on the icon like a notification: on a tablet there is no tooltip to hover
+        self.sync_count = ft.Container(
+            ft.Text("", size=9, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE, no_wrap=True), visible=False, top=0,
+            right=0, bgcolor="#C2410C", border_radius=7, padding=ft.Padding.symmetric(horizontal=4), ignore_interactions=True)
+        self.sync_box = ft.Stack(height=48, clip_behavior=ft.ClipBehavior.NONE, controls=[
+            ft.Container(self.sync_btn, padding=ft.Padding.symmetric(vertical=4)), self.sync_count])
         self.lib_appbar = ft.AppBar(
             title=ft.Text(tr("library"), size=18, weight=ft.FontWeight.W_600),
             actions=[
                 # which version is running, at a glance
                 ft.Text(tr("lib.version", v=__version__) + (f" · {COMMIT}" if COMMIT else ""), size=12, color=ft.Colors.BLUE_GREY_600, no_wrap=True),
                 ft.Container(width=6),
-                self.sync_btn,
+                self.sync_box,
                 ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
                 ft.PopupMenuButton(
                     icon=ic.icon("file-input"), tooltip=tr("lib.import"), menu_position=ft.PopupMenuPosition.UNDER,
@@ -871,6 +899,7 @@ class App(FileOps, Setlists):
                 padding=ft.Padding.symmetric(horizontal=10, vertical=8), border_radius=18,
                 content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                controls=[self.sort_icon, self.sort_label])))
+        self.watch_menu(self.sort_menu)
         self.view_btn = ic.button("list", tr("lib.view_list"), self.toggle_view)
         self.lib_tools = ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
             self.search, ft.Container(width=4), self.sort_menu, self.view_btn])
@@ -921,15 +950,33 @@ class App(FileOps, Setlists):
         data = os.environ.get("FLET_APP_STORAGE_DATA")
         return library.scan(root, library.Index(library.index_path(Path(data), root) if data else None))
 
-    async def rescan_in_background(self):
+    @staticmethod
+    def library_signature(tree: library.Folder):
+        """What the library screen shows of the folders and songs: two equal ones would draw the same thing."""
+        folders, todo = [], [tree]
+        while todo:
+            f = todo.pop()
+            folders.append(f.path)
+            todo += f.folders
+        return sorted(folders), sorted((s.path, s.mtime) for s in tree.walk())
+
+    def setlist_files(self):
+        return sorted((p.name, p.stat().st_mtime_ns) for p in (self.root / setlist.FOLDER).glob("*" + setlist.EXT))
+
+    async def rescan_in_background(self, only_changes: bool = False):
         """Like rescan, reading off the UI thread: after a sync there may be a thousand new files to read."""
         root, before = self.root, self.tree
         tree = await asyncio.to_thread(self.read_tree, root)
-        if root == self.root and self.tree is before:      # else it was read again meanwhile: that one is newer
-            self.show_tree(tree)
+        await self.menu_closed()                           # never under an open menu: its click would be lost
+        if root != self.root or self.tree is not before:   # it was read again meanwhile: that one is newer
+            return
+        if only_changes and self.library_signature(tree) == self.library_signature(before) and \
+                self.setlist_files() == self._setlists_shown:
+            return
+        self.show_tree(tree)
 
     def show_tree(self, tree: library.Folder):
-        self.tree = tree
+        self.tree, self._setlists_shown = tree, self.setlist_files()
         if self.cwd is None or (self.find_folder(self.cwd) is None and not self.at_setlists()):
             self.cwd = self.root
         self.draw_library()
@@ -1314,13 +1361,13 @@ class App(FileOps, Setlists):
 
     def folder_menu(self, path: Path) -> ft.Control:
         """⋮ on a folder: its actions (rename, delete)."""
-        return ft.PopupMenuButton(
+        return self.watch_menu(ft.PopupMenuButton(
             icon=ic.icon("ellipsis-vertical"), tooltip=tr("lib.folder_actions"),
             items=[ft.PopupMenuItem(content=ft.Text(tr("lib.rename")), icon=ic.icon("pencil-line", ic.SMALL + 2),
                                     on_click=lambda e, p=path: self.run(self.rename_folder(p))),
                    ft.PopupMenuItem(),
                    ft.PopupMenuItem(content=ft.Text(tr("lib.delete_folder")), icon=ic.icon("trash-2", ic.SMALL + 2, ft.Colors.ERROR),
-                                    on_click=lambda e, p=path: self.run(self.delete_folder(p)))])
+                                    on_click=lambda e, p=path: self.run(self.delete_folder(p)))]))
 
     async def rename_folder(self, path: Path):
         """Rename a folder of the library (library.rename_folder): never during a sync, and the
@@ -1590,10 +1637,6 @@ class App(FileOps, Setlists):
             segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.spacing.{v}")))
                       for v in ("compact", "normal", "wide", "extra")],
             on_change=lambda e: self.set_default("row_spacing", e.control.selected[0]))
-        self.set_turn = ft.SegmentedButton(
-            selected=["scroll"], show_selected_icon=False,
-            segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.turn.{v}"))) for v in ("scroll", "single")],
-            on_change=lambda e: self.set_default("page_turn", e.control.selected[0]))
         self.set_chords = ft.SegmentedButton(
             selected=["text"], show_selected_icon=False,
             segments=[ft.Segment(value="text", label=ft.Text(tr("opt.standard"))),
@@ -1612,6 +1655,10 @@ class App(FileOps, Setlists):
         self.set_colors = ft.Switch(value=False, on_change=lambda e: self.set_default(
             "label_colors", "by_type" if e.control.value else "theme"))
 
+        self.set_turn = ft.SegmentedButton(
+            selected=["scroll"], show_selected_icon=False,
+            segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.turn.{v}"))) for v in ("scroll", "single")],
+            on_change=lambda e: self.set_default("page_turn", e.control.selected[0]))
         self.midi_dd = ft.Dropdown(width=340, dense=True, on_select=self.set_midi_port)
         self.midi_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
         self.midi_names = ft.Column(spacing=8)
@@ -2146,7 +2193,7 @@ class App(FileOps, Setlists):
                              padding=ft.Padding.symmetric(horizontal=12, vertical=4))]))
         self.pages = ft.ListView(expand=True, spacing=PAGE_GAP, padding=ft.Padding.all(16),
                                  on_scroll=self.on_preview_scroll)
-        self.single_page = ft.Container(expand=True, alignment=ft.Alignment.CENTER)     # full screen, one page at a time
+        self.build_full_view()
         self.preview_view = (0.0, 0.0)        # visible part of the preview: scroll offset and height
         self.error_box = ft.Container(visible=False, bgcolor=ft.Colors.RED_50,
                                       padding=ft.Padding.symmetric(horizontal=12, vertical=6))
@@ -2177,19 +2224,30 @@ class App(FileOps, Setlists):
             self.look_btn])
         self.toolbar_box = ft.Container(ft.Column(spacing=0, controls=[bar, self.look_panel]),
                                         padding=ft.Padding.only(left=12, right=12, top=4))
-        self.preview_panel = ft.Column(expand=1, spacing=6, controls=[self.toolbar_box, self.error_box, self.pages])
+        # an example: read only, said where one looks, with the way to keep it
+        self.example_bar = ft.Container(
+            visible=False, bgcolor=EXAMPLES_BG, padding=ft.Padding.symmetric(horizontal=14, vertical=8),
+            border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.with_opacity(0.35, EXAMPLES_COLOR))),
+            content=ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("book-open", 22, EXAMPLES_COLOR),
+                ft.Column(expand=True, spacing=1, controls=[
+                    ft.Text(tr("ed.example_title"), size=14, weight=ft.FontWeight.W_700, color=EXAMPLES_COLOR),
+                    ft.Text(tr("ed.example_text"), size=13)]),
+                ft.FilledButton(tr("ed.example_save"), icon=ic.icon("save-plus", ic.SMALL + 2, ft.Colors.WHITE), on_click=self.save,
+                                style=ft.ButtonStyle(bgcolor=EXAMPLES_COLOR, color=ft.Colors.WHITE))]))
+        self.preview_panel = ft.Column(expand=1, spacing=6, controls=[self.example_bar, self.toolbar_box, self.error_box, self.pages])
         self.divider = ft.VerticalDivider(width=1)
         self.ed_body = ft.Row(expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH,
                               controls=[self.editor_panel, self.divider, self.preview_panel])
         # full screen: only the pages, plus an always visible way out (also Esc)
         self.exit_fullscreen_btn = ft.Container(
             right=16, top=12,
-            content=ft.FilledTonalButton(
+            content=ft.Row(tight=True, spacing=10, controls=[self.turn_bar, self.zoom_bar, ft.FilledTonalButton(
                 tr("ed.exit_fullscreen"), icon=ic.icon("minimize", ic.SMALL + 2, ft.Colors.ON_SECONDARY_CONTAINER),
                 tooltip=tr("ed.exit_fullscreen_tip"),
                 on_click=lambda e: self.set_fullscreen(False),
                 style=ft.ButtonStyle(bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50),
-                                     elevation=3)))
+                                     elevation=3))]))
 
     def open_song(self, path: Path, edit: bool = False):
         """Open a song in view mode (the sheet alone); `edit` opens the editor too (new songs)."""
@@ -2213,7 +2271,8 @@ class App(FileOps, Setlists):
         self.opts = self.settings.layout_options()          # every song starts from the defaults
         self.show_editor = edit                             # view mode unless asked (new or imported song)
         self.fullscreen = False
-        self.pages.controls, self.single_page.content = [], None       # not the sheet of the song open before
+        self.preview_view = (0.0, self.preview_view[1])     # nor how far down that one was
+        self.pages.controls, self.viewer.content = [], ft.Container()       # not the sheet of the song open before
         self.sync_option_controls()
         self.show_doc()
         self.show_editor_screen()
@@ -2352,6 +2411,7 @@ class App(FileOps, Setlists):
         self.title.value = ("● " if dirty else "") + (self.song_title or self.name)
         # Save: disabled until something changes (song or a MusicXML tab), then enabled and green
         example = self.is_example(self.path)                    # read only: Save makes a copy in the library
+        self.example_bar.visible = example and not self.fullscreen
         ic.set_enabled(self.save_btn, dirty or example)
         ic.set_icon(self.save_btn, "save-plus" if example else "save")
         self.save_btn.tooltip = tr("ed.save_copy") if example else tr("ed.save")
@@ -2415,6 +2475,8 @@ class App(FileOps, Setlists):
         if not on and self.live:
             self.run(self.end_live())             # back to the setlist, once the window is normal again
             redraw = False
+        if not on and self.fullscreen and self.dl and not self.single_mode():      # the page dragged to
+            self.current_page = self.page_at(self.full_y) if self.full_start is None else self.full_start
         self.fullscreen = on
         if self.live:                             # on stage nothing to press by mistake over the music
             self.report_btn.visible = False
@@ -2422,14 +2484,16 @@ class App(FileOps, Setlists):
         self.report_btn.opacity = 0.25 if on else 1          # over the music: there, but out of the way
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
-        single = self.settings.page_turn == "single" or self.live is not None
-        if on and single and self.dl and not self.live:         # start from the page on screen
+        if on:
+            self.full_x, self.full_y, self.full_room = 0.0, 0.0, None
+            self.zoom = 1.0                       # every time from the size that fits
+            self.show_zoom()
+        if on and self.dl and not self.live:      # start from the page on screen
             self.current_page = visible_page(*self.preview_view, self.dl.page_size[1] * self.scale, len(self.dl.pages))
-        if on and single:
-            self.preview_panel.controls[-1] = ft.GestureDetector(
-                expand=True, content=self.single_page, on_tap_up=self.on_single_tap)
-        else:
-            self.preview_panel.controls[-1] = fullscreen_pages(self.pages, self.page.platform) if on else self.pages
+        self.full_start = self.current_page if on else None
+        # a later page of the continuous full screen: seen only once the sheet is there, not jumping from the first
+        self.viewer.opacity = 0 if on and self.current_page and not self.single_mode() else 1
+        self.preview_panel.controls[-1] = self.full_view() if on else self.pages
         if self.screen == "editor" and redraw:
             self.page.appbar = None if on else self.ed_appbar
             body = ft.SafeArea(expand=True, content=self.ed_body)
@@ -2441,37 +2505,57 @@ class App(FileOps, Setlists):
                 self.page.controls = [ft.Stack(expand=True, controls=[body, self.exit_fullscreen_btn])] if on else [body]
             self.update_chrome()
             self.draw()
-            if not on and single:
-                self.run(self.show_current_page())
+            self.run(self.show_current_page())
 
     def single_mode(self) -> bool:
-        """Full screen with one page at a time (Settings): no scrolling, taps, keys and pedal turn the page."""
-        return self.fullscreen and (self.settings.page_turn == "single" or self.live is not None)
+        """Full screen with one whole page at a time, turned with taps, keys and pedal: if the Settings say so, and always
+        live. Only at 100%: enlarged, one always scrolls, so that a touch can mean one thing."""
+        return self.fullscreen and self.zoom == 1 and (self.live is not None or self.settings.page_turn == "single")
 
     async def show_current_page(self):
-        """Back from single page full screen: the scrolling preview shows the page reached there."""
-        await asyncio.sleep(0.3)                    # the list has to be on screen again
-        if self.dl and not self.fullscreen and self.screen == "editor":
+        """In and out of full screen one stays on the same page."""
+        if not self.fullscreen:
+            await asyncio.sleep(0.3)                # the list has to be on screen first
+        if not self.dl or self.screen != "editor" or self.single_mode():
+            return
+        if self.fullscreen:
+            try:
+                await self.scroll_to_page(self.current_page, 1)
+            finally:
+                if self.viewer.opacity == 0:
+                    self.viewer.opacity = 1
+                    self.viewer.update()
+            return
+        # the list is new on the screen, at its top: going there it tells nothing, and what it told before is old
+        self.preview_view = (self.current_page * (self.dl.page_size[1] * self.scale + PAGE_GAP), self.preview_view[1])
+        with contextlib.suppress(Exception):
             await self.scroll_to_page(self.current_page, 1)
 
     async def on_single_tap(self, e: ft.TapEvent):
         at = e.global_position or e.local_position
-        if at is not None:
+        if at is not None and self.single_mode():
             await self.turn_page(tap_turn(at.y, self.page.height or 800))
 
     async def turn_page(self, d: int):
         """One page ahead or back (keys, pedal, taps): scrolled to, or shown alone in single page full screen."""
         if not self.dl:
             return
+        self.full_start = None
         if self.live:
             await self.live_turn(d)
             return
+        if self.fullscreen and self.zoom != 1:
+            await self.full_scroll(d)
+            return
+        if self.fullscreen and not self.single_mode():       # from the page really in view, however one got there
+            self.current_page = (await self.middle())[0]
         at = max(0, min(len(self.dl.pages) - 1, self.current_page + d))
         if self.single_mode():
             if at != self.current_page:
                 self.current_page = at
                 self.draw_single()
                 self.page.update()
+                await self.full_go(None, 0)
             return
         self.current_page = at
         await self.scroll_to_page(at, 250)
@@ -2479,15 +2563,14 @@ class App(FileOps, Setlists):
     async def scroll_to_page(self, page: int, duration: int):
         """By offset, not by key: the list builds only the pages near the visible ones, so it does not know the
         key of a page further on."""
+        if self.fullscreen:                                  # the page in the middle of the screen
+            await self.full_go(None, self.page_corner(page)[1] - (self.viewport()[1] - self.page_views[page].height) / 2)
+            return
         await self.pages.scroll_to(offset=page * (self.dl.page_size[1] * self.scale + PAGE_GAP), duration=duration)
 
     def draw_single(self):
-        """The current page alone, as built by draw(). On phones and tablets in a new zoom viewer, so every page
-        starts whole."""
-        self.current_page = max(0, min(len(self.page_views) - 1, self.current_page))
-        self.single_page.content = fullscreen_pages(
-            ft.Container(self.page_views[self.current_page], expand=True, alignment=ft.Alignment.CENTER),
-            self.page.platform)
+        """Full screen: the current page alone, as built by draw()."""
+        self.draw_full(PAGE_GAP)
 
     def toggle_look(self, e=None):
         """Show or hide the display options under the transposition (kept while the app is open)."""
@@ -3028,10 +3111,10 @@ class App(FileOps, Setlists):
             if self.show_editor and not self.fullscreen:
                 width = (width - 1) / 2
             self.scale = max(0.3, min(MAX_SCALE, (width - 2 * 16 - 8) / pw))
-            if self.single_mode():
-                media = getattr(self.page, "media", None)
-                self.scale = single_page_scale((pw, ph), width, (self.page.height or 800) - (STRIP_H if self.live else 0),
-                                               media and media.padding)
+            if self.fullscreen:
+                self.scale = single_page_scale((pw, ph), *self.viewport())
+            if self.fullscreen:
+                self.scale *= self.zoom
             # the same metrics the layout measured with: page_shapes positions text by them
             metrics = registry(self.opts["theme"])
             self.page_views = [
@@ -3043,11 +3126,11 @@ class App(FileOps, Setlists):
                                   width=pw * self.scale, height=ph * self.scale),
                         self.frame_canvas(i, pw * self.scale, ph * self.scale)]))
                 for i in range(len(self.dl.pages))]
-            if self.single_mode():
+            if self.fullscreen:
                 self.pages.controls = []
-                self.draw_single()
+                self.draw_full(PAGE_GAP)
             else:
-                self.single_page.content = None
+                self.viewer.content = ft.Container()
                 self.pages.controls = [ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[v])
                                        for v in self.page_views]
             self._frame_key = None

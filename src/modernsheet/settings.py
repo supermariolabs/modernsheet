@@ -49,7 +49,7 @@ class Settings:
     chord_size: int = 100               # chord symbols, %
     lyric_size: int = 100               # lyrics, %
     note_size: int = 100                # annotations and {text} lines, %
-    page_turn: str = "scroll"           # full screen: scrolling pages, or one page at a time turned with a tap
+    page_turn: str = "scroll"           # full screen: pages one under the other, or one at a time turned with a tap
     library_view: str = "cards"         # library screen: cards or list
     sort_by: str = "title"
     sort_desc: bool = False
