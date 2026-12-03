@@ -641,7 +641,7 @@ def test_chordpro_cli(tmp_path):
     assert "[G]Passo per la [C]strada" in (tmp_path / "out" / "brano.cho").read_text(encoding="utf-8")
     run = subprocess.run([sys.executable, str(ROOT / "chordpro_cli.py"), str(src), "--chs", "-o", str(tmp_path / "lib")],
                          capture_output=True, text=True)
-    assert run.returncode == 0 and (tmp_path / "lib" / "brano.chs").exists()
+    assert run.returncode == 0 and [f.name for f in (tmp_path / "lib").iterdir()] == ["Brano.chs"]     # the title's case
     plain = tmp_path / "plain.txt"
     plain.write_text("solo parole\nsenza accordi\n", encoding="utf-8")
     assert subprocess.run([sys.executable, str(ROOT / "chordpro_cli.py"), str(plain)], capture_output=True).returncode == 1
