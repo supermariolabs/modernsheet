@@ -12,6 +12,17 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.65.2 — 3 December 2026 {#v0.65.2}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.65.2) · apps for macOS, Windows, Linux and Android
+
+**Appearance**
+
+- The **Appearance** panel is tidier: three tabs (*Page*, *Chords and notes*, *Sizes*), with the name of every option on the
+  left and the controls lined up ([guide](/en/guide/)).
+- On a phone the controls no longer run off the screen.
+- *2 pages landscape* is now **2 side by side**, and *Back to the song's sizes* is **Drop trial**.
+
 ## 0.65.1 — 3 December 2026 {#v0.65.1}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.65.1) · apps for macOS, Windows, Linux and Android

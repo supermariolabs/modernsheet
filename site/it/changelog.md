@@ -12,6 +12,17 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.65.2 — 3 dicembre 2026 {#v0.65.2}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.65.2) · app per macOS, Windows, Linux e Android
+
+**Aspetto**
+
+- Il pannello **Aspetto** è più ordinato: tre schede (*Pagina*, *Accordi e note*, *Dimensioni*), con il nome di ogni opzione
+  a sinistra e i comandi allineati ([guida](/it/guida/)).
+- Sul telefono i comandi non escono più dallo schermo.
+- *2 pagine orizzontale* ora si chiama **2 affiancate**, e *Torna alle dimensioni del brano* **Annulla prova**.
+
 ## 0.65.1 — 3 dicembre 2026 {#v0.65.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.65.1) · app per macOS, Windows, Linux e Android

@@ -957,3 +957,29 @@ def test_full_screen_with_a_client_that_does_not_tell_where_the_sheet_is():
         app.on_full_dragged(NS(local_focal_point=NS(x=100, y=200)))
         assert await app.full_position() == (0, 400)
     asyncio.run(scene())
+
+
+def test_appearance_panel_tabs_and_lyrics_view():
+    """One tab at a time; in the lyrics view the options without effect are not there."""
+    import look_panel
+    from types import SimpleNamespace as NS
+
+    class Panel(look_panel.LookPanel):
+        choose_notation = None
+    p = Panel()
+    p.build_look_panel()
+    for name in look_panel.TABS:
+        p.show_look_tab(name, update=False)
+        assert [n for n, c in p.look_pages.items() if c.visible] == [name]
+    assert set(p.size_texts) == {"staff_size", "chord_size", "lyric_size", "note_size", "row_spacing"}
+    chosen = []
+    p.set_opt = lambda k, v: chosen.append((k, v))
+    for seg, value in ((p.view_seg, "lyrics"), (p.theme_seg, "clean"), (p.width_seg, "fit"), (p.fit_seg, "two"),
+                       (p.jazz_seg, "jazz"), (p.names_seg, "italian"), (p.colors_seg, "by_type")):
+        assert value in [s.value for s in seg.segments]
+        seg.on_change(NS(control=NS(selected=[value])))
+    assert chosen == [("view", "lyrics"), ("theme", "clean"), ("bar_width", "fit"), ("page_fit", "two"),
+                      ("chord_symbols", "jazz"), ("note_names", "italian"), ("label_colors", "by_type")]
+    for view in ("lyrics", "lead"):
+        p.look_for_view(view)
+        assert {p.width_row.visible, p.notation_row.visible, p.staff_stepper.visible} == {view == "lead"}

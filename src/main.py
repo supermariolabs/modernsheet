@@ -34,6 +34,7 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
+from look_panel import LookPanel
 from full_view import FullView
 from report_dialog import ReportDialog
 from setlist_view import Setlists
@@ -309,7 +310,7 @@ def bar_width_selector(on_change) -> ft.SegmentedButton:
         on_change=lambda e: on_change(e.control.selected[0]))
 
 
-class App(FileOps, FullView, Setlists):
+class App(FileOps, FullView, LookPanel, Setlists):
     """The whole app: three screens (library, settings, editor with preview) on one Flet page.
 
     The engine does the music (parse → layout → DisplayList); this class only shows it, edits the
@@ -2031,67 +2032,8 @@ class App(FileOps, FullView, Setlists):
                     items=[item("save-plus", "ed.save_as", self.save_as_clicked), *self.file_items, self.delete_sep, self.delete_item]),
                 ft.Container(width=4),
             ])
-        self.theme_seg = theme_selector(lambda v: self.set_opt("theme", v))
-        # lead sheet or words and chords: the song says how it opens ({view}), this is for the open song only
-        self.view_seg = ft.SegmentedButton(
-            selected=["lead"], show_selected_icon=False,
-            segments=[ft.Segment(value=v, label=ft.Text(tr(f"ed.view.{v}")), tooltip=tr(f"ed.view_tip.{v}"))
-                      for v in ("lead", "lyrics")],
-            on_change=lambda e: self.set_opt("view", e.control.selected[0]))
-        self.width_seg = bar_width_selector(lambda v: self.set_opt("bar_width", v))
-        self.notation_seg = notation_selector(self.choose_notation)
-        self.jazz_sw = ft.Switch(value=False, on_change=lambda e: self.set_opt(
-            "chord_symbols", "jazz" if e.control.value else "text"))
-        self.names_sw = ft.Switch(value=False, on_change=lambda e: self.set_opt(
-            "note_names", "italian" if e.control.value else "letters"))
-        self.colors_sw = ft.Switch(value=False, on_change=lambda e: self.set_opt(
-            "label_colors", "by_type" if e.control.value else "theme"))
-        # how the song sits on the sheet: a choice for this view only, never saved
-        self.fit_seg = ft.SegmentedButton(
-            selected=["none"], show_selected_icon=False,
-            segments=[ft.Segment(value=v, label=ft.Text(tr(f"ed.fit.{v}")), tooltip=tr(f"ed.fit_tip.{v}"))
-                      for v in ("none", "one", "two")],
-            on_change=lambda e: self.set_opt("page_fit", e.control.selected[0]))
+        self.build_look_panel()
         self.tr_label = ft.Text("0", width=34, text_align=ft.TextAlign.CENTER, weight=ft.FontWeight.W_600)
-        toolbar = ft.Row(
-            wrap=True, spacing=14, run_spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
-            controls=[
-                self.view_seg,
-                self.theme_seg,
-                self.width_seg,
-                self.notation_seg,
-                # the switches stay together on one line (the toolbar wraps between groups)
-                ft.Row(spacing=16, tight=True, controls=[
-                    ft.Row(spacing=4, tight=True, controls=[self.jazz_sw, ft.Text(tr("ed.jazz"))]),
-                    ft.Row(spacing=4, tight=True, controls=[self.names_sw, ft.Text(tr("ed.italian"))]),
-                    ft.Row(spacing=4, tight=True, controls=[self.colors_sw, ft.Text(tr("ed.colors"))])]),
-                ft.Row(spacing=8, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                    ft.Text(tr("ed.fit"), size=13, color=ft.Colors.BLUE_GREY_700), self.fit_seg]),
-            ])
-        # sizes: staff and notes, chords, lyrics, annotations, row spacing (− 100 % +): a trial on this view,
-        # over the song's own sizes and the preferences; "Save in the song" writes them into its header
-        self.size_texts: dict[str, ft.Text] = {}
-
-        def stepper(key: str, label: str) -> ft.Control:
-            t = ft.Text("100%", width=42, text_align=ft.TextAlign.CENTER, size=13, weight=ft.FontWeight.W_600)
-            self.size_texts[key] = t
-            return ft.Row(spacing=0, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                ft.Text(tr(label), size=13, color=ft.Colors.BLUE_GREY_700),
-                ic.button("minus", tr("ed.size_smaller"), lambda e: self.step_size(key, -10), size=16),
-                t,
-                ic.button("plus", tr("ed.size_bigger"), lambda e: self.step_size(key, 10), size=16)])
-        self.staff_stepper = stepper("staff_size", "ed.size_staff")
-        sizes = ft.Row(wrap=True, spacing=18, run_spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            self.staff_stepper, stepper("chord_size", "ed.size_chords"),
-            stepper("lyric_size", "ed.size_lyrics"), stepper("note_size", "ed.size_notes"),
-            stepper("row_spacing", "ed.size_rows"),
-            ft.TextButton(tr("ed.size_save"), tooltip=tr("ed.size_save_tip"),
-                          on_click=lambda e: self.run(self.save_view_in_song()))])
-        # shown while the panel's sizes are a trial (not yet the song's): how to keep them or drop them
-        self.size_trial = ft.Row(visible=False, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            ft.Text(tr("ed.size_trial"), size=12, color=ft.Colors.ORANGE_800),
-            ft.TextButton(tr("ed.size_reset"), on_click=lambda e: self.reset_view())])
-        toolbar = ft.Column(spacing=6, tight=True, controls=[toolbar, sizes, self.size_trial])
 
         # source editor: the TextField's own text is transparent, the coloured Text below shows it;
         # both grow with the text and scroll together in the outer column
@@ -2205,7 +2147,6 @@ class App(FileOps, FullView, Setlists):
             content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                            controls=[ic.icon("sliders-horizontal", ic.SMALL + 2, ft.Colors.PRIMARY),
                                      ft.Text(tr("ed.look")), self.look_chevron]))
-        self.look_panel = ft.Container(toolbar, visible=False, padding=ft.Padding.only(top=6, bottom=2))
         # the song's {start_of_midi} messages go out when it opens; this sends them again (SPEC §8.2b)
         self.midi_btn = ft.TextButton(
             tooltip=tr("midi.resend"), on_click=lambda e: self.run(self.send_midi()),
@@ -2571,12 +2512,6 @@ class App(FileOps, FullView, Setlists):
     def draw_single(self):
         """Full screen: the current page alone, as built by draw()."""
         self.draw_full(PAGE_GAP)
-
-    def toggle_look(self, e=None):
-        """Show or hide the display options under the transposition (kept while the app is open)."""
-        self.look_panel.visible = not self.look_panel.visible
-        self.look_chevron.src = f"{ic.FOLDER}/{'chevron-up' if self.look_panel.visible else 'chevron-down'}.svg"
-        self.page.update()
 
     def toggle_editor(self, e=None):
         self.show_editor = not self.show_editor
@@ -3074,8 +3009,7 @@ class App(FileOps, FullView, Setlists):
             self.midi_btn.visible = bool(self.song_midi)
             view = opts.get("view") or self.song_view.get("view", "lead")
             self.view_seg.selected = [view]
-            # no staff and no bar grid in the lyrics view: the controls that only act on them go away
-            self.width_seg.visible = self.notation_seg.visible = self.staff_stepper.visible = view != "lyrics"
+            self.look_for_view(view)
             self.sync_size_texts()
             if not opts.get("notation_force"):      # until the reader switches: show the song's own choice
                 self.notation_seg.selected = [song_notation or opts["notation"]]
@@ -3256,9 +3190,9 @@ class App(FileOps, FullView, Setlists):
         self.theme_seg.selected = [self.opts["theme"]]
         self.width_seg.selected = [self.opts["bar_width"]]
         self.notation_seg.selected = [self.opts["notation"]]
-        self.jazz_sw.value = self.opts["chord_symbols"] == "jazz"
-        self.names_sw.value = self.opts["note_names"] == "italian"
-        self.colors_sw.value = self.opts["label_colors"] == "by_type"
+        self.jazz_seg.selected = [self.opts["chord_symbols"]]
+        self.names_seg.selected = [self.opts["note_names"]]
+        self.colors_seg.selected = [self.opts["label_colors"]]
         self.fit_seg.selected = [self.opts.get("page_fit", "none")]      # never saved: normal again for every song opened
         self.sync_size_texts()
 
@@ -3328,7 +3262,7 @@ class App(FileOps, FullView, Setlists):
         for key, t in getattr(self, "size_texts", {}).items():
             t.value = f"{self.size_value(key)}%"
         if hasattr(self, "size_trial"):
-            self.size_trial.visible = bool(self.opts.get("view_force"))
+            self.size_trial.visible = self.size_reset.visible = bool(self.opts.get("view_force"))
 
     def set_transpose(self, d: int):
         self.transpose += d
