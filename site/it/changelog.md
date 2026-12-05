@@ -12,6 +12,17 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.67.1 — 5 dicembre 2026 {#v0.67.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.67.1) · app per macOS, Windows, Linux e Android
+
+- **Esporta in .zip** dal menu ⋮ di una cartella della libreria: i suoi brani, con le sottocartelle e i MusicXML che
+  citano, da mandare a qualcuno o da importare altrove ([guida](/it/guida/#importare-brani)).
+- Le modifiche non salvate si riconoscono da un'**icona** (un foglio con la penna, verde come *Salva*) accanto al titolo
+  e nella tab, al posto del pallino.
+- La tonalità aggiunta a un brano in vista Testo dopo le prime righe di parole ora compare anche nella **scheda della
+  libreria**.
+
 ## 0.67.0 — 5 dicembre 2026 {#v0.67.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.67.0) · app per macOS, Windows, Linux e Android

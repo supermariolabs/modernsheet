@@ -12,6 +12,16 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.67.1 — December 5, 2026 {#v0.67.1}
+
+[GitHub release]({{repo}}/releases/tag/v0.67.1) · apps for macOS, Windows, Linux and Android
+
+- **Export as .zip** from the ⋮ menu of a library folder: its songs, with their subfolders and the MusicXML files they
+  cite, to send to someone or import elsewhere ([guide](/en/guide/#importing-songs)).
+- Unsaved changes show as an **icon** (a page with a pen, green like *Save*) beside the title and in the tab, instead of
+  the dot.
+- A key added to a lyrics-view song after its first lines of words now shows on its **library card** too.
+
 ## 0.67.0 — December 5, 2026 {#v0.67.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.67.0) · apps for macOS, Windows, Linux and Android

@@ -171,7 +171,7 @@ Note sul layout:
 | `keyfind.py` | tonalità e cambi di tonalità dagli accordi; discordanze con i `{key}` scritti; accordi fuori tonalità | `chord_tones`, `outside`, `find`, `check` (`Check`: keys, written, issues, off), `accept`, `ignore`, `add_key`, `best_key`, `fit`; costanti `MIN_BARS`, `CHANGE_COST`, `ISSUE_MARGIN` |
 | `notes_edit.py` | modello e operazioni dell'editor visuale delle note | `Block`, `Editor`, `find_block`, `Unsupported` |
 | `chords_edit.py` | modello e operazioni dell'editor visuale degli accordi | `Section`, `Editor`, `find_section`, `read_row`, `Locked` |
-| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `store_mode` |
+| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `store_mode` |
 | `settings.py` | impostazioni dell'app (JSON) | `Settings`, `CHOICES`, `LAYOUT_KEYS`, `SIZE_KEYS`, `env` |
 | `i18n.py` | testi dell'interfaccia it/en | `CATALOG`, `tr`, `tr_count`, `tr_date`, `set_language` |
 | `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key` |
@@ -245,7 +245,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | *the block at the caret* | `caret_block`, `update_frames` (cornice nell'anteprima), `draw_warnings`, `goto_line`, `reveal_line` |
 | *options* | `set_transpose` (il resto è in `look_panel.py`) |
 | *saving* | `save`, `save_as`, `stamp`, `upgrade_format`, `delete_song`, `confirm_discard`, `on_window_event` |
-| *opening and importing single files* | `pick_file`, `import_chordpro`, `import_ireal`, `import_chordsheet`, `import_zip_file`, `export_song_zip`, `export_library_zip` |
+| *opening and importing single files* | `pick_file`, `import_chordpro`, `import_ireal`, `import_chordsheet`, `import_zip_file`, `export_song_zip`, `export_folder_zip` (⋮ della cartella), `export_library_zip` |
 | *keyboard* | `on_key` (scorciatoie, pedaliera, ⌘S…) |
 | *PDF export* | `export_pdf`, `share_pdf`, `share_chs` |
 | *error reports* | `open_report` (finestra in `report_dialog.py`) |

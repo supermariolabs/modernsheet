@@ -204,6 +204,7 @@ CARD_H = 236                  # fixed card height: the grid ratio follows the ac
 CARD_GAP = 10
 FOLDER_H = 124
 SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save
+TAB_UNSAVED = "#A9DC76"                        # the same "unsaved" mark on the dark tabs
 FOLDER_COLOR = ft.Colors.AMBER_800             # folder icons (cards and list)
 CARD_TITLE_BG = "#0066CC"     # same blue as the section boxes of the sheet
 EXAMPLES_COLOR = "#6A3FA0"    # the "Examples" folder (read only, part of the app): purple, with its own icon
@@ -1369,11 +1370,13 @@ class App(FileOps, FullView, LookPanel, Setlists):
             on_click=lambda e, p=f.path: self.go(p))
 
     def folder_menu(self, path: Path) -> ft.Control:
-        """⋮ on a folder: its actions (rename, delete)."""
+        """⋮ on a folder: its actions (rename, export as .zip, delete)."""
         return self.watch_menu(ft.PopupMenuButton(
             icon=ic.icon("ellipsis-vertical"), tooltip=tr("lib.folder_actions"),
             items=[ft.PopupMenuItem(content=ft.Text(tr("lib.rename")), icon=ic.icon("pencil-line", ic.SMALL + 2),
                                     on_click=lambda e, p=path: self.run(self.rename_folder(p))),
+                   ft.PopupMenuItem(content=ft.Text(tr("lib.export_folder")), icon=ic.icon("archive", ic.SMALL + 2),
+                                    on_click=lambda e, p=path: self.run(self.export_folder_zip(p))),
                    ft.PopupMenuItem(),
                    ft.PopupMenuItem(content=ft.Text(tr("lib.delete_folder")), icon=ic.icon("trash-2", ic.SMALL + 2, ft.Colors.ERROR),
                                     on_click=lambda e, p=path: self.run(self.delete_folder(p)))]))
@@ -2001,6 +2004,10 @@ class App(FileOps, FullView, LookPanel, Setlists):
         status) and the preview pages."""
         self.title = ft.Text("", size=18, weight=ft.FontWeight.W_600, no_wrap=True,
                              overflow=ft.TextOverflow.ELLIPSIS)
+        # unsaved changes: a pen on a page, in the green of the Save button (there is something to save)
+        self.title_mark = ic.icon("square-pen", 18, SAVE_COLOR, tooltip=tr("ed.unsaved_mark"))
+        self.title_row = ft.Row(tight=True, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                controls=[self.title_mark, ft.Container(self.title, expand=True)])
         # view ⇄ edit: the pencil opens the editor, the open book goes back to the sheet alone
         self.toggle_btn = ic.button("pencil", tr("ed.show_editor"), self.toggle_editor)
         self.fullscreen_btn = ic.button("maximize", tr("ed.fullscreen"), lambda e: self.set_fullscreen(True))
@@ -2022,7 +2029,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
                                                      ("folder-input", "lib.move", self.move_song))]
         self.ed_appbar = ft.AppBar(
             leading=ic.button("arrow-left", tr("library"), self.back),
-            title=self.title,
+            title=self.title_row,
             actions=[
                 self.undo_btn,
                 self.redo_btn,
@@ -2304,9 +2311,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
                 border=ft.Border.only(bottom=ft.BorderSide(2, "#FFCC00" if active else TAB_BG)),
                 content=ft.Row(tight=True, spacing=6, controls=[
                     ic.icon("music" if d.kind == "chs" else "list-music", 14, EDITOR_FG if active else "#8A93A6"),
-                    ft.Text(("● " if d.dirty else "") + label, size=12, no_wrap=True,
-                            color=EDITOR_FG if active else "#8A93A6",
-                            italic=d.missing)])))
+                    ft.Text(label, size=12, no_wrap=True, color=EDITOR_FG if active else "#8A93A6",
+                            italic=d.missing)]
+                    + ([ic.icon("square-pen", 13, TAB_UNSAVED, tooltip=tr("ed.unsaved_mark"))] if d.dirty else []))))
         self.tabs.controls = tabs
         d = self.doc
         if d.note:
@@ -2371,10 +2378,11 @@ class App(FileOps, FullView, LookPanel, Setlists):
         await self.render()
 
     def update_chrome(self):
-        """Refresh everything around the source after a change: title with ●, Save, Undo/Redo, the
+        """Refresh everything around the source after a change: title with the unsaved mark, Save, Undo/Redo, the
         editor/preview visibility, tabs and the status line (file, lines, format version)."""
         dirty = self.dirty()
-        self.title.value = ("● " if dirty else "") + (self.song_title or self.name)
+        self.title.value = self.song_title or self.name
+        self.title_mark.visible = dirty
         # Save: disabled until something changes (song or a MusicXML tab), then enabled and green
         example = self.is_example(self.path)                    # read only: Save makes a copy in the library
         self.example_bar.visible = example and not self.fullscreen
@@ -3815,6 +3823,14 @@ class App(FileOps, FullView, LookPanel, Setlists):
         data = await asyncio.to_thread(library.library_zip, self.root)
         name = f"Modern Sheet {datetime.now():%Y-%m-%d}.zip"
         await self.save_bytes(data, name, "zip", tr("set.export_library"))
+
+    async def export_folder_zip(self, path: Path):
+        """The songs of a library folder as a .zip (library.folder_zip), through the save dialog."""
+        data = await asyncio.to_thread(library.folder_zip, path)
+        if data is None:
+            self.toast(tr("lib.export_folder_empty"))
+            return
+        await self.save_bytes(data, f"{path.name}.zip", "zip", tr("lib.export_folder_title", name=path.name))
 
     async def save_bytes(self, data: bytes, name: str, ext: str, title: str):
         """Save a file through the system dialog (on desktop it only returns the path: we write it)."""

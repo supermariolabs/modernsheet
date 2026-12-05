@@ -505,3 +505,53 @@ def test_sync_badge_says_how_far_it_is():
         app._running_syncer = nothing
         app.draw_sync_count(9)
         assert not app.sync_count.visible
+
+
+def test_folder_zip(tmp_path):
+    """⋮ › Export as .zip of a folder: its songs with their subfolders and MusicXML files; a MusicXML cited from outside
+    the folder goes beside its song with the reference rewritten; imported back it is a new folder with the same songs."""
+    import io
+    import zipfile
+    from modernsheet import library
+    root = tmp_path / "lib"
+    (root / "Jazz" / "Ballads").mkdir(parents=True)
+    (root / "shared").mkdir()
+    (root / "shared" / "tema.musicxml").write_text("<xml>shared</xml>")
+    (root / "Jazz" / "riff.musicxml").write_text("<xml>riff</xml>")
+    (root / "Jazz" / "Blues.chs").write_text("{title: Blues}\n{musicxml: riff.musicxml}\n{musicxml: ../shared/tema.musicxml}\n")
+    (root / "Jazz" / "Ballads" / "Lenta.chs").write_text("{title: Lenta}\n")
+    (root / "Jazz" / ".nascosto.chs").write_text("{title: no}\n")
+    (root / "Altro.chs").write_text("{title: Altro}\n")
+    data = library.folder_zip(root / "Jazz")
+    z = zipfile.ZipFile(io.BytesIO(data))
+    assert sorted(z.namelist()) == ["Ballads/Lenta.chs", "Blues.chs", "riff.musicxml", "tema.musicxml"]
+    blues = z.read("Blues.chs").decode()
+    assert "{musicxml: riff.musicxml}" in blues and "{musicxml: tema.musicxml}" in blues
+    assert z.read("tema.musicxml") == b"<xml>shared</xml>"
+    assert (root / "Jazz" / "Blues.chs").read_text().count("../shared/tema.musicxml") == 1     # the song is untouched
+    back = library.import_zip(tmp_path / "dest", data, "Jazz.zip")
+    assert back.folder.name == "Jazz" and sorted(p.name for p in back.songs) == ["Blues.chs", "Lenta.chs"]
+    (root / "Vuota").mkdir()
+    (root / "Vuota" / "x.musicxml").write_text("<xml/>")
+    assert library.folder_zip(root / "Vuota") is None
+
+
+def test_library_key_as_the_parser_reads_it(tmp_path):
+    """A card's key is the song's key as the parser reads it: a {key} after lines of words alone (lyrics view) is the
+    song's key; after bars or chords it is a change. Saved with Accept, the card shows it."""
+    from modernsheet import keyfind, library
+    cases = {
+        "{title: X}\n{view: lyrics}\n(senza accordi)\nparole\n{key: E}\n[E]Ta [A]ta\n": "E",
+        "{title: X}\n| [C] |\n{key: D}\n| [D] |\n": "",
+        "{title: X}\n{view: lyrics}\n[E]Ta ta\n{key: A}\n[A]ta\n": "",
+        "{title: X}\n{start_of_notes}\n| C4 D E F |\n{end_of_notes}\n{key: G}\n": "",
+    }
+    for i, (text, key) in enumerate(cases.items()):
+        path = tmp_path / f"s{i}.chs"
+        path.write_text(text)
+        song = parse(text)
+        assert library.read_info(path).key == key == (song.meta["key"] if song.key_written else ""), text
+    lyrics = "{title: Y}\n{view: lyrics}\n{tags: chordpro}\n\n(intro)\n[Emaj7]Ta [F#m7]ta [B7]ta [Emaj7]ta\n"
+    path = tmp_path / "accept.chs"
+    path.write_text(keyfind.accept(lyrics)[0])
+    assert library.read_info(path).key == "E"

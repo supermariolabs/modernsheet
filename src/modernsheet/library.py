@@ -29,7 +29,7 @@ from .theory import KEY_RE, PITCH
 
 EXT = ".chs"
 LINE_RE = re.compile(r"^line (\d+):")
-INDEX_VERSION = 5                   # bump when the index layout or what is read from the songs changes
+INDEX_VERSION = 6                   # bump when the index layout or what is read from the songs changes
 SORT_KEYS = ("title", "artist", "key", "tempo", "modified", "created")
 
 
@@ -121,10 +121,12 @@ def read_info(path: Path) -> SongFile:
             continue
         m = DIRECTIVE_LINE_RE.match(escape_line(line))      # "\}" inside a value does not end it
         if not m:
-            music = music or bool(line) and not line.startswith("#")
+            # music as the parser counts it: bars or chords; a line of words alone (lyrics view) is not
+            plain = escape_line(line)
+            music = music or not line.startswith("#") and ("|" in plain or "[" in plain)
             continue
         name, value = split_directive(m.group(1))
-        music = music or name == "musicxml"
+        music = music or name in ("musicxml", "start_of_notes")
         if name in ("key", "time") and music:
             continue
         if name == "tags":
@@ -756,6 +758,40 @@ def library_zip(root: Path) -> bytes:
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in library_files(root):
             z.write(root / rel, rel)
+    return buf.getvalue()
+
+
+def folder_zip(folder: Path) -> bytes | None:
+    """The songs of a library folder as a .zip (its subfolders kept), with the MusicXML files in it; a MusicXML file a
+    song cites from outside the folder goes beside the song and the reference is rewritten (as song_zip does), so the
+    archive opens anywhere. Imported back (import_zip), it is a new folder with the same songs. None without songs."""
+    folder = Path(folder)
+    files = {rel: (folder / rel).read_bytes() for rel in library_files(folder)}
+    songs = [rel for rel in files if rel.lower().endswith(EXT)]
+    if not songs:
+        return None
+    inside = os.path.normpath(str(folder)) + os.sep
+    for rel in songs:
+        text = files[rel].decode("utf-8", errors="replace")
+        song_dir, here = (folder / rel).parent, rel.rpartition("/")[0]
+        mapping: dict[str, str] = {}
+        for ref in musicxml_refs(text):
+            src = os.path.normpath(str(song_dir / ref))
+            if src.startswith(inside) or not os.path.isfile(src):
+                continue                                     # in the folder (already there), or missing
+            data, name, n = Path(src).read_bytes(), Path(src).name, 2
+            while (here + "/" + name if here else name) in files and \
+                    files[here + "/" + name if here else name] != data:
+                name = f"{Path(src).stem} {n}{Path(src).suffix}"
+                n += 1
+            files[here + "/" + name if here else name] = data
+            mapping[ref] = name
+        if mapping:
+            files[rel] = rewrite_musicxml_refs(text, mapping).encode("utf-8")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in sorted(files):
+            z.writestr(rel, files[rel])
     return buf.getvalue()
 
 
