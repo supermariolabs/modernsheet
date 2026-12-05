@@ -35,6 +35,30 @@
 <p>The released versions of Modern Sheet, newest first. The apps are on the
 <a href="/en/download/">Download</a> page; every version with built apps has its own
 <a href="https://github.com/supermariolabs/modernsheet/releases">release on GitHub</a>.</p>
+<h2 id="v0.67.0">0.67.0 — December 5, 2026<a class="headerlink" href="#v0.67.0">#</a></h2>
+<p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.67.0">GitHub release</a> · apps for macOS, Windows, Linux and Android</p>
+<p><strong>Key</strong></p>
+<ul>
+<li>When the editor opens, Modern Sheet <strong>finds the key from the chords</strong>, with the <strong>key changes</strong>, and shows it above
+  the source. If it disagrees with the <code>{key}</code> written it says so, and a tap takes you to the line; the ✕ ignores it
+  (<code>{key_check: off}</code>) (<a href="/en/guide/#the-editor">guide</a>).</li>
+<li>In songs <strong>with no key</strong>, <strong>Accept</strong> writes it in the right place. Without <code>{key}</code> a song has a warning, and the header
+  no longer prints a made-up <em>Key C</em>; imports without a key write the one found.</li>
+<li>In the editor, <strong>chords out of the key</strong> are red (only potentially: a secondary dominant is).</li>
+</ul>
+<p><strong>Appearance</strong></p>
+<ul>
+<li><strong>A choice of fonts</strong> for each style: for Fake Book <em>Handwritten</em> or <em>Jazz</em> (marker pen), for Clean <em>Modern</em>, <em>Classic</em>
+  (engraved) or <em>Legible</em> (high legibility), in <em>Appearance</em>, in Settings or with <code>{font}</code>.</li>
+<li>A section that goes on to the next page repeats its box there, <strong>← Chorus</strong>, so you know where you are.</li>
+</ul>
+<p><strong>Editor</strong></p>
+<ul>
+<li>The suggestions for <code>{start_of_…}</code> write the same block as the <em>Insert</em> menu, with an example; completion no longer
+  moves the caret to the wrong place.</li>
+<li><code>["---"]</code>, an annotation with no chord, no longer gives a warning.</li>
+<li>The lyrics view has no visual note and chord editors, which work on bars.</li>
+</ul>
 <h2 id="v0.66.0">0.66.0 — 3 December 2026<a class="headerlink" href="#v0.66.0">#</a></h2>
 <p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.66.0">Release on GitHub</a> · apps for macOS, Windows, Linux and Android</p>
 <p><strong>Words and chords</strong></p>

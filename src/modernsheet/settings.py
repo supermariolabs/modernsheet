@@ -14,12 +14,13 @@ def env(name: str) -> str | None:
     return os.environ.get(f"MODERNSHEET_{name}") or os.environ.get(f"CHORDSHEET_{name}")
 
 
-LAYOUT_KEYS = ("theme", "bar_width", "row_spacing", "notation", "chord_symbols", "note_names", "label_colors",
+LAYOUT_KEYS = ("theme", "font", "bar_width", "row_spacing", "notation", "chord_symbols", "note_names", "label_colors",
                "staff_size", "chord_size", "lyric_size", "note_size")
 SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # percentages of the theme's sizes
 SIZE_RANGE = (60, 180)
 CHOICES = {
     "theme": ("realbook", "clean"),
+    "font": ("", "hand", "brush", "sans", "engraved", "legible"),    # "": the theme's own (fonts.THEME_FONTS)
     "bar_width": ("uniform", "fit"),
     "row_spacing": ("compact", "normal", "wide", "extra"),
     "notation": ("staff", "both", "tab"),
@@ -39,6 +40,7 @@ class Settings:
     library_root: str | None = None     # None: the bundled examples folder
     pdf_dir: str | None = None          # None: the file dialog decides
     theme: str = "realbook"
+    font: str = ""                      # one of the theme's fonts; "" or one of the other theme: the theme's own
     bar_width: str = "uniform"
     row_spacing: str = "normal"         # space between rows (a song's {row_spacing} wins)
     notation: str = "staff"             # notated bars: staff, staff + guitar tablature, tablature

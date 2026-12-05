@@ -11,7 +11,7 @@ import time
 
 import flet as ft
 
-from modernsheet import blocks, ui_icons as ic
+from modernsheet import blocks, fonts, ui_icons as ic
 from modernsheet.i18n import tr, tr_count
 from modernsheet.model import row_spacing_factor
 from modernsheet.settings import SIZE_KEYS, SIZE_RANGE
@@ -21,7 +21,7 @@ ROW_H = 40
 NAME_W = 88
 TABS = ("page", "chords", "sizes")
 # the options of each tab; each one is a directive of the song's header with the same name
-TAB_KEYS = {"page": ("view", "theme", "bar_width", "columns", "page_fit"),
+TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "page_fit"),
             "chords": ("chords", "chord_symbols", "note_names", "label_colors", "notation"),
             "sizes": (*SIZE_KEYS, "row_spacing")}
 LOOK_KEYS = tuple(k for keys in TAB_KEYS.values() for k in keys)
@@ -38,7 +38,12 @@ def choice(options: list[tuple[str, str, str | None]], on_change) -> ft.Segmente
         segments=[ft.Segment(value=v, label=ft.Text(text, size=12, no_wrap=True), tooltip=tip) for v, text, tip in options],
         style=ft.ButtonStyle(padding=ft.Padding.symmetric(horizontal=2), visual_density=ft.VisualDensity.COMPACT,
                              side=ft.BorderSide(1, EDGE_COLOR), shape=ft.RoundedRectangleBorder(radius=8)),
-        on_change=lambda e: on_change(e.control.selected[0]))
+        on_change=lambda e: on_change(e.control.selected[0]) if on_change else None)
+
+
+def font_options(theme: str) -> list[tuple[str, str, str]]:
+    """The choices of a style's fonts, for a `choice`."""
+    return [(f, tr(f"ed.font.{f}"), tr(f"ed.font_tip.{f}")) for f in fonts.THEME_FONTS[theme]]
 
 
 def option(name: str, control: ft.Control) -> ft.Container:
@@ -60,6 +65,8 @@ class LookPanel:
         # the "realbook" theme is shown as "Fake Book" (a generic name): "The Real Book" is a trademark (SPEC §8.6)
         self.theme_seg = choice([("realbook", "Fake Book", None), ("clean", "Clean", None)], opt("theme"))
         self.width_seg = choice([("uniform", tr("opt.grid"), None), ("fit", tr("opt.fill"), None)], opt("bar_width"))
+        # the fonts of the style shown: the segments change with it
+        self.font_seg = choice(font_options("realbook"), opt("font"))
         # how the song sits on the sheet: a choice for this view only, never saved
         self.fit_seg = choice([(v, tr(f"ed.fit.{v}"), tr(f"ed.fit_tip.{v}")) for v in ("none", "one", "two")], opt("page_fit"))
         # words in one or two columns: the lyrics view only; the song may say it ({columns: 2}), this is for the view
@@ -68,7 +75,7 @@ class LookPanel:
         self.width_row = option(tr("ed.look.bars"), self.width_seg)
         self.columns_row = option(tr("ed.look.columns"), self.columns_seg)
         page = [option(tr("ed.look.view"), self.view_seg), option(tr("ed.look.style"), self.theme_seg),
-                self.width_row, self.columns_row, option(tr("ed.fit"), self.fit_seg)]
+                option(tr("ed.look.font"), self.font_seg), self.width_row, self.columns_row, option(tr("ed.fit"), self.fit_seg)]
 
         # chords and notes
         self.notation_seg = choice([(v, tr(f"opt.notation.{v}"), tr(f"opt.notation.{v}_tip")) for v in ("staff", "both", "tab")],
@@ -159,6 +166,10 @@ class LookPanel:
     def baseline(self, key: str):
         """What the sheet shows for an option without the trial: the song's directive, else the preference."""
         v = self.song_look.get(key)
+        if key == "font":                            # the song's, the preference, or the style's own
+            theme = str(self.look_value("theme"))
+            own = fonts.THEME_FONTS[theme]
+            return v if v in own else self.opts.get("font") if self.opts.get("font") in own else own[0]
         if v is None:
             v = DEFAULTS[key] if key in DEFAULTS else self.opts.get(key)
         if key in SIZE_KEYS:
@@ -176,6 +187,8 @@ class LookPanel:
             self.trial.pop(key, None)
         else:
             self.trial[key] = value
+        if key == "theme" and self.trial.get("font") not in (None, *fonts.THEME_FONTS[str(self.look_value("theme"))]):
+            self.trial.pop("font")                   # a font of the other style
         self.show_look()
         self.run(self.render())
 
@@ -201,6 +214,8 @@ class LookPanel:
                 out[k] = "" if v == 100 else f"{v}%"
             elif k == "row_spacing":
                 out[k] = "" if v == 100 else names.get(v, f"{v}%")
+            elif k == "font":
+                out[k] = "" if v == fonts.THEME_FONTS[str(self.look_value("theme"))][0] else v
             else:
                 out[k] = "" if DEFAULTS.get(k) == v else str(v)
         return out
@@ -228,6 +243,10 @@ class LookPanel:
         segs = {"view": self.view_seg, "theme": self.theme_seg, "bar_width": self.width_seg, "columns": self.columns_seg,
                 "page_fit": self.fit_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
                 "label_colors": self.colors_seg, "notation": self.notation_seg, "chords": self.hide_seg}
+        theme = str(self.look_value("theme"))
+        if [s.value for s in self.font_seg.segments] != list(fonts.THEME_FONTS[theme]):
+            self.font_seg.segments = choice(font_options(theme), None).segments
+        segs["font"] = self.font_seg
         for k, seg in segs.items():
             seg.selected = [str(self.look_value(k))]
         for k, t in self.size_texts.items():

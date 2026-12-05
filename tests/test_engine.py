@@ -8,7 +8,7 @@ from modernsheet.pdf import pdf_bytes
 from modernsheet.screen import screen_ops
 from modernsheet.theory import transpose_chord
 
-from helpers import EX, OPTIONS, SONGS, csm_song, load
+from helpers import EX, OPTIONS, SONGS, csm_song, load, nokey
 
 
 @pytest.mark.parametrize("path", SONGS, ids=lambda p: p.stem)
@@ -72,7 +72,7 @@ NAV = """{title: N}
 
 def test_navigation_marks_go_on_the_right_bars():
     song = parse(NAV)
-    assert song.warnings == []
+    assert nokey(song) == []
     b = song.bars
     assert b[0].marks_start == ["segno"] and b[0].text_before == ["Prima volta piano"]
     assert b[1].marks_end == [("to_coda", "")]                       # written inside the bar
@@ -253,7 +253,7 @@ def test_row_spacing():
 def test_chord_annotations():
     song = parse('{start_of_verse}\n| [A "1°"] [Bm:2 "ad  lib.." fermata] | [<(C)~ "opz"] | [% "again"] |\n'
                  '| [G "piano"]la la |\n{end_of_verse}\n')
-    assert song.warnings == []
+    assert nokey(song) == []
     ev = [e for b in song.bars for e in b.events]
     assert [e.note for e in ev[:3]] == ["1°", "ad lib..", "opz"] and ev[1].fermata and ev[2].tie and ev[2].optional
     assert ev[3].chord is None and ev[3].note == "again"
@@ -294,7 +294,7 @@ def test_key_and_time_changes_in_a_song_without_header(tmp_path):
     the first one became the song's key or time, and the change was not drawn)."""
     s = parse("{start_of_verse: V}\n| [G7] || {key: Db} [Db] | [Gb] |\n| [Gm7] | {time: 2/4} [C7] | {time: 4/4} [F7] |\n"
               "{end_of_verse}\n")
-    assert s.warnings == [] and (s.meta["key"], s.meta["time"]) == ("C", "4/4")
+    assert nokey(s) == [] and (s.meta["key"], s.meta["time"]) == ("C", "4/4")
     assert [(b.key, b.key_change, b.prev_key) for b in s.bars[:2]] == [("C", False, None), ("Db", True, "C")]
     assert s.bars[0].double_after                                   # double bar before the new key
     assert [((b.num, b.den), b.time_change) for b in s.bars[4:]] == [((2, 4), True), ((4, 4), True)]
@@ -308,7 +308,7 @@ def test_key_and_time_changes_in_a_song_without_header(tmp_path):
         '<time><beats>3</beats><beat-type>4</beat-type></time></attributes><note><rest measure="yes"/>'
         '<duration>3</duration></note></measure></part></score-partwise>', encoding="utf-8")
     s = parse("{start_of_intro}\n| [C] |\n{musicxml: w.musicxml}\n{end_of_intro}\n", base_dir=tmp_path)
-    assert s.warnings == [] and s.meta["time"] == "4/4" and ((s.bars[1].num, s.bars[1].den), s.bars[1].time_change) == ((3, 4), True)
+    assert nokey(s) == [] and s.meta["time"] == "4/4" and ((s.bars[1].num, s.bars[1].den), s.bars[1].time_change) == ((3, 4), True)
 
 
 def test_reference_shown_under_another_label():
@@ -340,11 +340,11 @@ def test_reference_straight_to_one_ending():
     assert (fin.label, fin.note) == ("Finale", "dritti")
     assert not any(b.repeat_start or b.repeat_end or b.volta or b.volta_end for b in fin.bars)
     assert [[e.chord for e in b.events] for b in twice.bars] == [["C"], ["D"], ["E"], ["A"]] * 2   # bars after the endings too
-    assert s.warnings == ["line 12: ref: section 'V' has no ending 2: copied whole"]
+    assert nokey(s) == ["line 12: ref: section 'V' has no ending 2: copied whole"]
     assert whole.bars[0].repeat_start and whole.bars[0].repeat_end == 2
     assert [b.volta for b in rit.bars if b.volta] == ["1.", "2."]          # the original is untouched
     ex = load(EX / "ripetizioni_e_volte.chs")
-    assert ex.warnings == [] and any(sec.label == "Ultimo ritornello" for sec in ex.sections)
+    assert nokey(ex) == [] and any(sec.label == "Ultimo ritornello" for sec in ex.sections)
 
 
 def test_reference_of_a_section_with_its_own_key():
@@ -375,10 +375,10 @@ def test_reference_once_without_repeats():
     assert not any(b.repeat_start or b.repeat_end or b.volta or b.volta_end for sec in (i1, fin, v1, twice) for b in sec.bars)
     assert chords(v1) == ["C", "D", "E", "A", "B"] and chords(twice) == chords(fin) * 2
     assert chords(missing) == chords(fin)
-    assert s.warnings == ["line 15: ref: section 'Rit' has no ending 3: the last ending of each repeat"]
+    assert nokey(s) == ["line 15: ref: section 'Rit' has no ending 3: the last ending of each repeat"]
     assert intro.bars[0].repeat_start and intro.bars[-1].repeat_end == 3      # the originals are untouched
     ex = load(EX / "ripetizioni_e_volte.chs")
-    assert ex.warnings == [] and any(sec.label == "Chiusura" for sec in ex.sections)
+    assert nokey(ex) == [] and any(sec.label == "Chiusura" for sec in ex.sections)
 
 
 def test_short_reference_is_just_the_box():
@@ -411,9 +411,9 @@ def test_reference_options_with_dollar():
     assert short.short and short.bars == []
     assert named.label == "Prima volta 2" and chords(named) == ["G"]
     assert named_short.short and named_short.label == "Prima volta 2"
-    assert s.warnings == ["line 14: ref: 'once' is an old syntax, now written with $: {ref: Rit $once}"]
+    assert nokey(s) == ["line 14: ref: 'once' is an old syntax, now written with $: {ref: Rit $once}"]
     s = parse(src + "{ref: Rit x2 volta 2 short}\n{ref: Nessuna once}\n{ref: Rit once = Fine | piano}\n")
-    assert s.warnings == ["line 9: ref: 'volta 2', 'short' is an old syntax, now written with $: "
+    assert nokey(s) == ["line 9: ref: 'volta 2', 'short' is an old syntax, now written with $: "
                           "{ref: Rit x2 $volta 2 $short}",
                           "line 10: ref: section 'Nessuna once' not found (only earlier sections can be referenced)",
                           "line 11: ref: 'once' is an old syntax, now written with $: {ref: Rit $once = Fine | piano}"]
@@ -426,12 +426,12 @@ def test_text_and_option_ambiguities():
     s = parse("{start_of_verse: Strofa x2}\n| [C] |\n{end_of_verse}\n{start_of_bridge: Do = La}\n| [D] |\n"
               "{end_of_bridge}\n{start_of_chorus: A | B}\n| [E] |\n{end_of_chorus}\n"
               "{ref: Strofa x2}\n{ref: Do = La}\n{ref: A | B}\n{ref: Strofa x2 x2}\n")
-    assert s.warnings == []
+    assert nokey(s) == []
     refs = [sec for sec in s.sections if sec.is_ref]
     assert [(r.label, r.times, [e.chord for b in r.bars for e in b.events]) for r in refs] == [
         ("Strofa x2", 1, ["C"]), ("Do = La", 1, ["D"]), ("A | B", 1, ["E"]), ("Strofa x2", 2, ["C", "C"])]
     s = parse("{start_of_verse: V}\n| [C]Prima |\nsolo testo senza accordi\n{end_of_verse}\n")
-    assert s.warnings == ["line 3: text without chords or bar lines: ignored (a line of text in the sheet: {text: …})"]
+    assert nokey(s) == ["line 3: text without chords or bar lines: ignored (a line of text in the sheet: {text: …})"]
 
 
 def test_repeat_end_glued_to_lyrics_is_text():
@@ -439,7 +439,7 @@ def test_repeat_end_glued_to_lyrics_is_text():
     glued to a word the colon is lyrics ("Dico:|" = "Dico:" and a bar line)."""
     s = parse("{start_of_verse: V}\n| [C]Dico:| [G]sì |\n|: [C] | [G]:|\n|: [F] | [G] {fine}:|\n| [A] |\n:| x3\n"
               "{end_of_verse}\n")
-    assert s.warnings == []
+    assert nokey(s) == []
     b = s.bars
     assert (b[0].events[0].lyric, b[0].repeat_end, len(b)) == ("Dico:", 0, 7)
     assert b[3].repeat_end == 2                              # [G]:| right after a chord
@@ -450,7 +450,7 @@ def test_repeat_end_glued_to_lyrics_is_text():
 def test_comment_is_printed_like_chordpro():
     """{comment: …} and {c: …} print a line of text, as in ChordPro (same as {text}); hidden notes are #."""
     s = parse("{start_of_verse: V}\n{c: Solo chitarra}\n# nascosto\n| [C] |\n{comment: Tutti}\n| [G] |\n{end_of_verse}\n")
-    assert s.warnings == [] and [b.text_before for b in s.bars] == [["Solo chitarra"], ["Tutti"]]
+    assert nokey(s) == [] and [b.text_before for b in s.bars] == [["Solo chitarra"], ["Tutti"]]
     texts = [op[3] for op in layout(s).pages[0] if op[0] == "text"]
     assert "Solo chitarra" in texts and "Tutti" in texts and not any("nascosto" in t for t in texts)
 
@@ -464,7 +464,7 @@ def test_layout_directives_between_sections_hold_from_there_on():
     assert [(x.label, x.bar_width, x.notation, x.bars_per_line) for x in s.sections] == [
         ("A", None, None, None), ("B", "fit", "tab", 2), ("C", "uniform", "tab", 2), ("D", "fit", "tab", 2)]
     assert "bar_width" not in s.meta and "notation" not in s.meta and s.meta["tempo"] == "90"
-    assert s.warnings == ["line 17: {tempo} applies to the whole song: write it in the header, before the first section"]
+    assert nokey(s) == ["line 17: {tempo} applies to the whole song: write it in the header, before the first section"]
 
 
 def test_durations_count_notes_of_the_denominator():
@@ -472,7 +472,7 @@ def test_durations_count_notes_of_the_denominator():
     halves in 2/2; chords without a duration share the rest in steps of half such a note."""
     def durs(time, row):
         s = parse(f"{{time: {time}}}\n{{start_of_verse: V}}\n{row}\n{{end_of_verse}}\n")
-        assert s.warnings == []
+        assert nokey(s) == []
         return [(e.chord, e.dur) for b in s.bars for e in b.events]    # in quarters
     assert durs("4/4", "| [C:3] [G] |") == [("C", 3.0), ("G", 1.0)]
     assert durs("6/8", "| [C:3] [G:3] |") == [("C", 1.5), ("G", 1.5)]
@@ -481,7 +481,7 @@ def test_durations_count_notes_of_the_denominator():
     assert durs("2/2", "| [C:1] [G:1] |") == [("C", 2.0), ("G", 2.0)]
     assert durs("2/2", "| [C] [G] [D] |") == [("C", 1.0), ("G", 1.0), ("D", 2.0)]
     s = parse("{time: 6/8}\n{start_of_verse: V}\n| [C:7] |\n{end_of_verse}\n")
-    assert s.warnings and "bar too long" in s.warnings[0]
+    assert nokey(s) and "bar too long" in nokey(s)[0]
 
 
 def test_ending_goes_on_past_the_end_of_the_line():
@@ -489,7 +489,7 @@ def test_ending_goes_on_past_the_end_of_the_line():
     the end of a line of the file: a long ending can take several lines."""
     s = parse("{start_of_chorus: R}\n|: [C] | [D] |\n{volta: 1} [E] :|\n{volta: 2} [F] | [G] |\n| [A] | [B] |\n"
               "| [C] || {volta_end}\n| [D] |\n{end_of_chorus}\n")
-    assert s.warnings == []
+    assert nokey(s) == []
     b = s.bars
     assert [x.volta for x in b] == [None, None, "1.", "2.", None, None, None, None, None]
     assert b[7].volta_end == "open" and all(x.volta_end is None for x in b[3:7])   # 2nd ending: F G A B C
@@ -502,7 +502,7 @@ def test_backslash_escapes(tmp_path):
     src = ('{title: Brano \\{demo\\}}\n{start_of_verse: Strofa \\| 1}\n{c: Ritornello \\{x2\\}}\n'
            '| [C]lei \\| lui | [G]\\[parlato\\] | [A "\\"forte\\""]\\#1 | [D]C:\\\\x |\n{end_of_verse}\n{ref: Strofa \\| 1}\n')
     s = parse(src)
-    assert s.warnings == [] and s.meta["title"] == "Brano {demo}"
+    assert nokey(s) == [] and s.meta["title"] == "Brano {demo}"
     assert [x.label for x in s.sections] == ["Strofa | 1", "Strofa | 1"]
     assert s.bars[0].text_before == ["Ritornello {x2}"]
     assert [(e.lyric, e.note) for e in s.sections[0].bars[0].events + s.sections[0].bars[1].events
@@ -521,7 +521,7 @@ def test_volta_end_takes_hook_only():
     """{volta_end} takes hook or nothing (English keywords only); closed/chiusa still close it, with a warning."""
     def last(v):
         s = parse(f"{{start_of_verse: V}}\n{{volta: 1}} [C] | {{volta_end{v}}}\n{{end_of_verse}}\n")
-        return s.bars[0].volta_end, s.warnings
+        return s.bars[0].volta_end, nokey(s)
     assert last("") == ("open", []) and last(": hook") == ("hook", [])
     assert last(": chiusa") == ("hook", ["line 2: volta_end 'chiusa': write {volta_end: hook}"])
     assert last(": boh")[0] == "open" and "expected hook" in last(": boh")[1][0]
@@ -572,7 +572,7 @@ def test_section_directive_after_chords_on_the_same_line():
                        ("{start_of_verse}\n[C] {end_of_verse} {start_of_chorus} [D]\n{end_of_chorus}\n", [1, 1]),
                        ("{start_of_verse}\n| [C] | [D] {end_of_verse} {start_of_chorus} [E] |\n{end_of_chorus}\n", [2, 1])]:
         song = parse(text)
-        assert song.warnings == [] and [len(s.bars) for s in song.sections] == bars, text
+        assert nokey(song) == [] and [len(s.bars) for s in song.sections] == bars, text
 
 
 def test_layout_records_where_notes_and_bars_are():
@@ -648,7 +648,7 @@ def test_song_view_sizes():
     body = "{start_of_verse}\n| [C] | [G] |\n{end_of_verse}\n"
     s = parse("{staff_size: 120%}\n{chord_size: 1.3}\n{lyric_size: 90}\n{note_size: 400%}\n" + body)
     assert (s.meta["staff_size"], s.meta["chord_size"], s.meta["lyric_size"]) == (120, 130, 90)
-    assert "note_size" not in s.meta and len(s.warnings) == 1 and "note_size" in s.warnings[0]
+    assert "note_size" not in s.meta and len(nokey(s)) == 1 and "note_size" in nokey(s)[0]
     base = Layout(parse(body)).th.chord_size
     assert Layout(s, chord_size=100).th.chord_size == base * 1.3              # the song's
     assert Layout(s, chord_size=80, view_force=True).th.chord_size == base * 0.8   # the panel's
@@ -724,7 +724,7 @@ def test_sections_without_bars_share_a_line():
 
     def boxes(body, **opts):
         song = _parse("{format: v1}\n{title: T}\n{start_of_part: A}\n| [C] |\n{end_of_part}\n" + body)
-        assert song.warnings == []
+        assert nokey(song) == []
         dl = _layout(song, **opts)
         w = dl.page_size[0]
         found = {}
@@ -787,7 +787,7 @@ def test_text_before_the_first_chord_without_bar_lines():
     used to be dropped. A line with no chord at all is still reported."""
     s = parse("{start_of_verse: A}\nLa [G]luna di car[Em]ta\nE can[C]to\nsolo parole\n{end_of_verse}\n")
     assert [(b.events[0].chord, b.events[0].lyric) for b in s.bars] == [("G", "La luna di car"), ("Em", "ta"), ("C", "E canto")]
-    assert len(s.warnings) == 1 and s.warnings[0].startswith("line 4: text without chords")
+    assert len(nokey(s)) == 1 and nokey(s)[0].startswith("line 4: text without chords")
 
 
 def test_lyrics_view():
@@ -910,3 +910,103 @@ def test_lyrics_view_without_chords():
     assert layout(parse(text.replace("{view: lyrics}", "{view: lead}")), chords="hide").pages == \
         layout(parse(text.replace("{view: lyrics}", "{view: lead}"))).pages          # the lead sheet keeps its chords
     assert any("chords 'no'" in w for w in parse("{chords: no}\n").warnings)
+
+
+def test_theme_fonts():
+    """Each style has its fonts (SPEC §4.1): {font}, the option; a font of the other style is the style's own; the
+    glyphs a font lacks come from MS Hand; no Reserved Font Name of the original fonts is left (OFL, FONTLOG.txt)."""
+    import io
+    from pathlib import Path
+    from fontTools.ttLib import TTFont
+    from modernsheet import fonts, layout, parse, render_pdf
+    assert fonts.font_choice("realbook", "brush") == "brush" and fonts.font_choice("realbook", "engraved") == "hand"
+    assert fonts.font_choice("clean", "") == "sans" and fonts.font_choice("clean", "engraved") == "engraved"
+    text = ("{title: T}\n{key: F}\n{tempo: 100}\n\n{start_of_verse}\n| [Fmaj7]la | [Bbm7b5] | [/] |\n"
+            "{start_of_notes}\n| [C] C4 D E F |\n{end_of_notes}\n{end_of_verse}\n")
+    faces = {}
+    for theme, font in (("realbook", "hand"), ("realbook", "brush"), ("clean", "sans"), ("clean", "engraved"),
+                        ("clean", "legible")):
+        dl = layout(parse(text), theme=theme, font=font, chord_symbols="jazz")
+        faces[font] = {o[4] for o in dl.pages[0] if o[0] == "text"}
+        assert set(dl.fonts) >= faces[font] and not parse(text).warnings
+        out = io.BytesIO()
+        render_pdf(parse(text), out, theme=theme, font=font)
+        assert not any(w in out.getvalue() for w in (b"Petaluma", b"MuseJazz", b"Leland", b"Edwin"))
+    assert {"Brush", "BrushText"} <= faces["brush"] and "HandScript" not in faces["brush"]
+    assert "Hand" in faces["brush"]                                            # the jazz triangle MS Brush lacks
+    assert {"Engraved", "Serif", "SerifB"} <= faces["engraved"]
+    assert {"Legible", "LegibleB"} <= faces["legible"] and "Sans" not in faces["legible"]
+    assert layout(parse(text.replace("{tempo: 100}", "{tempo: 100}\n{font: brush}"))).pages == \
+        layout(parse(text), font="brush").pages
+    assert any("font 'comic'" in w for w in parse("{font: comic}\n").warnings)
+    for name, file in fonts.FONT_FILES.items():
+        path = next(d / file for d in fonts.FONT_DIRS if (d / file).exists())
+        if file.startswith("MS"):
+            names = TTFont(str(path))["name"]
+            for rec in names.names:
+                if rec.nameID not in (0, 7, 13, 14):
+                    assert not any(w in rec.toUnicode() for w in ("Petaluma", "MuseJazz", "Leland", "Edwin")), (file, rec.nameID)
+    assert not list((Path(fonts.FONT_DIRS[0])).glob("Petaluma*.ttf"))
+
+
+def test_annotation_alone():
+    """["---"]: an annotation with no chord, as [% "---"], with no warning; in sung lyrics too (SPEC §2.4b)."""
+    song = parse('{title: X}\n{start_of_verse: A}\n| C | ["---"] |\n| [G]la ["ad lib."]vita |\n{end_of_verse}\n')
+    assert nokey(song) == []
+    events = [e for b in song.bars for e in b.events]
+    assert [(e.chord, e.note) for e in events if e.note] == [(None, "---"), (None, "ad lib.")]
+    assert nokey(parse('{title: X}\n| [""] |\n'))                # nothing at all is still a wrong chord
+    lyr = parse('{title: X}\n{view: lyrics}\n{start_of_verse: A}\nla [C]vita ["---"]bella\n{end_of_verse}\n')
+    assert nokey(lyr) == [] and layout(lyr).pages
+
+
+def section_boxes(dl, page, label):
+    return [o[3] for o in dl.pages[page] if o[0] == "text" and o[3].endswith(label)]
+
+
+@pytest.mark.parametrize("theme", ["realbook", "clean"])
+def test_section_split_by_a_page_carries_its_box(theme):
+    """A section that goes on to the next page has its box again on top of it, "← Name" (SPEC §4.6)."""
+    rows = "\n".join("| C | Am | F | G |" for _ in range(30))
+    text = f"{{title: X}}\n{{start_of_verse: Strofa}}\n{rows}\n{{end_of_verse}}\n{{start_of_chorus: Rit}}\n| F | G |\n{{end_of_chorus}}\n"
+    dl = layout(parse(text), theme=theme)
+    assert len(dl.pages) >= 2
+    assert section_boxes(dl, 0, "Strofa") == ["Strofa"]
+    arrow = "<-" if theme == "realbook" else "←"                   # MS Hand Script has no arrow
+    assert section_boxes(dl, 1, "Strofa") == [f"{arrow} Strofa"]
+    top = next(o for o in dl.pages[1] if o[0] == "text" and o[3].endswith("Strofa"))
+    assert all(top[2] >= o[2] for o in dl.pages[1] if o[0] == "text")       # on top of the page
+    assert section_boxes(dl, len(dl.pages) - 1, "Rit") == ["Rit"]        # a new section: its own box only
+    short = layout(parse(text.replace(rows, "| C | Am |")), theme=theme)
+    assert len(short.pages) == 1 and not any("Strofa" in o[3] and o[3] != "Strofa"
+                                             for o in short.pages[0] if o[0] == "text")
+
+
+def test_lyrics_section_split_carries_its_box():
+    """In the lyrics view too, to the next page and to the second column; a verse with no name has no box."""
+    lines = "\n".join(f"riga [C]numero {i} del [G]testo" for i in range(60))
+    text = f"{{title: X}}\n{{view: lyrics}}\n{{start_of_verse: Strofa}}\n{lines}\n{{end_of_verse}}\n"
+    one = layout(parse(text))
+    assert len(one.pages) >= 2 and section_boxes(one, 1, "Strofa") == ["<- Strofa"]
+    two = layout(parse(text), columns="2")
+    w = two.page_size[0]
+    boxes = [o for o in two.pages[0] if o[0] == "text" and o[3].endswith("Strofa")]
+    assert [o[3] for o in boxes] == ["Strofa", "<- Strofa"] and boxes[1][1] > w / 2     # the right column
+    assert all(o[1] < w / 2 for o in two.pages[1] if o[0] == "text" and o[3].endswith("Strofa"))
+    bare = layout(parse(text.replace("{start_of_verse: Strofa}\n", "").replace("{end_of_verse}\n", "")))
+    assert len(bare.pages) >= 2 and not any(o[0] == "text" and "<-" in o[3] for p in bare.pages for o in p)
+
+
+def test_header_key_only_when_written():
+    """Without a {key} before the music the engine reads in C, but the header does not say "Key C" (SPEC §4.1)."""
+    def header_texts(text, transpose=0):
+        dl = layout(parse(text, transpose=transpose))
+        return [o[3] for o in dl.pages[0] if o[0] == "text" and o[3].startswith("Key")]
+    body = "{start_of_verse: A}\n| [E] | [F#m7] | [B7] | [E] |\n{end_of_verse}\n"
+    assert header_texts("{title: X}\n" + body) == []
+    assert header_texts("{title: X}\n" + body, transpose=2) == []
+    assert header_texts("{title: X}\n{view: lyrics}\n" + body) == []
+    assert header_texts("{title: X}\n{key: E}\n" + body) == ["Key E"]
+    late = parse("{title: X}\n" + body.replace("| [E] | [F#m7]", "| [E] | {key: A} [F#m7]"))
+    assert not late.key_written and late.meta["key"] == "C"            # a change after the music: not the song's key
+    assert parse("{title: X}\n{key: E}\n" + body).key_written

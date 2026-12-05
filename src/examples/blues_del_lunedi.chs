@@ -7,6 +7,8 @@
 {key: F}
 {time: 4/4}
 {tempo: 132}
+# il font Jazz del Fake Book (tratto da pennarello); senza questa riga: quello scritto a mano
+{font: brush}
 
 {start_of_intro: Intro}
 # riga senza stanghette: ogni accordo dura quanto indicato e le battute si riempiono da sole

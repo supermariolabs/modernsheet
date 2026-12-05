@@ -12,6 +12,32 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.67.0 — 5 dicembre 2026 {#v0.67.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.67.0) · app per macOS, Windows, Linux e Android
+
+**Tonalità**
+
+- Aprendo l'editor, Modern Sheet **rileva la tonalità dagli accordi**, con i **cambi di tonalità**, e la mostra sopra il
+  sorgente. Se non coincide con il `{key}` scritto lo segnala, e un tocco porta alla riga; la ✕ ignora la segnalazione
+  (`{key_check: off}`) ([guida](/it/guida/#leditor)).
+- Nei brani che **non dichiarano la tonalità**, **Accetta** la scrive al posto giusto. Senza `{key}` il brano ha un
+  warning, e l'intestazione non scrive più un *Key C* inventato; le importazioni senza tonalità scrivono quella rilevata.
+- Nell'editor gli **accordi fuori tonalità** sono in rosso (solo potenzialmente: una dominante secondaria lo è).
+
+**Aspetto**
+
+- **Font a scelta** per ogni stile: per il Fake Book *A mano* o *Jazz* (pennarello), per il Clean *Moderno*, *Classico*
+  (da partitura) o *Leggibile* (alta leggibilità), in *Aspetto*, nelle Impostazioni o con `{font}`.
+- Una sezione che continua nella pagina dopo ripete lì il suo box, **← Ritornello**, per sapere dove si è.
+
+**Editor**
+
+- I suggerimenti di `{start_of_…}` scrivono lo stesso blocco del menu *Inserisci*, con un esempio; il completamento non
+  sposta più il cursore nel punto sbagliato.
+- `["---"]`, un'annotazione senza accordo, non dà più warning.
+- Nella vista Testo non ci sono gli editor visuali di note e accordi, che lavorano sulle battute.
+
 ## 0.66.0 — 3 dicembre 2026 {#v0.66.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.66.0) · app per macOS, Windows, Linux e Android

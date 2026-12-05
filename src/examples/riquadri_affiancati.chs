@@ -2,6 +2,7 @@
 {title: Riquadri affiancati}
 {subtitle: la scaletta in poco spazio}
 {composer: Modern Sheet}
+{key: C}
 {time: 4/4}
 
 {start_of_verse: Strofa}

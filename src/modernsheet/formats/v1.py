@@ -42,7 +42,8 @@ META_KEYS = {"title", "subtitle", "artist", "composer", "tempo", "capo", "bar_wi
 VIEWS = ("lead", "lyrics")                       # {view}: how the song opens (SPEC §4.9)
 # how the song is shown, as the app's Appearance panel sets it (SPEC §2.2): the song's choice over the app's preferences
 LOOK_CHOICES = {"theme": ("realbook", "clean"), "chord_symbols": ("text", "jazz"), "note_names": ("letters", "italian"),
-                "page_fit": ("none", "one", "two"), "chords": ("show", "hide")}
+                "page_fit": ("none", "one", "two"), "chords": ("show", "hide"),
+                "font": ("hand", "brush", "sans", "engraved", "legible")}            # fonts.THEME_FONTS
 # directives that describe the whole song: they belong in the header, before the first section
 SONG_ONLY = {"title", "subtitle", "artist", "composer", "tempo", "capo", "row_spacing", "label_colors",
              "section_colors", "tuning", "view", "columns", *LOOK_CHOICES, *SIZE_KEYS}
@@ -306,6 +307,8 @@ class Parser:
             optional, name = True, strip_tail(name[:-1])
         if len(name) > 2 and name.startswith("(") and name.endswith(")") and name.count("(") == name.count(")"):
             optional, name = True, strip_tail(name[1:-1]).removesuffix("?")
+        if not name and note:
+            name = "%"                             # ["text"]: an annotation alone, no new chord (as [% "text"])
         chord, d = self.chord(name + colon + dur)
         e = Event(chord, dur=d, optional=optional, push=min(push, 2), tie="~" in tail or "tie" in marks,
                   strokes=tail.count(","), fermata="fermata" in marks, diamond="diamond" in marks, note=note)
@@ -358,6 +361,7 @@ class Parser:
             new = self.set_key(value)
             if "key" not in self.song.meta and not self.song.bars:
                 self.song.meta["key"] = new
+                self.song.key_written = True
             else:
                 self.song.meta.setdefault("key", self.key)   # no header: the song starts in the key so far
                 # setdefault: two {key} lines before the next bar are one change, from the first key
@@ -511,6 +515,9 @@ class Parser:
                 self.record_bars(self.section.bars[n:])
         elif name == "format":
             pass                          # format: read by formats.detect() before parsing
+        elif name == "key_check":         # read by the editor (keyfind.check, SPEC §8.2e): nothing on the sheet
+            if value.strip().lower() != "off":
+                self.warn(f"{{key_check}}: '{value}' (only off)")
         else:
             self.warn(f"unknown directive '{name}'")
 
@@ -1132,6 +1139,11 @@ class Parser:
             self.close_untitled()
         elif self.section is not None:
             self.warn(f"section '{self.section.label}' not closed at end of file")
+        first = next((b for b in self.song.bars if any(e.chord and e.chord != "/" for e in b.events)), None)
+        if first is not None and not self.song.key_written:
+            # read in C all the same; the editor shows the key found from the chords (SPEC §2.8, §8.2e)
+            self.song.warnings.append(f"line {first.line or 1}: no {{key}} before the music: the song is read in C"
+                                      " (write {key: …} in the header)")
         self.song.meta.setdefault("key", self.key)
         self.song.meta.setdefault("time", f"{self.num}/{self.den}")
         self.restore_escapes()

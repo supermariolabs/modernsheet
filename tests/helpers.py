@@ -26,3 +26,13 @@ def csm_song(text, **meta):
 def notes_song(body, key="F", time="4/4", transpose=0):
     return parse(f"{{key: {key}}}\n{{time: {time}}}\n{{start_of_intro}}\n{{start_of_notes}}\n{body}\n"
                  f"{{end_of_notes}}\n{{end_of_intro}}\n", transpose=transpose)
+
+
+NO_KEY = "no {key} before the music"
+
+
+def nokey(warnings):
+    """Warnings (of a song, or a list) without the one for a song with no {key}: the short test songs mostly
+    have none, and that warning has its own tests (test_keyfind.py)."""
+    items = warnings.warnings if hasattr(warnings, "warnings") else warnings
+    return [w for w in items if NO_KEY not in w]

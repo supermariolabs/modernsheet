@@ -34,12 +34,12 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
-from look_panel import LOOK_KEYS, LookPanel
+from look_panel import LOOK_KEYS, LookPanel, choice as look_choice, font_options
 from full_view import FullView
 from report_dialog import ReportDialog
 from setlist_view import Setlists
 from modernsheet import blocks, chordpro, chords_edit, chords_over, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
-from modernsheet import __version__, midi_out, report
+from modernsheet import __version__, fonts, keyfind, midi_out, report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
@@ -129,6 +129,7 @@ SYNTAX_COLORS = {
     "section": "#5CC8FF",
     "value": "#F0A974",
     "chord": "#FFD866",
+    "chord_out": "#FF6B6B",          # a chord with a note out of the key of the last {key} (keyfind.outside)
     "duration": "#A9DC76",
     "bar": "#78A6FF",
     "note": "#7FDBCA",               # notes written in the source ({start_of_notes})
@@ -145,6 +146,7 @@ NUMBER_COLOR = "#5C6370"
 NUMBER_CURRENT = "#C8CDD6"
 CHANGE_BG = {edits.LINE: "#262F26", edits.CHARS: "#35512F"}   # changed line / text written, until saved
 POPUP_ROWS = 8
+KEY_ISSUES = 2                                 # disagreements shown as chips beside the key found (then "+N")
 POPUP_ROW_H = 30
 POPUP_W = 330
 
@@ -385,6 +387,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.ac_index = 0
         self.ac_caret = 0                         # caret offset the suggestions were computed for
         self._nav_until = 0.0                     # ignore caret moves caused by popup navigation keys
+        self._accepted = None                     # last completion: (text before, caret, text after, time, selection)
         self._spinning = False                    # the sync icon is turning
         self._closing = False                     # the window is going away: no new sync
         self._running_syncer: sync.Syncer | None = None
@@ -1636,6 +1639,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.pdf_clear = action(tr("set.pdf_clear"), tr("set.no_pdf_folder"), self.reset_pdf_dir)
         self.pdf_tile = tile("file-down", tr("set.pdf_folder"), self.pdf_choose, self.pdf_clear)
         self.set_theme = theme_selector(lambda v: self.set_default("theme", v))
+        self.set_font = look_choice(font_options("realbook"), lambda v: self.set_default("font", v))
         self.set_width = bar_width_selector(lambda v: self.set_default("bar_width", v))
         self.set_notation = notation_selector(lambda v: self.set_default("notation", v))
         self.set_spacing = ft.SegmentedButton(
@@ -1711,6 +1715,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
                     ft.Container(ft.Text(tr("set.display_help"), size=12, color=ft.Colors.BLUE_GREY_600),
                                  padding=ft.Padding.only(left=16, bottom=4)),
                     option(tr("set.theme"), tr("set.theme_help"), self.set_theme),
+                    option(tr("set.font"), tr("set.font_help"), self.set_font),
                     option(tr("set.bar_width"), tr("set.bar_width_help"),
                            self.set_width),
                     option(tr("set.row_spacing"), tr("set.row_spacing_help"), self.set_spacing),
@@ -1805,6 +1810,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
                                          color=ft.Colors.BLUE_GREY_600)
         self.pdf_clear.visible = bool(st.pdf_dir)
         self.set_theme.selected = [st.theme]
+        self.set_font.segments = look_choice(font_options(st.theme), None).segments
+        self.set_font.selected = [fonts.font_choice(st.theme, st.font)]
         self.set_width.selected = [st.bar_width]
         self.set_spacing.selected = [st.row_spacing]
         for k, t in getattr(self, "pref_texts", {}).items():
@@ -2131,10 +2138,16 @@ class App(FileOps, FullView, LookPanel, Setlists):
                 ft.Text(tr("ced.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
                 experimental_badge(10)]))
         self.chord_dialog: ChordDialog | None = None
+        # the key found from the chords (keyfind.check), at the right of the bar: what was found, and where it
+        # disagrees with the {key} written (a tap goes to that line). Worked out when the editor shows, and after edits
+        self.key_info = ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, visible=False)
+        self._key_text: str | None = None
         self.wiz_bar = ft.Container(
             bgcolor="#23252C", padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             border=ft.Border.only(bottom=ft.BorderSide(1, "#3A3F4B")),
-            content=ft.Row(spacing=8, controls=[self.insert_menu, self.chords_btn, self.notes_btn]))
+            content=ft.Row(spacing=8, scroll=ft.ScrollMode.AUTO, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                           controls=[self.insert_menu, self.chords_btn, self.notes_btn,
+                                     ft.Container(expand=True), self.key_info]))
         self.editor_panel = ft.Container(
             expand=1, bgcolor=EDITOR_BG,
             content=ft.Column(expand=True, spacing=0, controls=[
@@ -2221,6 +2234,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.transpose, self.current_page, self.dl, self.error, self.song_title = 0, 0, None, None, None
         self.opts = self.settings.layout_options()          # every song starts from the defaults
         self.trial, self.song_look = {}, {}                 # and without the trial of the song open before
+        self._key_text, self.key_info.visible = None, False  # nor its key (worked out again for this one)
         self.show_editor = edit                             # view mode unless asked (new or imported song)
         self.fullscreen = False
         self.preview_view = (0.0, self.preview_view[1])     # nor how far down that one was
@@ -2528,6 +2542,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.show_editor = not self.show_editor
         self.update_chrome()
         self.draw()
+        if self.show_editor:
+            self.run(self.check_key())
 
     async def back(self, e=None):
         if not await self.confirm_discard():
@@ -2598,6 +2614,15 @@ class App(FileOps, FullView, LookPanel, Setlists):
             await self.undo_redo(action)
             return
         caret = edit_caret(old, new)
+        acc = self._accepted
+        if acc and time.monotonic() - acc[3] < 1.0 and acc[2] == old and new in (
+                acc[0][:acc[1]] + ch + acc[0][acc[1]:] for ch in "\n\t"):
+            # the key that accepted a completion, arriving late with the text from before it: keep the completion
+            self._accepted = None
+            self.editor.value = old
+            self.editor.selection = ft.TextSelection(base_offset=acc[4], extent_offset=acc[5])
+            self.page.update()
+            return
         if self.ac_popup.visible and new in (old[:self.ac_caret] + ch + old[self.ac_caret:] for ch in "\n\t"):
             # Enter (or Tab) while the popup is open: accept the highlighted completion instead.
             # The key cannot be intercepted before the field handles it, so the newline (or tab) has
@@ -2633,10 +2658,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         if self.doc.kind == "chs":
             self.refresh_insert_menu()
             framed = self.update_frames(redraw=False)
-            in_block = self.notes_block() is not None
-            in_section = not in_block and self.chord_section() is not None   # in a notes block: only "Notes"
-            if in_block != self.notes_btn.visible or in_section != self.chords_btn.visible or framed:
-                self.notes_btn.visible, self.chords_btn.visible = in_block, in_section
+            if self.show_visual_editors() or framed:
                 self.page.update()
         if e.cause is None:                   # set by the app (completion accepted, popup navigation)
             return
@@ -2686,16 +2708,21 @@ class App(FileOps, FullView, LookPanel, Setlists):
         if not self.ac_items:
             return
         text = self.editor.value or ""
-        new, a, b = syntax.apply(text, self.ac_caret if caret is None else caret, self.ac_items[index])
+        at = self.ac_caret if caret is None else caret
+        new, a, b = syntax.apply(text, at, self.ac_items[index])
         self.hide_completions()
         self.doc.history.record(self.doc.text, new, time.monotonic(), group=False)
         self.doc.text = new
         self.editor.value = new
+        # the Tab (or Enter) that chose it may still reach the field after this, as a change of the text before
+        self._accepted = (text, at, new, time.monotonic(), a, b)
         self.paint_source()
-        self.editor.selection = ft.TextSelection(base_offset=a, extent_offset=b)
         self.update_chrome()
         self.page.update()
         await self.editor.focus()
+        # after the focus (taking it puts the caret at the end, e.g. after a click on the popup): the placeholder
+        self.editor.selection = ft.TextSelection(base_offset=a, extent_offset=b)
+        self.page.update()
         await self.schedule_render()
 
     # ---- guided editor
@@ -2871,7 +2898,98 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.toast(tr("wiz.inserted", block=tr(f"wiz.{block.id}")))
         await self.render()
 
-    # ---- visual note editor
+    # ---- the key of the song, found from its chords (keyfind.py, SPEC §8.2e)
+    async def check_key(self):
+        """The key of the song found from its chords, beside the {key} written (SPEC §8.2e): in the editor's bar,
+        with each disagreement as a chip that goes to its line. Off the UI thread; only while the editor shows."""
+        text = self.docs[0].text if self.docs else ""
+        if not self.show_editor or text == self._key_text:
+            return
+        self._key_text = text
+        try:
+            found = await asyncio.to_thread(keyfind.check, text)
+        except Exception as err:                  # a half-written source: keep what was shown
+            report.remember(err)
+            return
+        if text != self._key_text:
+            return                                # stale: the text changed meanwhile
+        self.show_key_check(found)
+        self.page.update()
+
+    def show_key_check(self, found: "keyfind.Check | None"):
+        info = self.key_info
+        info.visible = found is not None
+        if found is None:
+            info.controls = []
+            return
+        keys = " → ".join(k for k, _ in found.keys)
+        detail = "; ".join(tr("kf.at_line", k=k, line=n) for k, n in found.keys)
+        ok = found.written and not found.issues and not found.off
+        info.controls = [ft.Container(
+            tooltip=tr("kf.tip", detail=detail) + ("\n" + tr("kf.ok_tip") if ok else "") +
+            ("\n" + tr("kf.off_tip") if found.off else ""),
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("key-round", ic.SMALL, "#AEB6C6"),
+                ft.Text(tr("kf.summary", keys=keys), size=12, color="#AEB6C6", no_wrap=True)]
+                + ([ic.icon("check", ic.SMALL, "#A9DC76")] if ok else [])))]
+        if not found.written:                 # no key in the song: one tap writes the keys found
+            what = [tr("kf.accept_header", k=found.keys[0][0])] + [tr("kf.accept_change", k=k, line=n)
+                                                                   for k, n in found.keys[1:]]
+            info.controls.append(ft.Container(
+                tooltip=tr("kf.accept_tip", what=", ".join(what)), ink=True, border_radius=6, bgcolor="#2F4A33",
+                padding=ft.Padding.symmetric(horizontal=8, vertical=3), on_click=lambda e: self.run(self.accept_key()),
+                content=ft.Row(tight=True, spacing=5, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    ic.icon("check", ic.SMALL - 2, "#A9DC76"),
+                    ft.Text(tr("kf.accept"), size=12, color="#A9DC76", no_wrap=True)])))
+        for line, written, key, row in found.issues[:KEY_ISSUES]:
+            info.controls.append(ft.Container(
+                border_radius=6, bgcolor="#4A3420", padding=ft.Padding.only(left=8, right=2, top=1, bottom=1),
+                content=ft.Row(tight=True, spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    ft.Container(
+                        tooltip=tr("kf.issue_tip", issue=tr("kf.issue", line=line, written=written, found=key)),
+                        ink=True, border_radius=4, padding=ft.Padding.symmetric(vertical=2),
+                        on_click=lambda e, n=line: self.run(self.goto_line(n)),
+                        content=ft.Row(tight=True, spacing=5, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                            ic.icon("arrow-right", ic.SMALL - 2, "#F0A974"),
+                            ft.Text(tr("kf.chip", line=line, written=written, found=key), size=12, color="#F0A974",
+                                    no_wrap=True)])),
+                    # ignore it: {key_check: off} before the row where the stretch starts (keyfind.ignore)
+                    ft.Container(tooltip=tr("kf.ignore_tip", line=row), ink=True, border_radius=4,
+                                 padding=ft.Padding.all(3), on_click=lambda e, r=row: self.run(self.ignore_key(r)),
+                                 content=ic.icon("x", ic.SMALL - 2, "#F0A974"))])))
+        if len(found.issues) > KEY_ISSUES:
+            rest = found.issues[KEY_ISSUES:]
+            info.controls.append(ft.Text(tr("kf.more", n=len(rest)), size=12, color="#F0A974",
+                                         tooltip="\n".join(tr("kf.issue", line=n, written=w, found=k)
+                                                            for n, w, k, _ in rest)))
+
+    async def accept_key(self):
+        """Write the keys found into a song that has none (keyfind.accept), undoable as any edit."""
+        text = self.text
+        new, written = keyfind.accept(text)
+        if new == text:
+            return
+        self.docs[0].history.record(text, new, time.monotonic(), group=False)
+        self.text = new
+        self.show_doc()
+        self.update_chrome()
+        self.page.update()
+        self.toast(tr("kf.accepted", keys=" → ".join(k for k, _ in written)))
+        await self.render()
+
+    async def ignore_key(self, row: int):
+        """Ignore a key disagreement: {key_check: off} before the row it starts at, undoable as any edit."""
+        text = self.text
+        new = keyfind.ignore(text, row)
+        self.docs[0].history.record(text, new, time.monotonic(), group=False)
+        self.text = new
+        self.show_doc()
+        self.update_chrome()
+        self.page.update()
+        self.toast(tr("kf.ignored", line=row))
+        await self.render()
+
+    # ---- visual note and chord editors (never in the lyrics view)
     def notes_block(self) -> notes_edit.Found | None:
         """The {start_of_notes} block around the caret of the song source, if any."""
         if self.doc_index != 0 or self.doc.kind != "chs":
@@ -2879,9 +2997,27 @@ class App(FileOps, FullView, LookPanel, Setlists):
         caret = self.insert_caret()
         return notes_edit.find_block(self.text, self.text.count("\n", 0, caret))
 
+    def lyrics_view(self) -> bool:
+        """The song shown as words with chords ({view: lyrics}, or tried in Appearance): no bars to edit on a sheet."""
+        return str(self.look_value("view")) == "lyrics"
+
+    def show_visual_editors(self) -> bool:
+        """The Notes and Chords buttons: at a notes block / in a section, never in the lyrics view (SPEC §8.2).
+        True if they changed."""
+        lyrics = self.lyrics_view()
+        in_block = not lyrics and self.notes_block() is not None
+        in_section = not lyrics and not in_block and self.chord_section() is not None   # in a notes block: only "Notes"
+        if in_block == self.notes_btn.visible and in_section == self.chords_btn.visible:
+            return False
+        self.notes_btn.visible, self.chords_btn.visible = in_block, in_section
+        return True
+
     async def edit_notes(self):
         """Open the note editor on the block at the caret; Apply rewrites the block (one undo step)."""
         if not self.show_editor or self.note_dialog:
+            return
+        if self.lyrics_view():
+            self.toast(tr("ed.visual_not_lyrics"))
             return
         found = self.notes_block()
         if not found:
@@ -2935,6 +3071,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
     async def edit_chords(self):
         """Open the chord editor on the section at the caret; Apply rewrites the changed rows (one undo step)."""
         if not self.show_editor or self.chord_dialog or self.note_dialog:
+            return
+        if self.lyrics_view():
+            self.toast(tr("ed.visual_not_lyrics"))
             return
         found = self.chord_section()
         if self.notes_block():
@@ -3048,7 +3187,10 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.midi_btn.visible = bool(self.song_midi)
             self.song_look = self.song_view
             self.show_look()
+            if self.doc.kind == "chs":
+                self.show_visual_editors()          # the view may have changed ({view}, or tried in Appearance)
         self.draw()
+        await self.check_key()
 
     @staticmethod
     def build(text, transpose, opts, base_dir, trial=None):

@@ -43,7 +43,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - Versioned format (`{format: v1}`): today's files will stay readable.
 
 **The layout**
-- **Fake Book** theme (handwritten Petaluma font) or **Clean**; uniform bar grid, no overlaps.
+- **Fake Book** theme (handwritten, or jazz marker) or **Clean** (modern, classic engraving or highly legible); uniform bar grid, no overlaps.
 - Transposition, standard or jazz chord symbols (Δ, –, ø, °), colours by section type.
 - Adjustable sizes of staff, chords, lyrics and annotations, for every song or for one song.
 - The same engine draws the app's screen and the PDF: what you see is what you print.
@@ -54,6 +54,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - View mode, full screen with zoom, pages turned with a tap, the keyboard or a pedal.
 - **Lyrics view**: the words with the chords above, without a staff, also in two columns or without chords for singers.
 - Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
+- **Key found from the chords**, with the key changes: in the editor beside the source, with where it disagrees with the key written and the chords out of the key in red; one tap writes it into songs that have none.
 - Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**; notes can be played on a **MIDI keyboard**, with pads and buttons mapped to durations, chords and editing commands (MIDI learn).
 - Sizes of staff, chords, lyrics and annotations, for every song or for a single one.
 - **Local-first** sync with Google Drive or a folder (iCloud, Dropbox…): works offline, loses nothing.
@@ -138,7 +139,7 @@ flet run --ios        # preview on iPad with the "Flet" app from the store (same
 ```
 src/modernsheet/      engine: parser → layout (DisplayList) → PDF / Flet / SVG backends
 src/main.py           Flet app: library, editor with preview, settings
-src/assets/           fonts (Petaluma, DejaVu, FreeSerif), app icons, interface icons (lucide/)
+src/assets/           fonts (MS Hand, MS Brush, MS Engraved, MS Serif, Hyperlegible Sans, DejaVu, FreeSerif), app icons, interface icons (lucide/)
 src/examples/         example songs (.chs + MusicXML)
 examples-pdf/         PDFs generated from the examples
 modernsheet_cli.py    command line
@@ -163,4 +164,4 @@ In VS Code: *Python: Select Interpreter* → `.venv`; launch configurations are 
 
 Modern Sheet is free software, released under the **GNU General Public License v3.0 or later**: see [`LICENSE`](LICENSE).
 
-The bundled fonts have their own licenses, in [`src/assets/fonts/`](src/assets/fonts/): Petaluma and Petaluma Script (SIL Open Font License), DejaVu (Bitstream Vera/DejaVu license), FreeSerif (GNU FreeFont, GPL with font exception). The interface icons are from [Lucide](https://lucide.dev) (ISC license, in [`src/assets/lucide/`](src/assets/lucide/)). The examples are original songs or in the public domain.
+The bundled fonts have their own licenses, in [`src/assets/fonts/`](src/assets/fonts/): MS Hand, MS Hand Script, MS Brush, MS Brush Text, MS Engraved and MS Serif, converted and renamed versions of Petaluma (Steinberg), MuseJazz (Abraham Lee, Torsten Hämmerle), Leland and Edwin (MuseScore), all SIL Open Font License (credits and changes in `FONTLOG.txt`), Hyperlegible Sans (Matthew Stephens, SIL Open Font License), DejaVu (Bitstream Vera/DejaVu license), FreeSerif (GNU FreeFont, GPL with font exception). The interface icons are from [Lucide](https://lucide.dev) (ISC license, in [`src/assets/lucide/`](src/assets/lucide/)). The examples are original songs or in the public domain.

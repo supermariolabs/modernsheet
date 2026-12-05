@@ -1,0 +1,49 @@
+FONTLOG for the fonts of Modern Sheet
+=====================================
+
+This file is about the fonts in this folder whose names start with "MS" (MSHand.ttf, MSHandScript.ttf, MSBrush.ttf,
+MSBrushText.ttf, MSEngraved.ttf, MSSerif*.ttf). They are Modified Versions, in the sense of the SIL Open Font License
+1.1, of fonts released under that licence by their authors. They keep the licence: each original licence text, with
+its copyright statement, is in this folder (LICENSE-*-OFL.txt).
+
+Basic Font Information
+----------------------
+Modern Sheet draws lead sheets on screen and in PDF. Its PDF library (reportlab) embeds only TrueType outlines, so the
+original OpenType (CFF) fonts are converted to TrueType. Under the OFL a change of format makes a Modified Version,
+which may not use the Reserved Font Names of the original: the converted fonts carry names of ours.
+
+  MS Hand, MS Hand Script        from Petaluma and Petaluma Script
+                                 Copyright 2018-2021 Steinberg Media Technologies GmbH, Reserved Font Name "Petaluma"
+  MS Brush, MS Brush Text        from MuseJazz and MuseJazz Text
+                                 Copyright 2016 Torsten Hämmerle, Abraham Lee, Reserved Font Name "MuseJazz"
+  MS Engraved                    from Leland
+                                 Copyright 2025 MuseScore Limited, Reserved Font Name "Leland"
+  MS Serif (Regular, Bold, Italic)  from Edwin (Roman, Bold, Italic)
+                                 Copyright 2021 MuseScore Limited, Reserved Font Name "Edwin"
+
+These Modified Versions are not the original fonts, and are not endorsed by their authors.
+
+ChangeLog
+---------
+2026-12-03  (Modern Sheet 0.67)
+  - MS Brush, MS Brush Text, MS Engraved, MS Serif: outlines converted from CFF (cubic) to TrueType (quadratic) curves,
+    maximum error 1 font unit (fontTools cu2qu); glyphs, advance widths, kerning and the other tables unchanged.
+  - MS Hand, MS Hand Script: the TrueType conversion of Petaluma and Petaluma Script that Modern Sheet shipped before
+    0.67, with the same outlines and widths, renamed.
+  - All: family, full, PostScript and unique names changed to the names above; name records that carried a Reserved
+    Font Name removed (copyright, trademark and licence records kept); a line about the change added to the copyright
+    record; OS/2 vendor ID set to MSHT.
+  The tool that makes them from the original files is tools/make_fonts.py in the Modern Sheet repository.
+
+Unmodified fonts
+----------------
+Hyperlegible Sans (HyperlegibleSans-*.ttf), by Matthew Stephens, SIL Open Font License 1.1 without Reserved Font Names
+(LICENSE-HyperlegibleSans-OFL.txt), is included exactly as its authors publish it.
+
+Acknowledgements
+----------------
+Thanks to the authors of the original fonts, who released them under the SIL Open Font License:
+  - Steinberg Media Technologies GmbH, for Petaluma and Petaluma Script (https://www.steinberg.net/)
+  - Abraham Lee and Torsten Hämmerle, for MuseJazz and MuseJazz Text (https://www.musictypefoundry.com/)
+  - MuseScore Limited, for Leland and Edwin (https://musescore.org/)
+  - Matthew Stephens, for Hyperlegible Sans (https://github.com/matthewlarn/hyperlegible-sans)

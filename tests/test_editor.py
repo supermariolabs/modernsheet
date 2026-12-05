@@ -6,7 +6,7 @@ import pytest
 
 from modernsheet import parse
 
-from helpers import EX, SONGS
+from helpers import EX, SONGS, nokey
 
 
 # ---- app settings and editor support (pure Python parts of the app)
@@ -18,7 +18,7 @@ def test_settings_roundtrip_and_validation():
     s = Settings(library_root="/x", pdf_dir="/y", theme="clean", bar_width="fit", row_spacing="wide",
                  notation="both", chord_symbols="jazz", label_colors="by_type")
     assert Settings.from_json(s.to_json()) == s
-    assert s.layout_options() == dict(theme="clean", bar_width="fit", row_spacing="wide", notation="both",
+    assert s.layout_options() == dict(theme="clean", font="", bar_width="fit", row_spacing="wide", notation="both",
                                       chord_symbols="jazz", note_names="letters", label_colors="by_type",
                                       staff_size=100, chord_size=100, lyric_size=100, note_size=100)
     assert "page_fit" not in s.layout_options() and "page_fit" not in s.to_json()      # a view option, never saved
@@ -32,7 +32,7 @@ def test_syntax_tokens_cover_the_source(path):
     text = path.read_text(encoding="utf-8")
     toks = syntax.tokens(text)
     assert "".join(s for _, s in toks) == text
-    assert {k for k, _ in toks} <= {"text", "comment", "brace", "directive", "section", "value", "chord",
+    assert {k for k, _ in toks} <= {"text", "comment", "brace", "directive", "section", "value", "chord", "chord_out",
                                     "duration", "bar", "note", "rest"}
 
 
@@ -56,8 +56,8 @@ def test_completion_context_and_suggestions():
     assert "subtitle" in names                                   # contains "t" too, listed after
     inside = "{start_of_chorus: R}\n| [C] |\n{"
     names = [c.name for c in syntax.suggestions(inside, len(inside))]
-    assert names[0] == "end_of_chorus" and not any(n.startswith("start_of_") for n in names if n != "start_of_notes")
-    assert "start_of_notes" in names                             # a notes block goes inside a section
+    assert names[0] == "end_of_chorus" and "start_of_notes" in names      # a notes block goes inside a section
+    assert "start_of_verse" in names                             # a new section too: it goes after this one
 
 
 def test_completion_apply():
@@ -65,7 +65,8 @@ def test_completion_apply():
     assert syntax.apply("x {ti", 5, by["title"]) == ("x {title: }", 10, 10)
     assert syntax.apply("{", 1, by["time"]) == ("{time: 4/4}", 7, 10)          # placeholder selected
     text, a, b = syntax.apply("{st", 3, by["start_of_verse"])
-    assert text == "{start_of_verse: Strofa}\n\n{end_of_verse}" and text[a:b] == "Strofa"
+    assert text.startswith("{start_of_verse: Strofa}\n# ▼") and text.endswith("{end_of_verse}\n")
+    assert text[a:b] == "Strofa"
     assert syntax.apply("{ti: X}", 3, by["title"]) == ("{title: X}", 6, 6)     # only the name is completed
     text = "{start_of_verse}\n{"
     end = syntax.suggestions(text, len(text))[0]
@@ -379,7 +380,7 @@ def test_guided_blocks_always_give_a_song_without_warnings(key, time):
                     continue                     # a chosen duration may not fit the bar: the parser says so
                 new, a, b = B.insert(text, caret, block, values)
                 song = parse(new)
-                assert song.warnings == [], (block.id, values, caret, new, song.warnings)
+                assert nokey(song) == [], (block.id, values, caret, new, nokey(song))
                 assert new[a:b] == B.preview(block, values, text, caret) or block.placement(values) == "header"
 
 
@@ -579,7 +580,7 @@ def test_chord_editor_inserts_deletes_and_lyrics():
     ed.select(1, 0)                                    # Bb: delete it, the lyric and {segno} stay in the bar
     ed.backspace()
     assert "| {segno} grace |" in _row(ed.sec, 2)
-    assert parse("{start_of_verse}\n" + _row(ed.sec, 2) + "\n{end_of_verse}\n").warnings == []
+    assert nokey(parse("{start_of_verse}\n" + _row(ed.sec, 2) + "\n{end_of_verse}\n")) == []
     ed.select(0, 1)                                    # C7 with its lyric "zing": the lyric stays, after "Ama-"
     ed.backspace()
     assert _row(ed.sec, 2).startswith("|: [F]Ama- zing |")
@@ -1038,7 +1039,7 @@ def test_appearance_saved_in_the_header():
     text = "{format: v1}\n{title: T}\n{view: lyrics}\n\nLa [G]luna\n"
     new, _ = blocks.update_header(text, p.header_values())
     song = parse(new)
-    assert not song.warnings
+    assert not nokey(song)
     assert (song.meta["theme"], song.meta["columns"], song.meta["chord_size"], song.meta["view"]) == ("clean", "2", 130, "lyrics")
     assert new.index("{view: lyrics}") < new.index("{columns: 2}") < new.index("{theme: clean}") < new.index("{chord_size")
 
@@ -1075,6 +1076,57 @@ def test_appearance_trial_goes_over_the_song():
     dl2, _, _, (_, look2, _) = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130,
                                                                      "notation": "tab"})
     assert look2 == song_look                                                   # what the song says, not the trial
-    assert {o[4] for o in dl2.pages[0] if o[0] == "text"} != fonts              # Petaluma again
+    assert {o[4] for o in dl2.pages[0] if o[0] == "text"} != fonts              # MS Hand again
     dl3, *_ = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130})
     assert dl3.pages != dl2.pages                                               # the tablature, over the section's staff
+
+
+def test_appearance_fonts_follow_the_style():
+    """Font: the choices of the style shown; a font of the other style goes when the style changes; the style's own
+    font takes the directive away."""
+    from types import SimpleNamespace as NS
+    p = _panel()
+    assert [s.value for s in p.font_seg.segments] == ["hand", "brush"] and p.look_value("font") == "hand"
+    p.font_seg.on_change(NS(control=NS(selected=["brush"])))
+    assert p.trial == {"font": "brush"} and p.header_values() == {"font": "brush"}
+    p.theme_seg.on_change(NS(control=NS(selected=["clean"])))
+    assert "font" not in p.trial and [s.value for s in p.font_seg.segments] == ["sans", "engraved", "legible"]
+    assert p.look_value("font") == "sans"
+    p.set_look("font", "engraved")
+    p.set_look("theme", "realbook")                                            # back: engraved is not a Fake Book font
+    assert p.trial == {} and p.look_value("font") == "hand"
+    q = _panel({"theme": "clean", "font": "engraved"})
+    q.set_look("font", "sans")
+    assert q.header_values() == {"font": ""}                                   # the style's own: no directive
+
+
+def test_completion_writes_the_blocks_of_the_insert_menu():
+    """{start_of_…} from the popup = the Insert menu's block with its defaults: example content between the two
+    comments, in the song's key, in the same place; the label of a section selected, else the first line."""
+    from modernsheet import blocks
+    from modernsheet.i18n import tr
+    by = {c.name: c for c in syntax.directives()}
+
+    def done(text, name):
+        frag = text[text.rfind("{"):]
+        return syntax.apply(text, len(text), by[name]) if "\n" not in frag else None
+    head = "{title: X}\n{key: G}\n\n"
+    for kind in syntax.SECTIONS:
+        new, a, b = done(head + "{st", f"start_of_{kind}")
+        values = {**blocks.SECTION_BLOCK.defaults(blocks.context(head, len(head))), "kind": kind}
+        assert blocks.SECTION_BLOCK.build(values, blocks.context(head, len(head))) in new
+        assert new[a:b] == tr(f"section.{kind}") and "| [G] | [Em]" in new          # chords in the key
+        assert not parse(new).warnings
+    new, a, b = done(head + "{start_of_n", "start_of_notes")                       # outside a section: in a verse
+    assert "{start_of_verse: " in new and "{start_of_notes}" in new and new[a:b].startswith("| [G]")
+    assert not parse(new).warnings
+    new, a, b = done(head + "{start_of_m", "start_of_midi")
+    assert new[a:b] == "channel 1" and "{end_of_midi}" in new and not parse(new).warnings
+    # inside a section: the new section after its end, nothing left where it was typed
+    src = head + "{start_of_verse: A}\n| [C] |\n{sta\n| [D] |\n{end_of_verse}\n"
+    new, a, b = syntax.apply(src, src.index("{sta\n") + 4, by["start_of_chorus"])
+    assert "{sta\n" not in new and new.index("{start_of_chorus") > new.index("{end_of_verse}")
+    assert new[a:b] == tr("section.chorus") and not parse(new).warnings
+    # a fragment after other text on its line: no spaces left behind
+    new, _, _ = done(head + "{start_of_verse: A}\n| [C] | {start_of_n", "start_of_notes")
+    assert "| [C] |\n" in new

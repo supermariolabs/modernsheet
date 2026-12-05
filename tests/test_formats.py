@@ -4,7 +4,7 @@ import pytest
 from modernsheet import parse
 from chordsheet_import import from_chordsheet_com
 
-from helpers import SONGS, V1_SONG
+from helpers import SONGS, V1_SONG, nokey
 
 
 # ---- .chs format versions
@@ -30,11 +30,11 @@ def test_format_detect():
 
 def test_format_parse_and_newer_files():
     song = parse("{format: v1}\n" + V1_SONG)
-    assert song.format == 1 and song.warnings == [] and len(song.bars) == 2
+    assert song.format == 1 and nokey(song) == [] and len(song.bars) == 2
     assert parse(V1_SONG).format == 1
     newer = parse("{format: v9}\n" + V1_SONG)
     assert newer.format == 9 and len(newer.bars) == 2                # read anyway, as the newest format
-    assert "newer than this version" in newer.warnings[0] and newer.warnings[0].startswith("line 1:")
+    assert "newer than this version" in nokey(newer)[0] and nokey(newer)[0].startswith("line 1:")
 
 
 def test_set_format_and_upgrade_to_current():
@@ -56,7 +56,7 @@ def test_format_registry_with_a_breaking_v2(monkeypatch):
     monkeypatch.setitem(formats.PARSERS, 2, parse_v2)
     monkeypatch.setitem(formats.UPGRADES, 1, lambda text: text.replace("|", "/"))
     v2 = "{format: v2}\n{start_of_verse: S}\n/ [C] / [G] /\n{end_of_verse}\n"
-    assert len(parse(v2).bars) == 2 and parse(v2).warnings == []
+    assert len(parse(v2).bars) == 2 and nokey(parse(v2)) == []
     assert len(parse(V1_SONG).bars) == 2                              # old files keep their meaning
     new, old, to = formats.upgrade(V1_SONG)
     assert (old, to) == (1, 2) and new.startswith("{format: v2}\n") and "/ [C] / [G] /" in new

@@ -5,6 +5,9 @@
 {key: G}
 {time: 3/4}
 {tempo: 80}
+# stile Clean con il font Classico, da partitura stampata
+{theme: clean}
+{font: engraved}
 
 {start_of_intro: Intro}
 |: [G] | [C] | [G] | [D7] :|

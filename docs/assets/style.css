@@ -1,9 +1,9 @@
 /* modernsheet.app: one stylesheet, light and dark, no external resources.
-   The site speaks the sheet's language: titles in Petaluma Script (the app's title hand), text in
+   The site speaks the sheet's language: titles in MS Hand Script (the app's title hand), text in
    Atkinson Hyperlegible Next (made to read at a distance, like a chart on a stand), the section-box blue,
    grey staff lines as rules. The rendered sheets stay on white paper in the dark theme too. */
-@font-face { font-family: "ms-Petaluma"; src: url("/assets/fonts/Petaluma.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "ms-Petaluma Script"; src: url("/assets/fonts/PetalumaScript.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "ms-MS Hand"; src: url("/assets/fonts/MSHand.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "ms-MS Hand Script"; src: url("/assets/fonts/MSHandScript.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "ms-DejaVu Sans"; src: url("/assets/fonts/DejaVuSans.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "ms-DejaVu Sans"; font-weight: bold; src: url("/assets/fonts/DejaVuSans-Bold.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "ms-FreeSerif"; src: url("/assets/fonts/FreeSerif.ttf") format("truetype"); font-display: swap; }
@@ -24,7 +24,7 @@
   --soft: #f4f6f9;
   --code-bg: #1d2230;
   --code-ink: #e6e9ef;
-  --hand: "ms-Petaluma Script", "Marker Felt", "Segoe Print", cursive;
+  --hand: "ms-MS Hand Script", "Marker Felt", "Segoe Print", cursive;
   --text: "Atkinson Hyperlegible Next", -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color-scheme: light dark;

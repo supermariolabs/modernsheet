@@ -12,6 +12,32 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.67.0 — December 5, 2026 {#v0.67.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.67.0) · apps for macOS, Windows, Linux and Android
+
+**Key**
+
+- When the editor opens, Modern Sheet **finds the key from the chords**, with the **key changes**, and shows it above
+  the source. If it disagrees with the `{key}` written it says so, and a tap takes you to the line; the ✕ ignores it
+  (`{key_check: off}`) ([guide](/en/guide/#the-editor)).
+- In songs **with no key**, **Accept** writes it in the right place. Without `{key}` a song has a warning, and the header
+  no longer prints a made-up *Key C*; imports without a key write the one found.
+- In the editor, **chords out of the key** are red (only potentially: a secondary dominant is).
+
+**Appearance**
+
+- **A choice of fonts** for each style: for Fake Book *Handwritten* or *Jazz* (marker pen), for Clean *Modern*, *Classic*
+  (engraved) or *Legible* (high legibility), in *Appearance*, in Settings or with `{font}`.
+- A section that goes on to the next page repeats its box there, **← Chorus**, so you know where you are.
+
+**Editor**
+
+- The suggestions for `{start_of_…}` write the same block as the *Insert* menu, with an example; completion no longer
+  moves the caret to the wrong place.
+- `["---"]`, an annotation with no chord, no longer gives a warning.
+- The lyrics view has no visual note and chord editors, which work on bars.
+
 ## 0.66.0 — 3 December 2026 {#v0.66.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.66.0) · apps for macOS, Windows, Linux and Android

@@ -4,6 +4,7 @@
 {view: lyrics}
 {columns: 2}
 {title: La strada del mercato}
+{key: G}
 {capo: 2}
 {subtitle: testo e accordi in due colonne - Modern Sheet}
 {tags: esempio, testo}

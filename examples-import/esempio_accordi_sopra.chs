@@ -3,6 +3,7 @@
 {title: La strada del mercato}
 {capo: 2}
 {tags: chordpro}
+{key: G}
 
 {text: (testo e accordi originali, scritti per gli esempi di Modern Sheet)}
 

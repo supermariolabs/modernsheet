@@ -15,7 +15,7 @@ from .musicxml import NOTE_TYPES, STEPS, Note  # noqa: F401
 from .parser import HALF
 from .theory import *  # noqa: F401,F403
 
-# SMuFL code points (Petaluma)
+# SMuFL code points (the music font of the theme, MS Hand by default)
 SMUFL = {
     "clef": "\uE050", "sharp": "\uE262", "flat": "\uE260", "natural": "\uE261",
     "percent": "\uE500", "quarter": "\uECA5",
@@ -77,6 +77,9 @@ class Theme:
     note: str            # italic-ish notes
     music: str           # font for clef / accidentals / time signatures
     smufl: bool          # music font uses SMuFL code points
+    smufl_font: str = "Hand"    # staff glyphs, signs and notes (SMuFL), in every theme
+    time_digits: float = 0.52   # time signature digits, × staff height: MS Hand's are twice the SMuFL size
+    symbol_scale: float = 1.0   # SMuFL symbols in text (♩ of the tempo, Δ …), × SYMBOL_SCALE (tuned on MS Hand)
     ink: tuple = (0.06, 0.06, 0.06)
     staff_lines: tuple = (0.72, 0.72, 0.72)
     staff_ink: tuple = (0.55, 0.55, 0.55)
@@ -98,11 +101,16 @@ class Theme:
     barline_width: float = 0.9
 
 
+def theme_with_font(theme: str, font: str = "") -> "Theme":
+    """A theme with one of its fonts (fonts.THEME_FONTS): the faces of the theme replaced by those of the font."""
+    return replace(THEMES[theme], **fonts.FACES.get((theme, fonts.font_choice(theme, font)), {}))
+
+
 THEMES = {
     "clean": Theme("clean", text="Sans", title="SansB", chord="SansB", label="SansB", note="SansI",
                    music="Sym", smufl=False, accent=DEFAULT_LABEL_COLOR),
-    "realbook": Theme("realbook", text="PScript", title="PScript", chord="PScript", label="PScript",
-                      note="PScript", music="Petaluma", smufl=True,
+    "realbook": Theme("realbook", text="HandScript", title="HandScript", chord="HandScript", label="HandScript",
+                      note="HandScript", music="Hand", smufl=True,
                       staff_lines=(0.62, 0.62, 0.62), staff_ink=(0.42, 0.42, 0.42), accent=DEFAULT_LABEL_COLOR,
                       boxed_labels=True, bold_chords=True, superscript=True, centered_title=False, title_size=26,
                       chord_size=17, chord_fit_size=13, chord_min_size=11, lyric_size=9.5, label_size=13,
@@ -146,8 +154,9 @@ class Layout:
                  note_names: str = "letters", label_colors: str = "theme", style: Style | None = None,
                  staff_size: float = 100, chord_size: float = 100, lyric_size: float = 100,
                  note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None,
-                 columns: int | str = "auto", chords: str = "auto"):
-        self.metrics = fonts.registry(theme)
+                 columns: int | str = "auto", chords: str = "auto", font: str = ""):
+        self.font = fonts.font_choice(theme, font)        # one of the theme's fonts (SPEC §4)
+        self.metrics = fonts.registry(theme, self.font)
         self.theme_name = theme
         self.columns_option = columns            # the lyrics view only (SPEC §4.9): auto, the song's {columns}
         self.chords_option = chords              # the lyrics view only: show, or hide them (for singers)
@@ -159,7 +168,7 @@ class Layout:
         given = {"staff": staff_size, "chord": chord_size, "lyric": lyric_size, "note": note_size}
         k = {n: max(0.5, min(2.0, float(v if view_force else song.meta.get(f"{n}_size", v)) / 100))
              for n, v in given.items()}
-        base, th = style or Style(), THEMES[theme]
+        base, th = style or Style(), theme_with_font(theme, self.font)
         self.th = replace(th, chord_size=th.chord_size * k["chord"], chord_fit_size=th.chord_fit_size * k["chord"],
                           chord_min_size=th.chord_min_size * k["chord"], lyric_size=th.lyric_size * k["lyric"])
         # rows grow (or shrink) with what they hold, so bigger chords and lyrics never touch the next row
@@ -218,6 +227,11 @@ class Layout:
         self.row_events = []
 
     # -- text with per-character font fallback ----------------------------------
+    def mf(self, glyphs: str) -> str:
+        """The music font for these SMuFL glyphs: the theme's, or MS Hand when it lacks one (MuseJazz has no Δ)."""
+        font = self.th.smufl_font
+        return font if all(self.covers(font, ch) for ch in glyphs) else "Hand"
+
     def covers(self, font, ch):
         if font not in self._cmaps:
             self._cmaps[font] = set(self.metrics.getFont(font).face.charToGlyph)
@@ -230,7 +244,8 @@ class Layout:
             if self.covers(font, ch):
                 f, s, g = font, 1.0, ch
             elif self.th.smufl and ch in SYMBOL_SUBS:
-                f, s, g = "Petaluma", SYMBOL_SCALE.get(ch, 1.6), SYMBOL_SUBS[ch]
+                f, g = self.mf(SYMBOL_SUBS[ch]), SYMBOL_SUBS[ch]
+                s = SYMBOL_SCALE.get(ch, 1.6) * (self.th.symbol_scale if f == self.th.smufl_font else 1.0)
             elif ch in "♭♯♮♩":
                 f, s, g = "Sym", 1.15, ch
             else:
@@ -246,7 +261,7 @@ class Layout:
 
     def text(self, x, y, text, font, size, color=None, bold=False):
         """Draw text with font fallback. bold=True strokes the outline (fill+stroke render
-        mode) to embolden fonts that have no bold weight, such as Petaluma Script."""
+        mode) to embolden fonts that have no bold weight, such as MS Hand Script."""
         color = color or self.th.ink
         c = self.c
         c.saveState()
@@ -341,7 +356,7 @@ class Layout:
         if e.optional:
             w += self.text_width("()", self.th.chord, size)
         if e.diamond:
-            w += self.metrics.stringWidth(SMUFL["diamond"], "Petaluma", self.STAFF_H * self.DIAMOND_SCALE) + 3
+            w += self.metrics.stringWidth(SMUFL["diamond"], self.mf(SMUFL["diamond"]), self.STAFF_H * self.DIAMOND_SCALE) + 3
         return w
 
     def draw_event(self, x, y, e, size) -> float:
@@ -359,10 +374,10 @@ class Layout:
             x += 3
             self.c.setFillColorRGB(*th.ink)
             size_d = self.STAFF_H * self.DIAMOND_SCALE
-            self.c.setFont("Petaluma", size_d)
+            self.c.setFont(self.mf(SMUFL["diamond"]), size_d)
             g = SMUFL["diamond"]
             self.c.drawString(x, self.cur_mid - 0.1 * size_d, g)
-            x += self.metrics.stringWidth(g, "Petaluma", size_d)
+            x += self.metrics.stringWidth(g, self.mf(g), size_d)
         return x
 
     # -- page furniture ----------------------------------------------------------
@@ -386,7 +401,8 @@ class Layout:
         second = [m["time"]] + ([f"♩ = {m['tempo']}"] if m.get("tempo") else [])
         if m.get("capo"):
             second.append(f"Capo {m['capo']}")
-        lines = [self.key_text(m['key']), sep.join(second)]
+        # the key only if it is written: without a {key} the engine reads in C, which the song never said (SPEC §4.1)
+        lines = ([self.key_text(m['key'])] if self.song.key_written else []) + [sep.join(second)]
         for i, ln in enumerate(lines):
             self.text(R - self.text_width(ln, th.text, 10), info_base - i * 14, ln, th.text, 10, th.grey)
         line_y = min(sub_base, info_base - 14) - 10
@@ -400,12 +416,22 @@ class Layout:
         self.text((self.page_w - self.text_width(txt, self.th.text, 8.5)) / 2, self.st.margin - 20,
                   txt, self.th.text, 8.5, self.th.grey)
 
+    going_on: Section | None = None          # the section being drawn, once its box is out: a break repeats it
+
     def ensure(self, h):
         if self.y - h < self.st.margin:
             self.footer()
             self.c.showPage()
             self.page += 1
             self.y = self.page_h - self.st.margin
+            self.carry_on()
+
+    def carry_on(self):
+        """A section split by a page break: its box again on top of the new part, "← Name" (SPEC §4.6)."""
+        sec, self.going_on = self.going_on, None
+        if sec is not None:
+            self.section_header(sec, cont=True)
+            self.going_on = sec
 
     # -- staff primitives --------------------------------------------------------
     def staff_lines(self, x0, x1, top):
@@ -421,9 +447,9 @@ class Layout:
         """Draw a SMuFL glyph (realbook) at staff size; returns its advance."""
         g = SMUFL[name]
         self.c.setFillColorRGB(*self.th.staff_ink)
-        self.c.setFont("Petaluma", self.STAFF_H)
+        self.c.setFont(self.mf(g), self.STAFF_H)
         self.c.drawString(x, y, g)
-        return self.metrics.stringWidth(g, "Petaluma", self.STAFF_H)
+        return self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
 
     def clef(self, x, top):
         if self.th.smufl:
@@ -468,10 +494,10 @@ class Layout:
         if self.th.smufl:
             for val, y in ((num, top - self.SP), (den, top - 3 * self.SP)):
                 g = "".join(chr(0xE080 + int(d)) for d in str(val))
-                fs = self.STAFF_H * 0.52         # Petaluma digits are ~4 spaces tall: fit each in half the staff
-                w = self.metrics.stringWidth(g, "Petaluma", fs)
+                fs = self.STAFF_H * self.th.time_digits      # each digit in half the staff
+                w = self.metrics.stringWidth(g, self.mf(g), fs)
                 self.c.setFillColorRGB(*self.th.staff_ink)
-                self.c.setFont("Petaluma", fs)
+                self.c.setFont(self.mf(g), fs)
                 self.c.drawString(x + 6 - w / 2, y, g)
             return 15
         self.c.setFillColorRGB(*self.th.staff_ink)
@@ -510,10 +536,10 @@ class Layout:
     def percent(self, cx, mid):
         if self.th.smufl:
             g = SMUFL["percent"]
-            w = self.metrics.stringWidth(g, "Petaluma", self.STAFF_H)
+            w = self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
             self.knockout(cx - w / 2 - 2, mid - 9, w + 4, 18)
             self.c.setFillColorRGB(*self.th.ink)
-            self.c.setFont("Petaluma", self.STAFF_H)
+            self.c.setFont(self.mf(g), self.STAFF_H)
             self.c.drawString(cx - w / 2, mid, g)
             return
         self.knockout(cx - 9, mid - 8, 18, 16)
@@ -532,17 +558,17 @@ class Layout:
 
     def slash(self, x, mid):
         g = SMUFL["slash"]
-        w = self.metrics.stringWidth(g, "Petaluma", self.STAFF_H)
+        w = self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
         self.knockout(x - 1, mid - self.SP, w + 2, 2 * self.SP)
         self.c.setFillColorRGB(*self.th.ink)
-        self.c.setFont("Petaluma", self.STAFF_H)
+        self.c.setFont(self.mf(g), self.STAFF_H)
         self.c.drawString(x, mid, g)
 
     def mark_glyph(self, x, y, name, center=False):
         g = SMUFL[name]
-        w = self.metrics.stringWidth(g, "Petaluma", self.STAFF_H)
+        w = self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
         self.c.setFillColorRGB(*self.th.ink)
-        self.c.setFont("Petaluma", self.STAFF_H)
+        self.c.setFont(self.mf(g), self.STAFF_H)
         self.c.drawString(x - w / 2 if center else x, y, g)
 
     def draw_ties(self, row_start, row_end):
@@ -709,12 +735,12 @@ class Layout:
         return value or self.END_MARK_TEXT[name]
 
     def sign(self, x, y, name, size) -> float:
-        """Segno / coda sign (SMuFL, Petaluma in every theme) in ink; returns its width."""
+        """Segno / coda sign (SMuFL, the theme's music font) in ink; returns its width."""
         g = SMUFL[name]
         self.c.setFillColorRGB(*self.th.ink)
-        self.c.setFont("Petaluma", size)
+        self.c.setFont(self.mf(g), size)
         self.c.drawString(x, y, g)
-        return self.metrics.stringWidth(g, "Petaluma", size)
+        return self.metrics.stringWidth(g, self.mf(g), size)
 
     def draw_marks(self, row, spans, base):
         """Signs at the start of a bar (segno, coda) and instructions at its end (To Coda ⊕, Fine,
@@ -729,7 +755,7 @@ class Layout:
                 parts = [self.end_mark_text(n, v) for n, v in b.marks_end]
                 text = "   ".join(parts)
                 coda = any(n == "to_coda" for n, _ in b.marks_end)
-                gw = self.metrics.stringWidth(SMUFL["coda"], "Petaluma", sign_size) + 3 if coda else 0
+                gw = self.metrics.stringWidth(SMUFL["coda"], self.mf(SMUFL["coda"]), sign_size) + 3 if coda else 0
                 right = x1 - 3
                 if b.repeat_end > 2:                       # keep clear of the "x3" over the repeat sign
                     right -= self.text_width(f"x{b.repeat_end}", self.th.chord, 13) + 6
@@ -843,9 +869,9 @@ class Layout:
 
     def nglyph(self, x, y, g, color=None):
         self.c.setFillColorRGB(*(color or self.th.ink))
-        self.c.setFont("Petaluma", self.STAFF_H)
+        self.c.setFont(self.mf(g), self.STAFF_H)
         self.c.drawString(x, y, g)
-        return self.metrics.stringWidth(g, "Petaluma", self.STAFF_H)
+        return self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
 
     def tie_arc(self, x1, x2, y, below):
         c, sp = self.c, self.SP
@@ -885,7 +911,7 @@ class Layout:
         notes = b.notation.notes
         bottom = top - self.STAFF_H
         ypos = lambda n: bottom + (n.diatonic - 30) * sp / 2          # 30 = E4, bottom line
-        hw = self.metrics.stringWidth("", "Petaluma", self.STAFF_H)
+        hw = self.metrics.stringWidth("", self.mf(""), self.STAFF_H)
         acc = self.note_accidentals(notes, b.key)
 
         # ---- horizontal spacing: one column per onset (notes and chord symbols)
@@ -1048,7 +1074,7 @@ class Layout:
                     self.nglyph(x, y, self.NOTE_GLYPHS.get(h.type, ""))
                     if id(h) in acc:
                         g = SMUFL[acc[id(h)]]
-                        aw = self.metrics.stringWidth(g, "Petaluma", self.STAFF_H)
+                        aw = self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
                         self.nglyph(x - aw - 0.25 * sp, y, g)
                     for k in range(h.dots):
                         dy = sp / 2 if pos % 2 == 0 else 0      # a head on a line: its dot goes up into the space
@@ -1154,9 +1180,9 @@ class Layout:
                 else:
                     y = min(ext + [bottom]) - 0.9 * sp - 0.9 * sp
                 digit = "".join(chr(0xE880 + int(d)) for d in str(actual))
-                dw = self.metrics.stringWidth(digit, "Petaluma", self.STAFF_H * 0.75)
+                dw = self.metrics.stringWidth(digit, self.mf(digit), self.STAFF_H * 0.75)
                 c.setFillColorRGB(*ink)
-                c.setFont("Petaluma", self.STAFF_H * 0.75)
+                c.setFont(self.mf(digit), self.STAFF_H * 0.75)
                 c.drawString(cx - dw / 2, y + (0 if above else 0.2 * sp), digit)
                 if not beamed:                                   # bracket with a gap for the number
                     c.setStrokeColorRGB(*ink)
@@ -1539,6 +1565,7 @@ class Layout:
                 self.texts_height(sec.text_after)     # a section without bars, or a short {ref}: its box only
             self.ensure(self.header_height(sec) + first_h)
             self.section_header(sec)
+            self.going_on = sec
             for row in rows:
                 h = self.row_height(row)
                 if row[0].text_before:
@@ -1549,12 +1576,13 @@ class Layout:
                 first_row = False
                 self.y -= h
             self.draw_texts(sec.text_after)
+            self.going_on = None
             if sec.short:                    # a short {ref} is just its box: keep it apart from the next one
                 self.y -= 8
         self.footer()
         self.c.save()
         dl = self.c.dl
-        dl.fonts = {n: p for n, p in self.metrics.paths().items() if n in fonts.fonts_for_theme(self.theme_name)}
+        dl.fonts = {n: p for n, p in self.metrics.paths().items() if n in fonts.fonts_for_theme(self.theme_name, self.font)}
         dl.warnings = list(self.song.warnings)
         return dl
 
@@ -1582,10 +1610,16 @@ class Layout:
             return hex_rgb(self.label_colors)
         return self.th.accent
 
-    def header_lines(self, sec: Section) -> tuple[list[str], str, bool]:
+    def header_lines(self, sec: Section, cont: bool = False) -> tuple[list[str], str, bool]:
         """(lines of the label, note beside it, note on a line of its own). A label wider than the page
-        goes on over more lines of the same box; a note that does not fit beside it goes below."""
+        goes on over more lines of the same box; a note that does not fit beside it goes below. `cont`: the
+        label of a section that goes on from the page before, "← Name" ("<-" if the font has no arrow), no note."""
         th = self.th
+        if cont:
+            arrow = "←" if self.covers(th.label, "←") else "<-"
+            label = f"{arrow} {sec.label}"
+            room = self.page_w - 2 * self.st.margin - (14 if th.boxed_labels else 0)
+            return (self.wrap(label, th.label, th.label_size, room) or [label]), "", False
         label = ("[R] " if sec.is_ref else "") + sec.label + (f"  x{sec.times}" if sec.times > 1 else "")
         pad = 14 if th.boxed_labels else 0
         room = self.page_w - 2 * self.st.margin - pad
@@ -1620,13 +1654,13 @@ class Layout:
             self.y -= 8
         return top, x + w + self.BOX_GAP, short
 
-    def header_height(self, sec: Section) -> float:
-        lines, _, below = self.header_lines(sec)
+    def header_height(self, sec: Section, cont: bool = False) -> float:
+        lines, _, below = self.header_lines(sec, cont)
         return self.st.section_height + (len(lines) - 1) * (self.th.label_size + 3) + (13 if below else 0)
 
-    def section_header(self, sec: Section, x: float | None = None):
+    def section_header(self, sec: Section, x: float | None = None, cont: bool = False):
         th, L = self.th, self.st.margin if x is None else x
-        lines, note, below = self.header_lines(sec)
+        lines, note, below = self.header_lines(sec, cont)
         step = th.label_size + 3
         lw = max(self.text_width(ln, th.label, th.label_size) for ln in lines)
         base = self.y - 17
@@ -1644,7 +1678,7 @@ class Layout:
                 self.text(L, base - i * step, ln, th.label, th.label_size, self.label_color(sec), bold=True)
         if note:
             self.text(L if below else L + lw + 8, last - 16 if below else base, note, th.note, 9.5, th.grey)
-        self.y -= self.header_height(sec)
+        self.y -= self.header_height(sec, cont)
 
     def draw_row(self, row, bpl, first_row, is_last_row):
         """Draw one row: the row start (clef, key, time; or TAB; or nothing for a later ending),
@@ -1842,7 +1876,7 @@ class FragmentLayout(Layout):
     def footer(self):
         pass
 
-    def section_header(self, sec: Section, x: float | None = None):
+    def section_header(self, sec: Section, x: float | None = None, cont: bool = False):
         pass
 
     def run(self) -> DisplayList:

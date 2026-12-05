@@ -36,6 +36,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import keyfind
 from .formats import CURRENT, parse
 from .i18n import tr
 from .library import new_song_path
@@ -508,8 +509,8 @@ def convert(text: str, *, title: str = "", artist: str = "", key: str = "", temp
             subtitle: str = "") -> Conversion:
     """chordsheet.com text → Conversion(chs, notes). Keyword arguments fill in metadata that
     chordsheet.com keeps in form fields (they win over header lines in the text)."""
-    return _Converter(text, dict(title=title, artist=artist, key=key, tempo=tempo, time=time,
-                                 subtitle=subtitle)).run()
+    out = _Converter(text, dict(title=title, artist=artist, key=key, tempo=tempo, time=time, subtitle=subtitle)).run()
+    return Conversion(keyfind.add_key(out.chs), out.notes)          # a song without a key: the one its chords say
 
 
 # ---- one public sheet, or a source text, into the library (the app's import)

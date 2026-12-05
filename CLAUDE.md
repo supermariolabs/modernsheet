@@ -7,6 +7,9 @@ renderli come lead sheet in stile Fake Book (PDF e schermo). Possibile futuro pr
 
 - **`SPEC.md`** descrive formato, regole di rendering, architettura e app. Il codice e la spec devono
   coincidere: ogni cambio di comportamento aggiorna **entrambi** (più esempi e test, vedi sotto).
+- **`ARCHITECTURE.md`** è la mappa del codice: **leggilo prima di cercare** (indice per compito, flusso dei dati,
+  moduli e simboli chiave, mappa di `main.py`, persistenza, test, ricette). Aggiornalo quando aggiungi un modulo o sposti
+  una responsabilità (vedi *Una modifica completa*; `tests/test_docs.py` lo tiene allineato al codice).
 - Se una richiesta è in conflitto con la spec, segnalalo prima di procedere.
 - Lingua: spec e messaggi all'utente in **italiano**; il README di GitHub è in due lingue, `README.md` in **inglese** (la pagina del repository) e `README.it.md` in italiano, da tenere allineati; nomi nel codice, docstring e commenti in **inglese**.
   L'interfaccia dell'app è in italiano e inglese: ogni testo nuovo va nel catalogo `src/modernsheet/i18n.py` con
@@ -57,7 +60,7 @@ note da una tastiera MIDI per l'editor delle note, stesse API; SPEC §2.12c) / `
 palette; la finestra è `src/midi_mapping.py`), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
 mai icone Material, ogni pulsante a sola icona con tooltip, SPEC §8.2), `cli.py`,
 `report.py` + `src/report_dialog.py` (segnalazioni di errore, SPEC §8.2c; servizio in `tools/report_worker/`, attivazione in `private/SEGNALAZIONI.md`),
-`setlist.py` + `src/setlist_view.py` (setlist e modalità dal vivo, SPEC §8.2d), `src/file_ops.py` (menu ⋮ di brani e cartelle), `src/full_view.py` (schermo intero: spostamento e zoom), `src/look_panel.py` (pannello *Aspetto*): parti di `main.App`,
+`setlist.py` + `src/setlist_view.py` (setlist e modalità dal vivo, SPEC §8.2d), `keyfind.py` (tonalità e cambi di tonalità rilevati dagli accordi e discordanze con i `{key}` scritti, mostrati nell'editor; accordi fuori tonalità in rosso, SPEC §8.2e), `src/file_ops.py` (menu ⋮ di brani e cartelle), `src/full_view.py` (schermo intero: spostamento e zoom), `src/look_panel.py` (pannello *Aspetto*): parti di `main.App`,
 `src/busy.py` (velo "Un momento…" automatico per ogni azione, SPEC §8.2: mai chiamarlo a mano),
 `src/main.py` (app Flet: libreria + editor con anteprima + impostazioni),
 font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (nell'app: cartella
@@ -67,7 +70,12 @@ font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/exa
 
 - **Una modifica completa** = codice + `SPEC.md` (sezione giusta e riga "Versione" in cima) + esempio che la
   mostri + test in `tests/` (un file per area: `test_engine.py` motore e impaginazione, `test_notes.py`, `test_tab.py`,
-  `test_library.py`, `test_editor.py`, `test_importers.py`, `test_formats.py`, `test_sync.py`, `test_midi.py`, `test_setlist.py`, `test_busy.py`, `test_report.py`; aiuti comuni in `helpers.py`) + PDF di esempio rigenerati in `examples-pdf/`. Se cambia qualcosa che
+  `test_library.py`, `test_editor.py`, `test_importers.py`, `test_formats.py`, `test_sync.py`, `test_midi.py`, `test_setlist.py`, `test_busy.py`, `test_report.py`, `test_keyfind.py`, `test_docs.py`; aiuti comuni in `helpers.py`) + PDF di esempio rigenerati in `examples-pdf/` + **`ARCHITECTURE.md`** aggiornato se cambia la struttura
+  (modulo nuovo, spostato o tolto; funzione, classe o metodo citato rinominato o tolto; nuova sezione `# ----` di
+  `main.py`; nuovo meccanismo trasversale, file di dati o variabile d'ambiente; nuovo file di test). Prima di ogni commit
+  rileggi le righe del documento che riguardano i file toccati. `tests/test_docs.py` fallisce se il documento non cita un
+  modulo o un file di test, se cita simboli o metodi che non esistono più, o se la mappa di `main.py` non corrisponde
+  alle sue sezioni. Se cambia qualcosa che
   l'utente vede, aggiorna anche la documentazione del sito (solo per gli utenti finali: i dettagli per sviluppatori vanno nel README o
   nel repository, SPEC §8.3c) (`site/it/` **e** `site/en/`) e rigenera `docs/` con
   `python tools/build_site.py`.
@@ -94,7 +102,7 @@ font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/exa
   = nuovo `formats/vN.py` + `UPGRADES[N-1]` + `CURRENT = N`; le aggiunte restano nella versione corrente.
   Un parser già superato da un formato successivo non si modifica più (SPEC §2.14).
 
-- Tema predefinito `realbook`: font Petaluma / Petaluma Script (SIL OFL, convertiti in TTF). Accordi in
+- Tema predefinito `realbook`: font MS Hand / MS Hand Script (Petaluma di Steinberg convertito in TTF e **rinominato**: per la OFL un font convertito non può tenere il nome riservato; mai usare i nomi originali come nomi dei font, solo nei crediti). Font a scelta per stile (`{font}`, SPEC §4): `brush` (da MuseJazz), `engraved` (Leland + Edwin), `legible` (Hyperlegible Sans, incluso non modificato); `tools/make_fonts.py`, `src/assets/fonts/FONTLOG.txt`. Accordi in
   grassetto simulato (contorno ripassato), estensioni in apice, pentagramma e simboli in grigio,
   accordi e testo quasi neri.
 - Box delle sezioni: colore pieno arrotondato, default `#0066CC`; `{section_colors: …}` per colori

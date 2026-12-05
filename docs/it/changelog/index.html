@@ -35,6 +35,30 @@
 <p>Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare sono nella pagina
 <a href="/it/download/">Download</a>; ogni versione con le app compilate ha la sua pagina di
 <a href="https://github.com/supermariolabs/modernsheet/releases">release su GitHub</a>.</p>
+<h2 id="v0.67.0">0.67.0 — 5 dicembre 2026<a class="headerlink" href="#v0.67.0">#</a></h2>
+<p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.67.0">Release su GitHub</a> · app per macOS, Windows, Linux e Android</p>
+<p><strong>Tonalità</strong></p>
+<ul>
+<li>Aprendo l'editor, Modern Sheet <strong>rileva la tonalità dagli accordi</strong>, con i <strong>cambi di tonalità</strong>, e la mostra sopra il
+  sorgente. Se non coincide con il <code>{key}</code> scritto lo segnala, e un tocco porta alla riga; la ✕ ignora la segnalazione
+  (<code>{key_check: off}</code>) (<a href="/it/guida/#leditor">guida</a>).</li>
+<li>Nei brani che <strong>non dichiarano la tonalità</strong>, <strong>Accetta</strong> la scrive al posto giusto. Senza <code>{key}</code> il brano ha un
+  warning, e l'intestazione non scrive più un <em>Key C</em> inventato; le importazioni senza tonalità scrivono quella rilevata.</li>
+<li>Nell'editor gli <strong>accordi fuori tonalità</strong> sono in rosso (solo potenzialmente: una dominante secondaria lo è).</li>
+</ul>
+<p><strong>Aspetto</strong></p>
+<ul>
+<li><strong>Font a scelta</strong> per ogni stile: per il Fake Book <em>A mano</em> o <em>Jazz</em> (pennarello), per il Clean <em>Moderno</em>, <em>Classico</em>
+  (da partitura) o <em>Leggibile</em> (alta leggibilità), in <em>Aspetto</em>, nelle Impostazioni o con <code>{font}</code>.</li>
+<li>Una sezione che continua nella pagina dopo ripete lì il suo box, <strong>← Ritornello</strong>, per sapere dove si è.</li>
+</ul>
+<p><strong>Editor</strong></p>
+<ul>
+<li>I suggerimenti di <code>{start_of_…}</code> scrivono lo stesso blocco del menu <em>Inserisci</em>, con un esempio; il completamento non
+  sposta più il cursore nel punto sbagliato.</li>
+<li><code>["---"]</code>, un'annotazione senza accordo, non dà più warning.</li>
+<li>Nella vista Testo non ci sono gli editor visuali di note e accordi, che lavorano sulle battute.</li>
+</ul>
 <h2 id="v0.66.0">0.66.0 — 3 dicembre 2026<a class="headerlink" href="#v0.66.0">#</a></h2>
 <p><a href="https://github.com/supermariolabs/modernsheet/releases/tag/v0.66.0">Release su GitHub</a> · app per macOS, Windows, Linux e Android</p>
 <p><strong>Testo e accordi</strong></p>

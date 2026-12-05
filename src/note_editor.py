@@ -78,7 +78,7 @@ def show_clear(*fields: ft.TextField):
         f.suffix_icon = f.data if f.value and not f.disabled else None
 
 
-# SMuFL glyphs of the music font (Petaluma, the app's own): the palettes show real music symbols
+# SMuFL glyphs of the music font (MS Hand, the app's own): the palettes show real music symbols
 GLYPHS = {1: "\uE1D2", 2: "\uE1D3", 4: "\uE1D5", 8: "\uE1D7", 16: "\uE1D9", 32: "\uE1DB",
           "rest": "\uE4E5", "bar_rest": "\uE4E3", "sharp": "\uE262", "flat": "\uE260", "natural": "\uE261",
           "dot": "\uE1E7", "fermata": "\uE4C0", "repeat_start": "\uE040", "repeat_end": "\uE041",
@@ -90,7 +90,7 @@ TOOL_H = 38
 def glyph_extent(ch: str) -> tuple[float, float]:
     """Bottom and top of a glyph of the music font, in em from the baseline (from its outline)."""
     from fontTools.ttLib import TTFont
-    face = registry("realbook").faces["Petaluma"]
+    face = registry("realbook").faces["Hand"]
     f = TTFont(str(face.path), lazy=True)
     g = f["glyf"][f.getBestCmap()[ord(ch)]]
     upm = f["head"].unitsPerEm
@@ -104,10 +104,10 @@ def music_glyph(ch: str, size: float, height: float, width: float) -> ft.Control
     staff's baseline, far from the middle of a text line)."""
     lo, hi = glyph_extent(ch)
     size = min(size, (height - 8) / max(hi - lo, 0.05))
-    ratio = registry("realbook").faces["Petaluma"].baseline_ratio
+    ratio = registry("realbook").faces["Hand"].baseline_ratio
     top = (height - (hi - lo) * size) / 2 - ratio * size + hi * size
     return ft.Stack(width=width, height=height, controls=[
-        ft.Text(ch, font_family="Petaluma", size=size, color=ft.Colors.ON_SURFACE, top=top, left=0, right=0,
+        ft.Text(ch, font_family="Hand", size=size, color=ft.Colors.ON_SURFACE, top=top, left=0, right=0,
                 text_align=ft.TextAlign.CENTER, style=ft.TextStyle(height=1.0))])
 TOOL_BORDER = ft.Colors.with_opacity(0.18, ft.Colors.ON_SURFACE)
 

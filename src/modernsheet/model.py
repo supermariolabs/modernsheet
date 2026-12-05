@@ -130,6 +130,7 @@ class Song:
     format: int = 1            # .chs format the file declares ({format: vN}; 1 if missing)
     tags: list[str] = field(default_factory=list)   # {tags: a, b}: lowercase, no duplicates
     midi: list = field(default_factory=list)        # {start_of_midi} … : midi.Step list, sent when the song opens
+    key_written: bool = False  # the song's key comes from a {key} before the music (meta["key"] is C otherwise)
 
     @property
     def bars(self) -> list[Bar]:

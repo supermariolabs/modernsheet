@@ -76,7 +76,7 @@ def read_page(path: Path) -> tuple[dict, str]:
 SNIPPET_LABEL = "\u2063"                 # label of the section wrapped around a bare snippet: not drawn
 RENDER_RE = re.compile(r'<pre class="render"><code class="language-chs"(?: bar_width="(\w+)")?>(.*?)</code></pre>', re.S)
 FONT_DIR = Path(__file__).resolve().parents[1] / "src" / "assets" / "fonts"
-WEB_FONTS = {"Petaluma", "PScript", "Sans", "SansB", "Sym"}   # faces of the realbook theme
+WEB_FONTS = {"Hand", "HandScript", "Sans", "SansB", "Sym"}   # faces of the realbook theme
 CSS_FAMILY = "ms-"                     # prefix: never confused with a font installed on the reader's computer
 SNIPPET_PAGE_W = 440                   # points: narrower than A4, so the sheet stays legible next to the code
 SNIPPET_SCALE = 1.08                   # pixels per point: one scale for every example (the column is ~400 px)
@@ -111,6 +111,8 @@ def snippet_svg(code: str, where: str, bar_width: str = "uniform") -> str:
     on the narrow page with the uniform grid."""
     src = code if "{start_of_" in code else f"{{start_of_verse: {SNIPPET_LABEL}}}\n{code.rstrip()}\n{{end_of_verse}}\n"
     song = parse(src)
+    if not song.key_written:          # a fragment: in C, as the engine reads it (no "no {key}" warning)
+        song = parse("{key: C}\n" + src)
     if song.warnings:
         sys.exit(f"{where}: rendered snippet with warnings: {song.warnings}")
     metrics = registry("realbook")
@@ -161,11 +163,15 @@ def copy_fonts() -> None:
     """The fonts the rendered examples use, next to the site's assets (SIL OFL / free licenses)."""
     dest = OUT / "assets" / "fonts"
     dest.mkdir(parents=True, exist_ok=True)
+    wanted = {FONT_FILES[key] for key in WEB_FONTS}
     for key in WEB_FONTS:
         src = FONT_DIR / FONT_FILES[key]
         if not (dest / src.name).exists() or (dest / src.name).read_bytes() != src.read_bytes():
             (dest / src.name).write_bytes(src.read_bytes())
-    for lic in FONT_DIR.glob("LICENSE-*"):
+    for old in dest.glob("*.ttf"):                 # a font the sheets no longer use (renamed: Petaluma → MS Hand)
+        if old.name not in wanted and old.name in {*FONT_FILES.values(), "Petaluma.ttf", "PetalumaScript.ttf"}:
+            old.unlink()
+    for lic in [*FONT_DIR.glob("LICENSE-*"), FONT_DIR / "FONTLOG.txt"]:
         (dest / lic.name).write_bytes(lic.read_bytes())
 
 

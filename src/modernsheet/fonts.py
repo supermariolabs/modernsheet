@@ -14,10 +14,42 @@ FONT_FILES = {
     "Sans": "DejaVuSans.ttf",
     "SansB": "DejaVuSans-Bold.ttf",
     "SansI": "DejaVuSans-Oblique.ttf",
-    # realbook theme (Petaluma by Steinberg, SIL OFL)
-    "Petaluma": "Petaluma.ttf",          # SMuFL music glyphs, handwritten
-    "PScript": "PetalumaScript.ttf",     # handwritten text / chord symbols
+    # our names for the OFL fonts converted to TrueType (tools/make_fonts.py, FONTLOG.txt): the realbook theme's
+    "Hand": "MSHand.ttf",                # SMuFL music glyphs, handwritten (from Petaluma, Steinberg)
+    "HandScript": "MSHandScript.ttf",    # handwritten text and chord symbols (from Petaluma Script)
+    "Brush": "MSBrush.ttf",              # SMuFL, jazz brush (from MuseJazz, Abraham Lee)
+    "BrushText": "MSBrushText.ttf",      # jazz brush text (from MuseJazz Text)
+    # and the clean theme's classic engraving
+    "Engraved": "MSEngraved.ttf",        # SMuFL, engraved (from Leland, MuseScore)
+    "Serif": "MSSerif.ttf",              # serif text (from Edwin, MuseScore)
+    "SerifB": "MSSerif-Bold.ttf",
+    "SerifI": "MSSerif-Italic.ttf",
+    # and its legible one: Hyperlegible Sans, as its authors publish it (SIL OFL, no Reserved Font Name, unmodified)
+    "Legible": "HyperlegibleSans-Regular.ttf",
+    "LegibleB": "HyperlegibleSans-Bold.ttf",
+    "LegibleI": "HyperlegibleSans-Italic.ttf",
 }
+
+# the fonts of each theme, the first one its own (SPEC §4): {font: …}, the option and the Appearance panel choose
+THEME_FONTS = {"realbook": ("hand", "brush"), "clean": ("sans", "engraved", "legible")}
+# what a font changes in the theme (layout.Theme fields); the first font of a theme changes nothing. time_digits and
+# symbol_scale: the SMuFL fonts drawn at their standard size (MS Hand's digits and notes are not)
+FACES = {
+    ("realbook", "brush"): dict(text="BrushText", title="BrushText", chord="BrushText", label="BrushText",
+                                note="BrushText", music="Brush", smufl_font="Brush", time_digits=1.0),
+    ("clean", "engraved"): dict(text="Serif", title="SerifB", chord="SerifB", label="SerifB", note="SerifI",
+                                music="Engraved", smufl=True, smufl_font="Engraved", time_digits=1.0,
+                                symbol_scale=0.62),
+    ("clean", "legible"): dict(text="Legible", title="LegibleB", chord="LegibleB", label="LegibleB", note="LegibleI"),
+}
+ALL_FONTS = tuple(f for fs in THEME_FONTS.values() for f in fs)
+
+
+def font_choice(theme: str, font: str | None) -> str:
+    """The font asked for, if the theme has it; else the theme's own."""
+    own = THEME_FONTS.get(theme, ("",))
+    return font if font in own else own[0]
+
 
 _HERE = Path(__file__).resolve().parent
 FONT_DIRS = [
@@ -31,8 +63,11 @@ FONT_DIRS = [
 ]
 
 
-def fonts_for_theme(theme: str) -> set[str]:
-    return {"Sans", "SansB", "Sym", "Petaluma"} | ({"SansI"} if theme == "clean" else {"PScript"})
+def fonts_for_theme(theme: str, font: str | None = None) -> set[str]:
+    """The faces a theme draws with, with one of its fonts; MS Hand is always there (the music glyphs any font lacks)."""
+    base = {"Sans", "SansB", "Sym", "Hand"} | ({"SansI"} if theme == "clean" else {"HandScript"})
+    extra = FACES.get((theme, font_choice(theme, font)), {})
+    return base | {v for k, v in extra.items() if isinstance(v, str) and v in FONT_FILES}
 
 
 class _Face:
@@ -73,15 +108,27 @@ class _FontRef:
         self.face = face
 
 
+class _Faces(dict):
+    """The loaded faces; one asked for and not loaded yet is loaded then (a font of the panel, of another theme)."""
+
+    def __init__(self, registry: "FontRegistry"):
+        super().__init__()
+        self.registry = registry
+
+    def __missing__(self, name):
+        self.registry.load([name])
+        return dict.__getitem__(self, name)
+
+
 class FontRegistry:
     """name → font file; string widths in points."""
 
     def __init__(self):
-        self.faces: dict[str, _Face] = {}
+        self.faces: dict[str, _Face] = _Faces(self)
 
     def load(self, names) -> "FontRegistry":
         for name in names:
-            if name in self.faces:
+            if dict.__contains__(self.faces, name):
                 continue
             file = FONT_FILES[name]
             path = next((d / file for d in FONT_DIRS if (d / file).exists()), None)
@@ -112,9 +159,9 @@ class FontRegistry:
 _REGISTRY: FontRegistry | None = None
 
 
-def registry(theme: str = "realbook") -> FontRegistry:
-    """Shared registry with the fonts of a theme loaded."""
+def registry(theme: str = "realbook", font: str | None = None) -> FontRegistry:
+    """Shared registry with the fonts of a theme loaded (any other face loads when it is first asked for)."""
     global _REGISTRY
     if _REGISTRY is None:
         _REGISTRY = FontRegistry()
-    return _REGISTRY.load(fonts_for_theme(theme))
+    return _REGISTRY.load(fonts_for_theme(theme, font))

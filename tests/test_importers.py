@@ -162,7 +162,7 @@ def test_chordsheet_account_import():
     assert "# chordsheet.com: /song/12/l-amore" in amore.text
     for line in ("{key: Am}", "{tempo: 126}", "{time: 3/4}", "{subtitle: Slow - Capo V}", "{tags: pop, live, import_warn}"):
         assert line in amore.text.split("\n")
-    assert "{key:" not in blue.text and "{tempo:" not in blue.text
+    assert "{tempo:" not in blue.text and "{key: C}" in blue.text            # no key on the site: the one found
     assert '[G "1°"]' in blue.text and "{ds: al Coda}" in blue.text
     assert vuoto.problems == ["empty"] and "{tags: import_warn}" in vuoto.text
     assert A.imported_ids([amore.text, vuoto.text, "x"]) == {"12", "13"}
@@ -435,7 +435,7 @@ def test_chordsheet_convert_text_or_url(tmp_path, capsys):
     txt.write_text("= Strofa\nC Am F G", encoding="utf-8")
     assert main(["convert", str(txt)]) == 0
     plain = (tmp_path / "solo.chs").read_text()
-    assert "{key:" not in plain and "{tempo:" not in plain
+    assert "{key: C}" in plain and "{tempo:" not in plain                # the key found from the chords
     site.EDIT = {}
     got = client.fetch(A.song_from_url(url))
     assert got.props == {} and "non lette" in got.notes[0] and "C" in got.source
@@ -519,7 +519,7 @@ def test_chordsheet_public_link_and_text_into_the_library(tmp_path):
     path, problems = C.import_text(tmp_path, text, title, artist, "https://www.chordsheet.com/public/ABCDEF")
     chs = path.read_text()
     assert path.name == "Prova.chs" and problems == [] and "{artist: Band}" in chs and "/public/ABCDEF" in chs
-    assert "{key:" not in chs and "{tempo:" not in chs
+    assert "{key: C}" in chs and "{tempo:" not in chs
     assert C.import_text(tmp_path, text, title)[0].name == "Prova 2.chs"
     assert C.import_text(tmp_path, "Title: Mio\nC F", "nome file")[0].name == "Mio.chs"         # its own title wins
     assert C.bar_count("= A\nC F G") == 3 and C.bar_count("") == 0 == C.bar_count("hello world, this is not one")

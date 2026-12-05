@@ -52,18 +52,19 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `format` | `{format: v1}` | Versione del formato, come prima direttiva. Se manca vale v1. |
 | `title`, `subtitle` | `{title: Amazing Grace}` | Titolo (in alto a sinistra) e sottotitolo. |
 | `artist`, `composer` | `{artist: Traditional}` | Mostrati sotto il titolo. |
-| `key` | `{key: F#m}` | Tonalità: `C D E F G A B`, con `#` o `b`, e `m` per il minore (`Bb`, `Ebm`). Prima della musica è la tonalità del brano (senza: Do); dopo le prime battute è un **cambio di tonalità**. |
+| `key` | `{key: F#m}` | Tonalità: `C D E F G A B`, con `#` o `b`, e `m` per il minore (`Bb`, `Ebm`). Prima della musica è la tonalità del brano (senza, il brano si legge in Do e ha un warning; le importazioni scrivono quella rilevata dagli accordi); dopo le prime battute è un **cambio di tonalità**. |
 | `time` | `{time: 3/4}` | Metro. Prima della musica è quello del brano (senza: 4/4); dopo le prime battute è un **cambio di metro**. |
 | `tempo` | `{tempo: 96}` | BPM, mostrato come ♩ = 96. |
 | `capo` | `{capo: 2}` | Capotasto: mostrato in intestazione; nella [tablatura](#tablatura-per-chitarra) i tasti si contano dal capotasto. |
 | `tags` | `{tags: jazz, ballad}` | Etichette per la libreria (ricerca con `#jazz`); più righe si sommano. Non stampate. |
-| `theme`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`), pagine (`none`, `one`, `two`). Nell'app li scrive *Aspetto › Salva nel brano*. |
+| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`), font dello stile (`hand` o `brush` per il Fake Book, `sans`, `engraved` o `legible` per il Clean), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`), pagine (`none`, `one`, `two`). Nell'app li scrive *Aspetto › Salva nel brano*. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (battute uguali, la *Griglia* dell'app) o `fit` (*Riempi*). Vedi [Impaginazione](#impaginazione). |
 | `bars_per_line` | `{bars_per_line: 6}` | Battute per riga. Vedi [Impaginazione](#impaginazione). |
 | `row_spacing` | `{row_spacing: wide}` | Spazio fra le righe: `compact`, `normal`, `wide`, `extra` o una percentuale fra 50% e 300% (`120%`). |
 | `view` | `{view: lyrics}` | Come si apre il brano: `lyrics`, testo con gli accordi sopra (ammette righe di sole parole), o `lead`, lo spartito |
 | `chords` | `{chords: hide}` | Vista Testo senza accordi, con le parole e le annotazioni: per chi canta |
 | `columns` | `{columns: 2}` | Vista Testo in due colonne: il testo scorre nella colonna sinistra e poi nella destra |
+| `key_check` | `{key_check: off}` | Niente controllo della tonalità nell'editor: nell'intestazione per tutto il brano, prima di una riga per la discordanza che comincia lì (la scrive la ✕ della discordanza) |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | Dimensioni di questo brano, in percentuale (50%–200%): pentagramma e note, sigle, testo, annotazioni e righe `{text}`. Valgono sopra le impostazioni dell'app; nell'app le scrive *Aspetto › Salva nel brano*. |
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colori dei box delle sezioni. Vedi [Colori delle sezioni](#colori-delle-sezioni). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Pentagramma e/o tablatura per le battute con le note. Vedi [Tablatura](#tablatura-per-chitarra). |
@@ -118,7 +119,7 @@ Le parole dopo l'etichetta (`x2`, `$volta 2`, `$once`, `$short`) vanno in qualsi
 
 ## Colori delle sezioni
 
-Il nome di ogni sezione sta in un **box colorato**, per riconoscere la forma del brano a colpo d'occhio sul leggio. Il colore si sceglie così:
+Il nome di ogni sezione sta in un **box colorato**, per riconoscere la forma del brano a colpo d'occhio sul leggio. Se una sezione continua nella pagina seguente (o nella seconda colonna della vista Testo), lì il suo box si ripete come **← Ritornello**, per sapere dove si è. Il colore si sceglie così:
 
 | Direttiva | Effetto |
 |---|---|
@@ -180,7 +181,7 @@ In `section_colors` la chiave può essere l'**etichetta** di una sezione (`Ritor
 | `[C,,,]` | **barre ritmiche**, una per virgola, distribuite sulla durata |
 | `[C fermata]` | **corona** |
 | `[C diamond]` o `[C <>]` | **rombo**: accordo tenuto, lasciar suonare |
-| `[A "1°"]` | **annotazione** sopra l'accordo, evidenziata in giallo; `[% "ripeti"]` su una battuta ripetuta |
+| `[A "1°"]` | **annotazione** sopra l'accordo, evidenziata in giallo; `[% "ripeti"]` su una battuta ripetuta, `["---"]` un'annotazione da sola (anche nel testo cantato) |
 
 Si combinano tra loro e con la durata, in quest'ordine: anticipo, nome (eventualmente tra parentesi), `:durata`, `~` e virgole, poi le parole: `[<(G7):2~ fermata]`. Sono solo notazione: non spostano l'accordo nel tempo.
 

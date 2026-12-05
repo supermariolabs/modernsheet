@@ -113,13 +113,15 @@ class LyricsLayout(Layout):
                 self.ensure(self.header_height(sec) + first)
                 self.section_header(sec)
                 self.y -= 2
+                self.going_on = sec                          # split by a page or a column: "← Name" on top
             for ln in lines:
                 self.draw_line(ln)
+            self.going_on = None
             self.y -= 8
         self.footer()
         self.c.save()
         dl = self.c.dl
-        dl.fonts = {n: p for n, p in self.metrics.paths().items() if n in fonts.fonts_for_theme(self.theme_name)}
+        dl.fonts = {n: p for n, p in self.metrics.paths().items() if n in fonts.fonts_for_theme(self.theme_name, self.font)}
         dl.warnings = list(self.song.warnings)
         return dl
 
@@ -129,10 +131,14 @@ class LyricsLayout(Layout):
             return
         if getattr(self, "columns", 1) == 2 and self.col == 0:
             self.col, self.c.dx, self.y = 1, self.col_w + self.GUTTER, self.col_top
+            self.carry_on()
             return
+        sec, self.going_on = self.going_on, None             # its box goes in the new page's first column
         super().ensure(h)
         if getattr(self, "columns", 1) == 2:
             self.col, self.c.dx, self.col_top = 0, 0.0, self.y
+        self.going_on = sec
+        self.carry_on()
 
     def footer(self):
         """As wide as the page, with the line between the columns if the right one was used."""

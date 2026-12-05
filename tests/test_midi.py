@@ -7,6 +7,8 @@ import pytest
 from modernsheet import midi, midi_out, parse, syntax
 from modernsheet.settings import Settings
 
+from helpers import nokey
+
 
 def steps(text: str):
     return midi.read([(i, line) for i, line in enumerate(text.splitlines(), 1)])
@@ -77,7 +79,7 @@ cc 7 100
 """)
     assert hexes(song.midi) == ["C1 0B", "B0 07 64"]     # every block starts again from channel 1
     assert [s.kind for s in song.sections] == ["verse"] and len(song.bars) == 2   # not a section, not printed
-    assert song.warnings == ["line 5: unknown MIDI command 'nonsense' (expected channel, bank, program, cc, sysex, "
+    assert nokey(song) == ["line 5: unknown MIDI command 'nonsense' (expected channel, bank, program, cc, sysex, "
                              "raw, wait, port)"]
 
 
@@ -85,7 +87,7 @@ def test_midi_block_lines_are_not_music_or_directives():
     # inside the block a line with | or [ ] or a directive-like text is a MIDI line, not music
     song = parse("{start_of_midi}\n{title: X}\nprogram 2\n{end_of_midi}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n")
     assert "title" not in song.meta and hexes(song.midi) == ["C0 01"]
-    assert len(song.warnings) == 1 and song.warnings[0].startswith("line 2: unknown MIDI command '{title:")
+    assert len(nokey(song)) == 1 and nokey(song)[0].startswith("line 2: unknown MIDI command '{title:")
 
 
 def test_midi_block_warnings():

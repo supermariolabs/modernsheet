@@ -1,0 +1,397 @@
+# ARCHITECTURE.md — mappa del codice di Modern Sheet
+
+Guida per chi deve **orientarsi nel codice senza contesto** (agenti compresi): dove sta cosa, come scorrono i dati, quali
+regole non si rompono, e quali file toccare per i lavori più comuni. È una mappa, non una specifica: il comportamento
+voluto è in `SPEC.md` (la fonte di verità), le regole di lavoro in `CLAUDE.md`.
+
+I riferimenti sono a **nomi** (moduli, classi, funzioni), non a numeri di riga: si trovano con `grep -n "def nome"`.
+**Si aggiorna con il codice** (regola di `CLAUDE.md`, *Una modifica completa*): modulo nuovo, spostato o tolto; simbolo o
+metodo citato rinominato o tolto; nuova sezione `# ----` di `main.py`; nuovo meccanismo, file di dati, variabile
+d'ambiente o file di test. `tests/test_docs.py` fallisce se manca un modulo o un file di test, se un simbolo o un metodo
+citato non esiste più, o se la mappa di `main.py` (§5.2) non corrisponde alle sue sezioni. Quello che un test non vede
+(una responsabilità che cambia, un meccanismo nuovo) resta da scrivere a mano.
+
+---
+
+## 0. Da dove partire (indice per compito)
+
+| Devo… | Guarda prima |
+|---|---|
+| capire o cambiare la **sintassi** del `.chs` | `SPEC.md` §2, `src/modernsheet/formats/v1.py` (`Parser`) |
+| aggiungere una **direttiva** | ricetta §8.1 qui sotto |
+| cambiare come si **disegna** lo spartito | `layout.py` (`Layout`), SPEC §4; vista Testo: `lyrics_view.py`, SPEC §4.9 |
+| cambiare **font** o temi | `fonts.py` (`FONT_FILES`, `THEME_FONTS`, `FACES`), `layout.py` (`Theme`, `theme_with_font`), `tools/make_fonts.py` |
+| cambiare il **PDF** o il disegno a schermo | `pdf.py`, `flet_view.py`, `screen.py` (riproducono la `DisplayList`, non decidono nulla) |
+| lavorare sull'**app** | `src/main.py` (`App`, mappa in §5.2) e i moduli-parte dell'app (§5.3) |
+| editor del sorgente (colori, completamento) | `syntax.py`, `main.App` sezione *source editor* |
+| menu **Inserisci** (editor guidato) | `blocks.py`, `main.App` sezione *guided editor* |
+| **tonalità** rilevata, accordi fuori tonalità | `keyfind.py`, SPEC §8.2e |
+| editor visuali di **note** / **accordi** | `notes_edit.py` + `src/note_editor.py`; `chords_edit.py` + `src/chord_editor.py` |
+| pannello **Aspetto** | `src/look_panel.py`, `formats/v1.py` (`LOOK_CHOICES`), `settings.py` |
+| **libreria**, file, cartelle, ricerca | `library.py`, `src/file_ops.py`, `main.App` sezioni libreria |
+| **sincronizzazione** | `sync.py`, `gdrive.py`, SPEC §8.3b |
+| **setlist** e modalità dal vivo | `setlist.py`, `src/setlist_view.py`, SPEC §8.2d |
+| **importazioni** | `chordpro.py`, `chords_over.py`, `chordsheet_com.py`, `ireal.py`, `src/import_dialog.py`, SPEC §9–9e |
+| **MIDI** | `midi.py` (blocco nel brano), `midi_out.py`, `midi_in.py`, `midi_map.py`, `src/midi_mapping.py` |
+| testi dell'**interfaccia** | `i18n.py` (sempre it + en, usati con `tr()`) |
+| **icone** | `ui_icons.py`, `src/assets/lucide/` (solo Lucide) |
+| sito e documentazione utente | `site/it`, `site/en` → `python tools/build_site.py` → `docs/` |
+| pubblicazione, CI | `tools/publish_github.sh`, `.github/workflows/`, SPEC §8.3c |
+
+---
+
+## 1. La cartella del progetto
+
+```
+SPEC.md                specifica (italiano): formato, rendering, app. Fonte di verità
+CLAUDE.md              regole di lavoro e decisioni prese
+ARCHITECTURE.md        questo file
+pyproject.toml         versione, dipendenze, configurazione di `flet build`
+requirements.txt       dipendenze di sviluppo
+modernsheet_cli.py     CLI del motore (PDF, --check, formati) → modernsheet.cli.main
+chordpro_cli.py        testo con accordi sopra / ChordPro → .chs (fuori dall'app)
+chordsheet_cli.py      import da chordsheet.com, anche dall'account (fuori dall'app) → tools/chordsheet_import
+ireal_cli.py           link irealb:// → .chs (fuori dall'app) → tools/ireal_import
+src/
+  main.py              app Flet (classe App)
+  *.py                 parti dell'app (§5.3)
+  modernsheet/         il motore e tutto ciò che non dipende da Flet (§3–4)
+  assets/              font, icone dell'app, icone Lucide, manifest
+  examples/            brani d'esempio (cartella "Esempi" dell'app, in sola lettura)
+tests/                 pytest, un file per area (§7)
+tools/                 strumenti di sviluppo, build, pubblicazione (§9)
+site/it, site/en       sorgenti markdown del sito modernsheet.app
+docs/                  sito generato (GitHub Pages): non modificare a mano
+examples-pdf/          PDF degli esempi, rigenerati dopo ogni modifica grafica
+examples-import/       esempi di file da importare e il loro risultato
+private/               mai su GitHub (escluso da publish_github.sh)
+out/, build/           prove locali e compilazioni: non fanno parte del progetto
+```
+
+---
+
+## 2. Flusso dei dati
+
+```
+ .chs (testo)                                                     
+     │  formats.detect() legge {format: vN}                       
+     ▼                                                            
+ formats.parse(text, transpose, base_dir) ──► formats/v1.Parser ──► model.Song
+     │   (musicxml.py per {musicxml}, notes.py per {start_of_notes},          (sections → bars → events;
+     │    midi.py per {start_of_midi}, theory.py per trasposizione)            meta, warnings, lines per la vista Testo)
+     ▼                                                            
+ modernsheet.layout(song, **opts)  ──► layout_class(view) ──► Layout / LyricsLayout (.run())
+     │   fonts.py misura il testo (fontTools, larghezze arrotondate come reportlab)
+     │   tab.py sceglie corda e tasto (tablatura)                  
+     ▼                                                            
+ display.DisplayList   (pagine di operazioni line/rect/circle/path/text in punti PDF, origine in basso a sinistra;
+     │                  + hits: dove sono battute, note, accordi; + warnings; + fonts usati)
+     ├──► pdf.py          reportlab → PDF
+     ├──► flet_view.py    canvas Flet (via screen.screen_ops: coordinate schermo)
+     └──► svg.py          SVG (via screen.screen_ops; usato dal sito)
+```
+
+- **Trasposizione**: si fa nel parser (`parse(..., transpose=n)`), non nel layout. Gli accordi arrivano al layout già
+  trasposti, con la grafia della nuova tonalità (`theory.transpose_chord`, `spelling_for`).
+- **Opzioni di vista** (tema, font, larghezze, dimensioni…): arrivano a `layout()` come keyword; le direttive del brano
+  (`{theme}`, `{font}`…) vincono sulle opzioni (`modernsheet.layout`, SPEC §2.2). Nell'app c'è un terzo livello, la
+  *prova* del pannello Aspetto (§5.4).
+- **`page_fit`** (`one`, `two`): `layout_fitted` → `layout_one_page` (riduce tutto in una pagina) o `layout_two_up`
+  (fogli orizzontali con due pagine), entrambi sopra la `DisplayList` normale (`DisplayList.on_sheet`).
+- Nella `DisplayList` le operazioni sono tuple (formato in testa a `display.py`); `Surface` imita il canvas di reportlab,
+  così il layout si scrive come codice di disegno normale. `Surface.dx` sposta tutto a destra (colonne della vista Testo).
+
+---
+
+## 3. Il motore: `src/modernsheet/`
+
+Tre strati (SPEC §7). Regola dura: **il layout non importa reportlab né flet**; i backend non decidono nulla di
+impaginazione. Gli strati 1–2 e i moduli di supporto sono **solo libreria standard** (più fontTools per i font), così
+girano anche nelle app compilate e nei test senza interfaccia.
+
+### 3.1 Strato 1 — formato e modello
+
+| Modulo | Cosa fa | Simboli chiave |
+|---|---|---|
+| `theory.py` | tonalità, armature, trasposizione, grafia degli accordi | `parse_key`, `key_signature`, `transpose_key`, `transpose_chord`, `spelling_for`, `normalize_quality`, `CHORD_RE`, `KEY_RE`, `pretty_chord` |
+| `model.py` | il modello dati | `Song` (meta, sections, warnings, tags, midi, `key_written`, `bars`), `Section` (kind, label, bars, `lines` per la vista Testo, `is_ref`, `untitled`…), `Bar` (key, events, `line` = riga del sorgente, notation…), `Event` (chord, dur, segni, `note` = annotazione), `TextLine`/`Seg` |
+| `formats/__init__.py` | versioni del formato e registro dei parser | `detect`, `parse`, `CURRENT`, `UPGRADES`, `upgrade`, `needs_upgrade`, `set_format` |
+| `formats/v1.py` | **il parser** del formato v1 | `Parser` (`parse` legge una riga alla volta: `directive`, `explicit_line` / `implicit_line` per le battute, `event` per l'interno di `[…]`, `chord`, `reference` per `{ref}`, `musicxml`, `notes_line`; `push_bar`, `resolve`), costanti `META_KEYS`, `LOOK_CHOICES`, `SONG_ONLY`, `START_MARKS`, `END_MARKS`; `parse_stamp`, `split_tags`, `escape_line` |
+| `parser.py` | punto d'ingresso storico: delega a `formats` | — |
+| `musicxml.py` | lettura MusicXML (`.musicxml`, `.xml`, `.mxl`) per le battute notate | `read_musicxml`, `measure_range`, `Note`, `Notation`, `transpose_notes` |
+| `notes.py` | note scritte nel `.chs` (`{start_of_notes}`) | `NoteReader`, `assign_lyrics`, `beam_bar`, `to_notes_text` (MusicXML → testo) |
+| `midi.py` | blocco `{start_of_midi}`: comandi leggibili → messaggi | `read`, `Step` |
+
+Note sul parser:
+- I **warning** sono stringhe `"line N: messaggio"` in `song.warnings` (inglese); l'app ne ricava la riga con
+  `library.warning_line`. Gli esempi devono leggersi senza warning (test).
+- Un cambio **distruttivo** della sintassi = nuovo `formats/vN.py` + `UPGRADES[N-1]` + `CURRENT = N`; un parser
+  superato non si tocca più (SPEC §2.14). Le aggiunte restano in v1.
+- Caratteri speciali con la barra rovesciata: `escape_line` li sostituisce con segnaposto all'inizio, `restore_escapes`
+  li rimette alla fine.
+
+### 3.2 Strato 2 — impaginazione
+
+| Modulo | Cosa fa | Simboli chiave |
+|---|---|---|
+| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up` |
+| `lyrics_view.py` | vista Testo: parole con gli accordi sopra, una o due colonne, senza accordi | `LyricsLayout(Layout)`, `atoms`, `Atom` |
+| `fonts.py` | font e misure del testo | `FONT_FILES`, `THEME_FONTS`, `FACES`, `font_choice`, `fonts_for_theme`, `registry`, `FontRegistry.stringWidth` |
+| `display.py` | il formato di uscita | `DisplayList`, `Surface`, `moved` |
+| `tab.py` | diteggiatura per la tablatura (programmazione dinamica) | `parse_tuning`, `fingering`, `assign`, `string_names` |
+
+Note sul layout:
+- `Layout.run()`: `plan()` costruisce le righe di ogni sezione (`self.layout` = [(sezione, righe, battute per riga)]),
+  poi disegna intestazione, sezioni e righe pagina per pagina; `ensure(h)` va a pagina nuova se non c'è posto e, se
+  una sezione continua, ripete il suo box come `← Nome` (`going_on`, `carry_on`).
+- Il testo si disegna con `Layout.text`, che divide in *run* per font (`runs`: fallback per i caratteri che il font
+  non ha, simboli SMuFL dal font musicale `mf`). Le larghezze vengono da `fonts.py`, arrotondate come reportlab:
+  PDF e schermo coincidono.
+- `self.c` è la `Surface`; le coordinate sono punti PDF con l'origine in basso a sinistra (y cresce verso l'alto).
+- `DisplayList.hits` registra dove sono battute, note e accordi (`Layout.hit`): servono agli editor visuali e alla
+  cornice del blocco al cursore nell'anteprima.
+
+### 3.3 Strato 3 — backend
+
+| Modulo | Cosa fa |
+|---|---|
+| `pdf.py` | `write_pdf`, `pdf_bytes`: la DisplayList su un canvas reportlab, font incorporati |
+| `screen.py` | `screen_ops`: operazioni in coordinate schermo (y verso il basso, scala); `screen_hits` |
+| `flet_view.py` | `page_shapes`: forme `flet.canvas` di una pagina (usato dall'app) |
+| `svg.py` | `page_svg`: una pagina in SVG (sito, controlli) |
+
+### 3.4 Supporto all'editor e all'app (senza Flet)
+
+| Modulo | Cosa fa | Simboli chiave |
+|---|---|---|
+| `syntax.py` | colori del sorgente e completamento delle direttive | `tokens` (tipi: text, comment, brace, directive, section, value, chord, `chord_out`, duration, bar, note, rest), `directives`, `suggestions`, `apply`, `context`, `rows_per_line`, `caret_row_col`, `_PLAIN` (le direttive del completamento) |
+| `xml_syntax.py` | colori e indentazione dei MusicXML (sola lettura) | `tokens`, `format_xml`, `xml_error` |
+| `edits.py` | parti modificate e annulla/ripristina | `changes`, `mark`, `History` |
+| `blocks.py` | editor guidato (menu *Inserisci*) e intestazione | `Block`, `Field`, `BLOCKS`, `BY_ID`, `GROUPS`, `context`, `insert`, `preview`, `unavailable`, `target`, `update_header`, `header_values`, `HEADER`, `completed` (blocchi scelti dal completamento) |
+| `keyfind.py` | tonalità e cambi di tonalità dagli accordi; discordanze con i `{key}` scritti; accordi fuori tonalità | `chord_tones`, `outside`, `find`, `check` (`Check`: keys, written, issues, off), `accept`, `ignore`, `add_key`, `best_key`, `fit`; costanti `MIN_BARS`, `CHANGE_COST`, `ISSUE_MARGIN` |
+| `notes_edit.py` | modello e operazioni dell'editor visuale delle note | `Block`, `Editor`, `find_block`, `Unsupported` |
+| `chords_edit.py` | modello e operazioni dell'editor visuale degli accordi | `Section`, `Editor`, `find_section`, `read_row`, `Locked` |
+| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `store_mode` |
+| `settings.py` | impostazioni dell'app (JSON) | `Settings`, `CHOICES`, `LAYOUT_KEYS`, `SIZE_KEYS`, `env` |
+| `i18n.py` | testi dell'interfaccia it/en | `CATALOG`, `tr`, `tr_count`, `tr_date`, `set_language` |
+| `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key` |
+| `sync.py` | sincronizzazione local-first | `Syncer`, `Provider`, `FolderProvider`, `Manifest`, `Report`, `conflict_name`, `state_dir` |
+| `gdrive.py` | provider Google Drive (device flow, `drive.file`) | `GoogleAuth`, `DriveProvider`, `client_config` |
+| `report.py` | segnalazioni di errore (dati tecnici ripuliti) | `ErrorLog`, `remember`, `details`, `payload`, `send` |
+| `midi_out.py` | invio MIDI con le API di sistema via ctypes (CoreMIDI, WinMM, ALSA) | `ports`, `send`, `send_song`, `resolve` |
+| `midi_in.py` | ricezione MIDI (tastiera per l'editor delle note), stesse API | `inputs`, `listen`, `Decoder` |
+| `midi_map.py` | mapping evento MIDI → azione dell'editor delle note | `ACTIONS`, `clean`, `assign`, `action_for`, `describe` |
+| `ui_icons.py` | icone Lucide come immagini Flet (importa flet: usato solo dall'app) | `icon`, `button`, `set_icon`, `set_enabled` |
+| `cli.py` | la CLI del motore | `main` |
+
+### 3.5 Importazioni
+
+| Modulo | Da | Note |
+|---|---|---|
+| `chordpro.py` | ChordPro standard | `convert` → `Conversion` (vista Testo); `import_text`; senza tonalità scrive quella rilevata (`keyfind.add_key`) |
+| `chords_over.py` | testo con gli accordi sopra le parole (.txt) | `to_chordpro` (poi `chordpro`), `looks_like`, nomi italiani (Do Re Mi) e convenzioni (7+, 7/9…) |
+| `chordsheet_com.py` | Chord Sheet Maker / chordsheet.com (testo o link pubblico) | `convert`, `fetch_public`, `import_text`; il login all'account è solo in `tools/chordsheet_import` (mai nell'app) |
+| `ireal.py` | link `irealb://` e playlist | `read`, `to_chs` (ricostruisce ritornelli e richiami; `literal`), `import_text` |
+
+---
+
+## 4. Asset
+
+- `src/assets/fonts/`: font di motore, PDF e app (MS Hand = Petaluma convertito e **rinominato**, come chiede la OFL;
+  MS Brush, MS Engraved, MS Serif idem; DejaVu, FreeSerif, Hyperlegible Sans non modificati). Licenze `LICENSE-*.txt`
+  e `FONTLOG.txt`. Rigenerare i convertiti: `python tools/make_fonts.py CARTELLA_ORIGINALI`. Mai usare i nomi
+  originali come nomi dei font.
+- `src/assets/lucide/`: le icone (SVG Lucide, licenza ISC). Un'icona nuova = il suo SVG qui; un test controlla che
+  ogni icona citata esista.
+- `src/assets/icon*.png`, `src/assets/icons/`: generate da `MS icon.jpeg` con `python tools/make_icons.py`; non a mano.
+- `src/examples/*.chs` (+ i MusicXML che citano): solo brani originali o di pubblico dominio.
+
+---
+
+## 5. L'app: `src/`
+
+### 5.1 Struttura
+
+Una sola classe `App` (in `main.py`) su una pagina Flet, con **tre schermate**: libreria (`show_library`),
+impostazioni (`show_settings`), editor con anteprima (`show_editor_screen`). `App` eredita da quattro *mixin*, ognuno in
+un file suo: `FileOps` (`file_ops.py`), `FullView` (`full_view.py`), `LookPanel` (`look_panel.py`), `Setlists`
+(`setlist_view.py`). Le finestre di dialogo complesse sono classi a parte (§5.3).
+
+Avvio: `main(page)` → `App(page)` → `start()` (`load()` legge le impostazioni dalle `SharedPreferences`, chiave
+`PREF_SETTINGS`) → libreria. L'app si avvia anche con `python src/main.py` (stessa cartella dati di `flet run`).
+
+### 5.2 Mappa di `main.py`
+
+Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modulo in testa sono aiuti puri (testabili):
+`sync_look`, `single_page_scale`, `tap_turn`, `visible_page`, `running_commit`, `default_library`, `Doc`,
+`song_dates`, `tell_apart`, `edit_caret`, i selettori.
+
+| Sezione | Metodi principali |
+|---|---|
+| (stato e impostazioni) | `__init__`, proprietà `text` / `saved_text` / `doc`, `start`, `load`, `library_root`, `save_settings`, `apply_language` |
+| *Google Drive* / sincronizzazione | `syncer`, `sync_now`, `sync_loop`, `connect_google`, `activate_sync`, `stop_sync`, `reload_after_sync` |
+| libreria | `build_library`, `set_root`, `rescan`, `show_tree`, `draw_library`, `song_card`, `folder_card`, `song_tile`, ricerca (`on_search`, `set_query`), ordinamento, `new_song`, `new_folder` |
+| *the examples* | `examples`, `is_example` (gli esempi sono dell'app, mai copiati nella libreria) |
+| *long lists* | `lazy_rows`, `fill_visible` (liste lunghe riempite quando si avvicinano allo schermo) |
+| impostazioni | `build_settings`, `show_settings`, `draw_settings`, MIDI (`draw_midi_ports`, mapping), `set_default` |
+| apertura | `build_editor` (costruisce una volta tutti i controlli dell'editor), `open_song`, `open_text`, `show_editor_screen`, `dirty` |
+| *tabs* | `load_musicxml_docs`, `draw_tabs`, `show_doc`, `switch_tab`, `convert_xml`, `update_chrome`, `toggle_editor`, `back`, schermo intero a pagina singola (`single_mode`, `turn_page`) |
+| *source editor* | `paint_source` (colori + sfondo delle modifiche), `paint_numbers`, `on_edit` (ogni modifica del testo), `on_caret`, completamento (`show_completions`, `accept_completion`) |
+| *guided editor* | `insert_choices`, `refresh_insert_menu`, `insert_palette`, `guided_block` |
+| *the key of the song* | `check_key`, `show_key_check`, `accept_key`, `ignore_key` |
+| *visual note and chord editors* | `lyrics_view`, `show_visual_editors`, `notes_block`, `edit_notes`, `chord_section`, `edit_chords` |
+| *undo / redo of the song source* | `undo_redo`, `caret_row_col`, `completion_key` |
+| *live preview* | `render` (async: `build` in un thread, poi `draw`), `build` (statico: parse + layout), `draw`, `on_preview_scroll` |
+| *the block at the caret* | `caret_block`, `update_frames` (cornice nell'anteprima), `draw_warnings`, `goto_line`, `reveal_line` |
+| *options* | `set_transpose` (il resto è in `look_panel.py`) |
+| *saving* | `save`, `save_as`, `stamp`, `upgrade_format`, `delete_song`, `confirm_discard`, `on_window_event` |
+| *opening and importing single files* | `pick_file`, `import_chordpro`, `import_ireal`, `import_chordsheet`, `import_zip_file`, `export_song_zip`, `export_library_zip` |
+| *keyboard* | `on_key` (scorciatoie, pedaliera, ⌘S…) |
+| *PDF export* | `export_pdf`, `share_pdf`, `share_chs` |
+| *error reports* | `open_report` (finestra in `report_dialog.py`) |
+| *helpers* | `run` (avvia una coroutine), `toast`, `send_midi`, `ask` |
+
+### 5.3 Le altre parti dell'app
+
+| File | Cosa contiene |
+|---|---|
+| `look_panel.py` | pannello **Aspetto** (mixin `LookPanel`): tre schede (Pagina, Accordi, Dimensioni), la *prova* e *Salva nel brano* |
+| `full_view.py` | schermo intero (mixin `FullView`): spostamento, zoom a pulsanti, pagine ridisegnate alla nuova scala |
+| `setlist_view.py` | setlist e modalità dal vivo (mixin `Setlists`) |
+| `file_ops.py` | menu ⋮ di brani e cartelle (mixin `FileOps`): rinomina, sposta, elimina, aggiungi a una setlist |
+| `import_dialog.py` | finestra comune degli import (file o link) |
+| `note_editor.py` | finestra dell'editor visuale delle note (`NoteDialog`) e pezzi condivisi con quello degli accordi (palette, `Pager`, `paged_layout`, `experimental_badge`) |
+| `chord_editor.py` | finestra dell'editor visuale degli accordi (`ChordDialog`) |
+| `midi_mapping.py` | finestra di un mapping MIDI (MIDI learn, monitor) |
+| `report_dialog.py` | finestra *Segnala un problema* |
+| `busy.py` | velo "Un momento…" automatico su ogni azione (`Busy`): **mai chiamarlo a mano** |
+
+### 5.4 Meccanismi che attraversano l'app
+
+- **Documenti aperti**: `self.docs` = lista di `Doc` (la prima è sempre il `.chs`, le altre i MusicXML citati, in sola
+  lettura); `self.doc` è quella della tab attiva. `self.text` legge/scrive il testo del brano (`docs[0]`).
+- **Modifiche programmatiche al sorgente** (inserimenti, Accetta, ignora…), sempre nello stesso schema:
+  `self.docs[0].history.record(old, new, time.monotonic(), group=False)` → `self.text = new` → `self.show_doc()` →
+  `self.update_chrome()` → `self.page.update()` → (eventuale `await self.editor.focus()` e **poi** la selezione: prendere
+  il fuoco porta il cursore in fondo) → `await self.render()`. Così *Annulla* le toglie in un passo.
+- **Anteprima**: `on_edit` → `schedule_render` (pausa breve) → `render` → `build` in un thread → `draw`. Alla fine di
+  `render` partono i calcoli che dipendono dal testo: `show_visual_editors`, `check_key` (anche lui in un thread,
+  scartato se il testo è cambiato nel frattempo).
+- **La prova di Aspetto**: precedenza preferenze < direttive del brano < `self.trial`. `LookPanel.look_value(k)` dà il
+  valore mostrato; `set_look` cambia la prova e ridisegna; *Salva nel brano* scrive le direttive (`blocks.update_header`).
+- **Asincronia**: i gestori di eventi possono essere coroutine; da codice sincrono si usa `self.run(coroutine)`. Il velo
+  di `busy.py` si attiva da solo sulle azioni lunghe.
+- **Testi**: mai stringhe fisse in `main.py`: `tr("chiave", **valori)`. Attenzione: `tr` formatta con `str.format`
+  solo se riceve valori, quindi le graffe letterali vanno raddoppiate (`{{key: …}}`) solo nei testi con segnaposto; e il
+  primo parametro di `tr` si chiama `key`, quindi un segnaposto non può chiamarsi `{key}`.
+- **Icone**: `ic.icon(nome, …)` / `ic.button(nome, tooltip, …)`; ogni pulsante a sola icona ha un tooltip.
+- **Modalità store** (`library.store_mode`): iPad/iPhone, Android e Mac App Store, con la libreria dentro l'app e
+  senza sincronizzazione su cartella (SPEC §8.6).
+
+---
+
+## 6. Dati e persistenza
+
+| Cosa | Dove |
+|---|---|
+| brani | la **libreria**: una cartella di `.chs` (con sottocartelle) e MusicXML; quella predefinita è "Modern Sheet" nei dati dell'app (`default_library`), o una scelta nelle impostazioni, o `MODERNSHEET_LIBRARY` |
+| indice della libreria | `<dati dell'app>/index/<hash>.json` (`library.index_path`, `Index`) |
+| impostazioni | `SharedPreferences` di Flet, JSON di `Settings.to_json()` |
+| stato della sincronizzazione | `<dati dell'app>/sync/<id del remoto>/` con `library/` (copia locale), manifest e cestino (`sync.state_dir`) |
+| setlist | `Setlist/<nome>.setlist` dentro la libreria (sincronizzate come i brani) |
+| esempi | `src/examples/`, letti dall'app così come sono (mai copiati) |
+| dati dell'app | `FLET_APP_STORAGE_DATA` (impostata da Flet) |
+
+Variabili d'ambiente: `MODERNSHEET_LIBRARY`, `MODERNSHEET_GOOGLE_CLIENT_ID`, `MODERNSHEET_GOOGLE_CLIENT_SECRET` (il
+client OAuth; in alternativa `src/google_client.json`, fuori da git), `MODERNSHEET_REPORT_URL` (servizio delle
+segnalazioni). I vecchi nomi `CHORDSHEET_*` valgono ancora (`settings.env`).
+
+---
+
+## 7. Test (`tests/`)
+
+`pytest` dalla cartella del progetto; devono passare sempre (CI: Python 3.10 e 3.13 su Linux, **file system sensibile
+alle maiuscole**).
+
+| File | Area |
+|---|---|
+| `test_engine.py` | esempi, layout, PDF e schermo, trasposizione, segni, larghezze, vista Testo, intestazione |
+| `test_notes.py` | note nel `.chs`, editor visuale delle note (modello) |
+| `test_tab.py` | tablatura |
+| `test_library.py` | libreria, indice, ricerca, file, zip, date |
+| `test_editor.py` | colori, completamento, editor guidato, editor degli accordi (modello), i18n, icone, Aspetto |
+| `test_importers.py` | chordsheet.com, ChordPro, testo con accordi sopra, iReal Pro |
+| `test_formats.py` | versioni del formato, `upgrade` |
+| `test_sync.py` | sincronizzazione (remoto in memoria, finto Google Drive) |
+| `test_midi.py` | blocco MIDI, mapping |
+| `test_setlist.py` | setlist |
+| `test_busy.py` | velo "Un momento…" |
+| `test_report.py` | segnalazioni |
+| `test_keyfind.py` | tonalità rilevata, discordanze, `{key_check}`, *Accetta*, accordi fuori tonalità |
+| `test_docs.py` | questo file resta allineato al codice: moduli e file di test citati, simboli e metodi esistenti, sezioni di `main.py` |
+
+Aiuti comuni in `helpers.py`: `EX` (cartella esempi), `SONGS`, `OPTIONS` (combinazioni di opzioni per i PDF), `load`,
+`V1_SONG`, `csm_song`, `notes_song`, `nokey` (warning senza quello del brano senza `{key}`, per i brani di prova minimi).
+
+Cosa i test **non** vedono: la grafica (si guardano i PDF: `pdftoppm -r 80 -png …`) e l'interfaccia Flet (si prova
+l'app vera: `flet run`).
+
+---
+
+## 8. Ricette
+
+### 8.1 Aggiungere una direttiva
+1. `formats/v1.py`: il ramo in `Parser.directive` (valori non validi → `self.warn`); se descrive il brano, in
+   `META_KEYS` / `SONG_ONLY`; se è un'opzione di vista, in `LOOK_CHOICES`.
+2. `syntax.py`: la voce in `_PLAIN` (completamento) e `i18n.py`: `hint.<nome>` it+en (un test lo pretende).
+3. Se va nell'intestazione: `blocks.HEADER`; se è un'opzione dell'app: `settings.py` (`CHOICES`, `LAYOUT_KEYS`), `cli.py`,
+   `look_panel.py`.
+4. SPEC §2.2 (tabella) e la sezione giusta; `site/it/formato.md` e `site/en/format.md`; un esempio se mostra qualcosa;
+   test.
+
+### 8.2 Cambiare il disegno
+`layout.py` (o `lyrics_view.py`). Poi `python modernsheet_cli.py src/examples/*.chs -o examples-pdf/`, **guardare** le
+PNG, e le varianti `--theme clean`, `--bar-width fit`, `-t 3`. SPEC §4.
+
+### 8.3 Un testo nuovo nell'interfaccia
+Chiave in `i18n.py` con `it` e `en`, usata con `tr()`. Mai stringhe fisse nell'app.
+
+### 8.4 Un'importazione nuova
+Modulo in `src/modernsheet/` (solo libreria standard) che produce il testo `.chs`; `import_text(dest, …)` che salva senza
+sovrascrivere (`library.new_song_path`); se la fonte non dà la tonalità, `keyfind.add_key`; la voce in
+`import_dialog.py` e in `main.App` (*opening and importing*); SPEC §9…; test in `test_importers.py`.
+
+### 8.5 Una nuova versione
+`pyproject.toml`, `src/modernsheet/__init__.py` (`__version__`) e la riga *Versione* in testa a `SPEC.md`.
+
+---
+
+## 9. Strumenti, sito, pubblicazione
+
+| Strumento | Cosa fa |
+|---|---|
+| `tools/build_site.py` | `site/` → `docs/`: markdown in HTML, frammenti `.chs` del formato disegnati dal motore (SVG), font per il web |
+| `tools/make_fonts.py` | font OTF/CFF → TTF rinominati (OFL) |
+| `tools/make_icons.py` | icone dell'app da `MS icon.jpeg` |
+| `tools/make_msix.py`, `tools/msstore_submit.sh` | pacchetto e invio al Microsoft Store |
+| `tools/doctor.sh` | verifica in sola lettura della macchina di sviluppo |
+| `tools/publish_github.sh` | pubblica `main` come **un** commit sul ramo `github` (senza `private/`), con l'etichetta `v<versione>`; `--no-release` per sito e strumenti |
+| `tools/report_worker/` | il servizio delle segnalazioni (Cloudflare Worker, `node --test`) |
+| `tools/chordsheet_import/`, `tools/ireal_import/` | la parte a riga di comando degli import (account chordsheet.com, playlist iReal) |
+
+CI (`.github/workflows/`): `tests.yml` (pytest a ogni push), `release.yml` (all'etichetta `v*`: app desktop e build per
+gli store), `msstore-retry.yml`. La sequenza di pubblicazione è in `CLAUDE.md`; `main` non va mai su GitHub.
+
+---
+
+## 10. Regole e trappole da ricordare
+
+- **SPEC e codice coincidono**: ogni cambio di comportamento aggiorna entrambi, più esempio, test e sito (CLAUDE.md).
+- Motore: niente reportlab né flet nel layout; solo libreria standard (+ fontTools) negli strati 1–2 e nel supporto.
+- Gli **esempi** si leggono senza warning (`--check`), ed è un test.
+- `private/` non va mai su GitHub; niente sullo stato degli store nei file pubblicati.
+- File e test devono funzionare su **Linux** (maiuscole/minuscole nei nomi dei file).
+- Nell'app: modifiche al sorgente con `history.record` (si annullano), selezione **dopo** il fuoco, `tr()` per i testi,
+  icone Lucide, nessun velo manuale.
+- I warning del parser sono in inglese e cominciano con `line N:`.
+- `docs/`, le PNG delle icone e i PDF di esempio sono **generati**: si rigenerano, non si modificano a mano.

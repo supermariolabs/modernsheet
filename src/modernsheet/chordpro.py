@@ -8,6 +8,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import keyfind
 from .formats import CURRENT, parse
 from .library import new_song_path
 
@@ -202,7 +203,8 @@ def _write(song: _Song) -> Conversion:
     head.append("{tags: chordpro" + (", import_warn" if song.notes else "") + "}")
     head += [f"# conversion note: {n}" for n in song.notes]
     body = "\n".join(song.body).strip("\n")
-    return Conversion("\n".join(head) + "\n\n" + re.sub(r"\n{3,}", "\n\n", body) + "\n", song.notes, song.meta.get("title", ""))
+    chs = "\n".join(head) + "\n\n" + re.sub(r"\n{3,}", "\n\n", body) + "\n"
+    return Conversion(keyfind.add_key(chs), song.notes, song.meta.get("title", ""))     # no {key}: the one found
 
 
 def import_text(dest: Path, text: str, name: str = "") -> tuple[list[Path], int]:

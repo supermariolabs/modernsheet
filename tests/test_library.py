@@ -7,7 +7,7 @@ import pytest
 from modernsheet import parse
 from modernsheet.settings import Settings
 
-from helpers import V1_SONG
+from helpers import V1_SONG, nokey
 
 
 # ---- song library (app browser and editor)
@@ -53,14 +53,14 @@ def test_library_warning_lines():
     text = "a\nbb\nccc"
     assert [library.line_offset(text, n) for n in (1, 2, 3, 9)] == [0, 2, 5, 8]   # clamped to the end
     song = parse("{start_of_verse: S}\n| [Xyz] |\n{end_of_verse}\n")
-    assert [library.warning_line(w) for w in song.warnings] == [2]
+    assert [library.warning_line(w) for w in nokey(song)] == [2]
     assert library.warning_line("no line") is None
 
 
 # ---- tags, song index, card view helpers
 def test_tags_directive():
     song = parse("{format: v1}\n{tags: Jazz,  Bossa   Nova , }\n{tags: jazz, ballad}\n" + V1_SONG)
-    assert song.tags == ["jazz", "bossa nova", "ballad"] and song.warnings == []
+    assert song.tags == ["jazz", "bossa nova", "ballad"] and nokey(song) == []
 
 
 def test_read_info_header(tmp_path):

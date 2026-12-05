@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from helpers import nokey
+
 from modernsheet import parse
 
 
@@ -469,8 +471,8 @@ def test_created_and_modified_dates():
     assert parse_stamp("23/11/2026") is None and parse_stamp("2026-02-30") is None
     ok = parse("{title: X}\n{created: 2026-11-20 10:00}\n{modified: 2026-11-23}\n"
                "{start_of_verse}\n| [C] |\n{end_of_verse}\n")
-    assert not ok.warnings and ok.meta["created"] == "2026-11-20 10:00"
-    assert any("invalid date" in w for w in parse("{modified: ieri}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n").warnings)
+    assert not nokey(ok) and ok.meta["created"] == "2026-11-20 10:00"
+    assert any("invalid date" in w for w in nokey(parse("{modified: ieri}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n")))
 
     now, then = datetime(2026, 11, 23, 12, 49, 7), datetime(2026, 11, 1, 8, 5, 30)
     src = "# comment\n{format: v1}\n{title: X}\n{key: C}\n\n{start_of_verse}\n| [C] |\n{end_of_verse}\n"
@@ -486,7 +488,7 @@ def test_created_and_modified_dates():
     assert bare.startswith("{created: 2026-11-23 12:49:07}\n{modified: 2026-11-23 12:49:07}\n| [C] |")
     late = L.stamp("| [C] |\n{format: v1}\n", now)                       # never before {format}
     assert late.split("\n")[:3] == ["| [C] |", "{format: v1}", "{created: 2026-11-23 12:49:07}"]
-    assert not parse(L.new_song_text("Nuovo", now)).warnings and "{created: 2026-11-23 12:49:07}" in L.new_song_text("N", now)
+    assert not nokey(parse(L.new_song_text("Nuovo", now))) and "{created: 2026-11-23 12:49:07}" in L.new_song_text("N", now)
 
     def song(name, text, mtime):
         p = Path(tmp) / name

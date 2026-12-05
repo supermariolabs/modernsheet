@@ -8,12 +8,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from . import keyfind
 from .formats import CURRENT
+from .theory import KEY_RE
 from .i18n import tr
 
 OPEN, CLOSE = "‹", "›"            # placeholder in a completion snippet: selected after inserting ("‹›" = caret)
 
-# token kinds: text, comment, brace, directive, section, value, chord, duration, bar, note, rest
+# token kinds: text, comment, brace, directive, section, value, chord, duration, bar, note, rest; chord_out: a chord
+# with a note out of the key of the last {key} written (keyfind.outside), "potentially" out of it
 _NOTES_RE = re.compile(                # a row of bars inside {start_of_notes} … {end_of_notes}
     r"(?P<directive>\{[^}\n]*\}?)"
     r"|(?P<chord>\[[^\]\n]*\]?)"
@@ -50,6 +53,15 @@ def tokens(text: str) -> list[tuple[str, str]]:
             out.append((kind, s))
 
     in_notes = in_midi = False
+    key = None                         # the key of the last {key} written: chords out of it are "chord_out"
+
+    def directive(s: str):
+        nonlocal key
+        m = _KEY_DIRECTIVE.fullmatch(s)
+        if m:
+            key = m.group(1) if KEY_RE.match(m.group(1)) else None
+        _directive(s, add)
+
     for line in text.splitlines(keepends=True):
         body = line.rstrip("\r\n")
         eol = line[len(body):]
@@ -74,18 +86,18 @@ def tokens(text: str) -> list[tuple[str, str]]:
             for m in _NOTES_RE.finditer(body):
                 kind, s = m.lastgroup, m.group()
                 if kind == "directive":
-                    _directive(s, add)
+                    directive(s)
                 elif kind == "chord":
-                    _chord(s, add)
+                    _chord(s, add, key)
                 else:
                     add(kind, s)
         else:
             for m in _PIECE_RE.finditer(body):
                 kind, s = m.lastgroup, m.group()
                 if kind == "directive":
-                    _directive(s, add)
+                    directive(s)
                 elif kind == "chord":
-                    _chord(s, add)
+                    _chord(s, add, key)
                 else:
                     add("text" if kind == "escape" else kind, s)   # an escaped character is plain text
         add("text", eol)
@@ -112,11 +124,21 @@ def _directive(s: str, add):
         add("brace", "}")
 
 
-def _chord(s: str, add):
+_KEY_DIRECTIVE = re.compile(r"\{\s*key\s*:\s*([^}]*?)\s*\}", re.I)
+_CHORD_NAME = re.compile(r"\s*<{0,2}\(?([A-G][#b]?[^\s)~,?:\"]*)")
+
+
+def _chord(s: str, add, key: str | None = None):
     closed = s.endswith("]") and len(s) > 1
     inner = s[1:-1] if closed else s[1:]
     name, colon, dur = inner.partition(":")
-    add("chord", "[" + name)
+    m = _CHORD_NAME.match(name) if key else None
+    if m and keyfind.outside(m.group(1), key):                # only the chord's name red: brackets and marks not
+        add("chord", "[" + name[:m.start(1)])
+        add("chord_out", m.group(1))
+        add("chord", name[m.end(1):])
+    else:
+        add("chord", "[" + name)
     add("duration", colon + dur)
     if closed:
         add("chord", "]")
@@ -168,6 +190,7 @@ _PLAIN = [
     ("note_names", "note_names: ‹italian›}"),
     ("page_fit", "page_fit: ‹one›}"),
     ("chords", "chords: ‹hide›}"),
+    ("font", "font: ‹brush›}"),
     ("row_spacing", "row_spacing: ‹wide›}"),
     ("staff_size", "staff_size: ‹120%›}"),
     ("chord_size", "chord_size: ‹120%›}"),
@@ -179,6 +202,7 @@ _PLAIN = [
     ("label_colors", "label_colors: ‹by_type›}"),
     ("section_colors", "section_colors: ‹verse=#33cc66›}"),
     ("comment", "comment: ‹›}"),
+    ("key_check", "key_check: ‹off›}"),
 ]
 
 
@@ -239,16 +263,15 @@ def open_midi(text: str, upto: int) -> bool:
 
 def suggestions(text: str, caret: int) -> list[Completion]:
     """Directives matching the partial name before the caret: names starting with it first, then
-    names containing it. Inside an open section its end_of_… comes first and start_of_… is dropped."""
+    names containing it. Inside an open section its end_of_… comes first."""
     ctx = context(text, caret)
     if ctx is None:
         return []
     start, prefix = ctx
     section = open_section(text, start - 1)
     items = directives()
-    if section:
-        items = [Completion(f"end_of_{section}", f"end_of_{section}}}‹›", tr("hint.end_section"))] + \
-                [c for c in items if not c.name.startswith("start_of_") or c.name == "start_of_notes"]
+    if section:                                  # a new section goes after this one ends (blocks.completed)
+        items = [Completion(f"end_of_{section}", f"end_of_{section}}}‹›", tr("hint.end_section"))] + items
     if open_midi(text, start - 1):
         items = [Completion("end_of_midi", "end_of_midi}‹›", tr("hint.end_of_midi"))]
     elif open_notes(text, start - 1):
@@ -261,7 +284,8 @@ def suggestions(text: str, caret: int) -> list[Completion]:
 
 def apply(text: str, caret: int, completion: Completion) -> tuple[str, int, int]:
     """Insert `completion` at the `{` before the caret; returns (new text, selection start, selection end):
-    the snippet's placeholder is selected, so typing replaces it.
+    the snippet's placeholder is selected, so typing replaces it. A block ({start_of_…}: sections, notes, MIDI)
+    is written as the Insert menu writes it, with example content (blocks.completed).
     If the directive is already written after the caret (`{ti|tle: …}`), only the name is completed."""
     ctx = context(text, caret)
     if ctx is None:
@@ -271,6 +295,10 @@ def apply(text: str, caret: int, completion: Completion) -> tuple[str, int, int]
     if end < len(text) and text[end] in ":}":
         new = completion.name
         return text[:start] + new + text[end:], start + len(new), start + len(new)
+    from . import blocks                                     # (blocks imports this module)
+    block = blocks.completed(text, start - 1, end, completion.name)
+    if block:                                    # a block: the same as from the Insert menu
+        return block
     snippet = completion.snippet
     a = snippet.index(OPEN)
     b = snippet.index(CLOSE) - 1

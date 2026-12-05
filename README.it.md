@@ -43,7 +43,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Formato versionato (`{format: v1}`): i file di oggi resteranno leggibili.
 
 **L'impaginazione**
-- Tema **Fake Book** (font Petaluma scritto a mano) o **Clean**; griglia uniforme delle battute, senza sovrapposizioni.
+- Tema **Fake Book** (scritto a mano, o pennarello jazz) o **Clean** (moderno, classico da partitura o ad alta leggibilità); griglia uniforme delle battute, senza sovrapposizioni.
 - Trasposizione, sigle standard o jazz (Δ, –, ø, °), colori per tipo di sezione.
 - Lo stesso motore produce lo schermo dell'app e il PDF: quello che vedi è quello che stampi.
 
@@ -53,6 +53,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Modalità vista, schermo intero con zoom, pagine girate con un tocco, la tastiera o la pedaliera.
 - **Vista Testo**: le parole con gli accordi sopra, senza pentagramma, anche in due colonne o senza accordi per chi canta.
 - Editor scuro con evidenziazione, parti modificate in verde fino al salvataggio, annulla/ripristina, suggerimenti delle direttive, schede per i MusicXML in sola lettura (con conversione in note nel `.chs`), anteprima dal vivo con il blocco del cursore incorniciato.
+- **Tonalità rilevata dagli accordi**, con i cambi di tonalità: nell'editor accanto al sorgente, con le discordanze da quella scritta e gli accordi fuori tonalità in rosso; un tocco la scrive nei brani che non ce l'hanno.
 - Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
 - Dimensioni di pentagramma, accordi, testo e annotazioni regolabili, per tutti i brani o per un singolo brano.
 - Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
@@ -137,7 +138,7 @@ flet run --ios        # anteprima su iPad con l'app "Flet" dallo store (stessa r
 ```
 src/modernsheet/      motore: parser → impaginazione (DisplayList) → backend PDF / Flet / SVG
 src/main.py           app Flet: libreria, editor con anteprima, impostazioni
-src/assets/           font (Petaluma, DejaVu, FreeSerif), icone dell'app, icone dell'interfaccia (lucide/)
+src/assets/           font (MS Hand, MS Brush, MS Engraved, MS Serif, Hyperlegible Sans, DejaVu, FreeSerif), icone dell'app, icone dell'interfaccia (lucide/)
 src/examples/         brani di esempio (.chs + MusicXML)
 examples-pdf/         PDF generati dagli esempi
 modernsheet_cli.py    riga di comando
@@ -162,4 +163,4 @@ In VS Code: *Python: Select Interpreter* → `.venv`; le configurazioni di avvio
 
 Modern Sheet è software libero, distribuito con la licenza **GNU General Public License v3.0 o successiva**: vedi [`LICENSE`](LICENSE).
 
-I font inclusi hanno le loro licenze, in [`src/assets/fonts/`](src/assets/fonts/): Petaluma e Petaluma Script (SIL Open Font License), DejaVu (licenza Bitstream Vera/DejaVu), FreeSerif (GNU FreeFont, GPL con eccezione per i font). Le icone dell'interfaccia sono di [Lucide](https://lucide.dev) (licenza ISC, in [`src/assets/lucide/`](src/assets/lucide/)). Gli esempi sono brani originali o di pubblico dominio.
+I font inclusi hanno le loro licenze, in [`src/assets/fonts/`](src/assets/fonts/): MS Hand, MS Hand Script, MS Brush, MS Brush Text, MS Engraved e MS Serif, versioni convertite e rinominate di Petaluma (Steinberg), MuseJazz (Abraham Lee, Torsten Hämmerle), Leland ed Edwin (MuseScore), tutti SIL Open Font License (crediti e modifiche in `FONTLOG.txt`), Hyperlegible Sans (Matthew Stephens, SIL Open Font License), DejaVu (licenza Bitstream Vera/DejaVu), FreeSerif (GNU FreeFont, GPL con eccezione per i font). Le icone dell'interfaccia sono di [Lucide](https://lucide.dev) (licenza ISC, in [`src/assets/lucide/`](src/assets/lucide/)). Gli esempi sono brani originali o di pubblico dominio.
