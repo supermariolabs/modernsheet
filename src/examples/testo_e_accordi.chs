@@ -1,6 +1,6 @@
 # Brano originale per la vista Testo: parole con gli accordi sopra la sillaba, senza battute (come un ChordPro importato).
 # Togliendo {view: lyrics} e aggiungendo le stanghette diventa uno spartito.
-{format: v1}
+{format: v2}
 {view: lyrics}
 {title: Luna di carta}
 {subtitle: testo e accordi}

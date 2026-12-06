@@ -241,7 +241,7 @@ def test_ireal_to_chs():
                  "{tags: ireal}", "{start_of_intro: Intro}", "{start_of_part: A}", "{start_of_part: C}",
                  "[Cmaj7:2] [F7:1]", "{time: 4/4}", "[Bm7b5] [E7b9]", "[%]", "{segno}", '[D7 "(Ab7)"]',
                  "|: [Fmaj7]", "{volta: 1} [G7sus] :|", "{volta: 2} [G7 fermata] {dc: al Coda} ||",
-                 "{coda} [C6]", "[/]", "[C6/E]", "[Em(maj7):3] [Am7:1]", "[G7] :| x3"):
+                 "{coda} [C6]", "[N.C.]", "[C6/E]", "[Em(maj7):3] [Am7:1]", "[G7] :| x3"):
         assert want in chs, (want, chs)
     assert "import_warn" not in chs and not conv.notes
     from modernsheet import parse
@@ -356,7 +356,7 @@ def test_ireal_slashes_and_jumps():
     def chs(music):
         return to_chs(parse_link(_ireal_link(music))[0], literal=True).chs
     four = chs("[*AT44E   |ppG#-7 |spD,lC#-7 |C6   Z ")
-    assert "| [E] | [%] [G#m7] | [%:1] [D:1] [C#m7:2] | [C6] ||" in four
+    assert "| [E] | [/] [G#m7] | [/:1] [D:1] [C#m7:2] | [C6] ||" in four      # a p at the start of a bar: [/]
     three = chs("[*AT34Csus C,p|C,pD,|C-7, F7b9, p |G   Z ")
     assert "| [Csus:1] [C:2] | [C:2] [D:1] | [Cm7:1] [F7b9:2] | [G] ||" in three
     assert "| [C6] | [F7] | [Dm7] | [G7] {ds: al 2nd ending} ||" in chs(
@@ -558,13 +558,13 @@ def test_chordpro_import(tmp_path):
     assert [s.title for s in songs] == ["Luna", "Seconda"] and all(s.notes == [] for s in songs)
     chs = songs[0].chs
     for line in ("{view: lyrics}", "{subtitle: Prova}", "{artist: Uno, Due}", "{tempo: 92}", "{capo: 2}", "# copyright: nessuno",
-                 "{start_of_verse: Strofa}", "La [G]luna \\| di car[Em7/B]ta", "solo parole", '[/]fer[% "forte"]mo [(C)]qui',
+                 "{start_of_verse: Strofa}", "La [G]luna \\| di car[Em7/B]ta", "solo parole", '[N.C.]fer["forte"]mo [(C)]qui',
                  "{start_of_chorus: Chorus}", "{start_of_chorus: Chorus 2}", "{ref: Chorus 2}", "e|--0--|  [1]", "{end_of_tab}"):
         assert line in chs.split("\n"), line
     for s in songs:
         assert parse(s.chs).warnings == []
     odd = chordpro.convert("{title: X}\n{define: A frets 0 0 2 2 2 0}\n{boh: 1}\n{start_of_abc}\nX:1\n{end_of_abc}\n[Assolo]ciao [A]qui\n{chorus}\n")[0]
-    assert len(odd.notes) == 5 and "import_warn" in odd.chs and '[% "Assolo"]ciao' in odd.chs and "# X:1" in odd.chs
+    assert len(odd.notes) == 5 and "import_warn" in odd.chs and '["Assolo"]ciao' in odd.chs and "# X:1" in odd.chs
     assert parse(odd.chs).warnings == []
     paths, to_check = chordpro.import_text(tmp_path, text, "file")
     assert [p.name for p in paths] == ["Luna.chs", "Seconda.chs"] and to_check == 0

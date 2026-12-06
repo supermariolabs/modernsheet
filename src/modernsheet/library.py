@@ -360,6 +360,19 @@ def group_by_letter(songs: list[SongFile], field: str = "title", descending: boo
     return [(k, groups[k]) for k in letters]
 
 
+def index_target(present: list[str], letter: str, descending: bool = False) -> str | None:
+    """The group the A–Z index jumps to for `letter`: that letter's group, or else the first group after it in the
+    order shown (Z→A when descending, "#" last); past the last group, the last one. None without groups."""
+    if not present:
+        return None
+    order = [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+    order = (order[::-1] if descending else order) + ["#"]
+    for k in order[order.index(letter):]:
+        if k in present:
+            return k
+    return present[-1]
+
+
 def safe_filename(name: str) -> str:
     """A file name (without extension) from a song title: no path separators or control characters."""
     name = re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", name)

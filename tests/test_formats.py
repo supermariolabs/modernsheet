@@ -42,8 +42,9 @@ def test_set_format_and_upgrade_to_current():
     assert formats.set_format("# c\n{title: T}\n", 1) == "# c\n{format: v1}\n{title: T}\n"
     assert formats.set_format("{format: 1}\n" + V1_SONG, 1) == "{format: v1}\n" + V1_SONG
     assert formats.set_format("", 1) == "{format: v1}\n"
-    assert formats.upgrade(V1_SONG) == ("{format: v1}\n" + V1_SONG, 1, 1)
-    assert formats.needs_upgrade(V1_SONG) and not formats.needs_upgrade("{format: v1}\n" + V1_SONG)
+    assert formats.upgrade(V1_SONG) == ("{format: v2}\n" + V1_SONG, 1, 2)
+    assert formats.needs_upgrade(V1_SONG) and formats.needs_upgrade("{format: v1}\n" + V1_SONG)
+    assert not formats.needs_upgrade("{format: v2}\n" + V1_SONG)
     assert formats.upgrade("{format: v9}\nx")[0] == "{format: v9}\nx"     # newer: never touched
 
 

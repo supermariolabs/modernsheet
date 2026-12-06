@@ -50,6 +50,9 @@ def _replay(c, op):
             c.roundRect(x, y, w, h, r, stroke=int(stroke is not None), fill=int(fill is not None))
         else:
             c.rect(x, y, w, h, stroke=int(stroke is not None), fill=int(fill is not None))
+    elif kind == "link":
+        _, x0, y0, x1, y1, url = op
+        c.linkURL(url, (x0, y0, x1, y1), relative=0, thickness=0)
     elif kind == "circle":
         _, cx, cy, r, fill, stroke, lw = op
         _paint(c, fill, stroke, lw)

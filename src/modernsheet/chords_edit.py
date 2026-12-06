@@ -21,7 +21,8 @@ import copy
 import re
 from dataclasses import dataclass, field
 
-from .formats.v1 import (DIRECTIVE_LINE_RE, TOKEN_RE, _UNESC, escape_line, parse as parse_v1,
+from .formats import CURRENT, parse as parse_any
+from .formats.v1 import (DIRECTIVE_LINE_RE, TOKEN_RE, _UNESC, escape_line,
                          section_directive, split_directive)
 
 BAR_TOKENS = ("|", "||", "|:")
@@ -236,8 +237,11 @@ class Section:
     """The lines of one section: rows of bars (Row) and everything else (kept as text)."""
 
     def __init__(self, lines: list[str], key: str = "C", num: int = 4, den: int = 4, label: str = "",
-                 base_dir=None, files: dict | None = None):
+                 base_dir=None, files: dict | None = None, version: int | None = None):
         self.lines = list(lines)
+        # the song's format (SPEC §2.14): [/] is a slash in v2, the stop in v1, where a stop is written [N.C.]
+        self.version = version or CURRENT
+        self.stop = "/" if self.version < 2 else "N.C."
         self.base_dir, self.files = base_dir, files        # for the {musicxml} bars of the section           # the section's source lines, {start_of_…} and {end_of_…} included
         self.key, self.num, self.den, self.label = key, num, den, label
         self.rows: dict[int, Row] = {}
@@ -258,7 +262,7 @@ class Section:
         self.refresh()
 
     # -- text and preview -------------------------------------------------------
-    HEAD = 2                                    # preview lines before the section: {key} and {time}
+    HEAD = 3                                    # preview lines before the section: {format}, {key} and {time}
 
     def text(self) -> str:
         """The section's lines, with the changed rows rewritten (an emptied row disappears)."""
@@ -279,12 +283,16 @@ class Section:
         for i, raw in enumerate(self.lines):
             row = self.rows.get(i)
             out.append((row.write() if row.bars else "") if row and row.dirty else raw)
-        return f"{{key: {self.key}}}\n{{time: {self.num}/{self.den}}}\n" + "\n".join(out) + "\n"
+        return self.head() + "\n".join(out) + "\n"
+
+    def head(self) -> str:
+        """The HEAD lines of a preview: the song's format, the key and time in force."""
+        return f"{{format: v{self.version}}}\n{{key: {self.key}}}\n{{time: {self.num}/{self.den}}}\n"
 
     def refresh(self) -> None:
         """Parse the preview and map its bars to rows: song.bars[i] ↔ self.bars[i]. An explicit row whose
         bars do not match the parser's is locked (never rewritten from a wrong model)."""
-        self.song = parse_v1(self.preview_source(), base_dir=self.base_dir, files=self.files)
+        self.song = parse_any(self.preview_source(), base_dir=self.base_dir, files=self.files)
         by_line: dict[int, list[int]] = {}
         for k, b in enumerate(self.song.bars):
             by_line.setdefault(b.line - 1 - self.HEAD, []).append(k)
@@ -312,7 +320,8 @@ class Section:
                 if e.chord is None and not rb.items and e is b.events[0] and len(b.events) == 1:
                     rb.items.append(Item("text", text=e.lyric)) if e.lyric else None
                     continue
-                c = copy.deepcopy(names.pop(0)) if e.chord is not None and names else Chord("%")
+                # a chord or a beat symbol was written: its token; a continuation the parser made up: a %
+                c = copy.deepcopy(names.pop(0)) if (e.chord is not None or e.symbol) and names else Chord("%")
                 c.dur = None
                 rb.items.append(Item("chord", c, text=e.lyric))
             new.bars.append(rb)
@@ -357,6 +366,12 @@ class Section:
             return float(c.dur) * self.unit() if c.dur else None
         except ValueError:
             return None
+
+
+def position(items: list, item) -> int:
+    """Where `item` is in `items`, by identity: two equal items ([C] [C], [%] [%]) are different places
+    (list.index compares by value and finds the first)."""
+    return next(i for i, x in enumerate(items) if x is item)
 
 
 # =============================================================================
@@ -513,9 +528,9 @@ class Editor:
             chords = rb.chords
             item = Item("chord", Chord(name, self.dur))
             if at < len(chords):
-                pos = rb.items.index(chords[at])
+                pos = position(rb.items, chords[at])
             elif chords:
-                pos = rb.items.index(chords[-1]) + 1
+                pos = position(rb.items, chords[-1]) + 1
             else:
                 texts = [k for k, it in enumerate(rb.items) if it.kind == "text"]
                 pos = texts[0] if texts else len(rb.items)
@@ -557,7 +572,7 @@ class Editor:
     def remove(rb: RBar, i: int) -> None:
         """Remove chord i of the bar; its lyrics stay (after the item before it, or as lyrics of their own)."""
         it = rb.chords[i]
-        k = rb.items.index(it)
+        k = position(rb.items, it)
         rb.items.pop(k)
         if it.text.strip():
             prev = rb.items[k - 1] if k > 0 and rb.items[k - 1].kind in ("chord", "text") else None

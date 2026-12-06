@@ -2,7 +2,7 @@
 #   3/4, 6/8 e 2/4, cambi di metro in linea, modulazioni (doppia stanghetta e bequadri di cortesia),
 #   tonalità con diesis e bemolle, richiamo trasposto automaticamente nella nuova tonalità,
 #   richiamo corto ({ref: … $short}: solo il box, con la tonalità perché nessuna battuta la mostra)
-{format: v1}
+{format: v2}
 {title: Tempi e tonalità}
 {subtitle: valzer, sei ottavi e modulazioni}
 {artist: Modern Sheet .chs}

@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
+from .formats import CURRENT
 from .library import new_song_path, safe_filename
 from .parser import parse
 
@@ -134,6 +135,9 @@ def _at(f: list[str], i: int) -> str:
 
 
 # ---- music → bars
+SLASH = "\x00/"                     # a p at the start of a bar: a [/] (the stop is "/", written [N.C.])
+
+
 @dataclass
 class Item:
     chord: str                      # .chs chord name, "%" (repeated bar) or "/" (no chord)
@@ -244,7 +248,7 @@ class _Reader:
                     self.bar.items[-1].cells += 1
                     self.bar.items[-1].slashes += 1
                 else:
-                    self.add(Item("%"))
+                    self.add(Item(SLASH))
             elif c == " ":
                 if self.bar.items:
                     self.bar.items[-1].cells += 1
@@ -392,7 +396,7 @@ def _durations(bar: Bar) -> list[str]:
     items = bar.items
     names = []
     for it in items:
-        text = it.chord
+        text = {"/": "N.C.", SLASH: "/"}.get(it.chord, it.chord)     # format v2: the stop, the slash (SPEC §2.4)
         words = [n for n in it.notes if n == "fermata"]
         ann = [n for n in it.notes if n != "fermata"]
         names.append((text, words, ann))
@@ -554,7 +558,7 @@ def to_chs(tune: Tune, literal: bool = False) -> Conversion:
     if key.endswith("-"):
         key = key[:-1] + "m"
     head = [f"# iReal Pro: {tune.title}" + (f" (playlist {tune.playlist})" if tune.playlist else ""),
-            "{format: v1}", f"{{title: {_escape(tune.title)}}}"]
+            f"{{format: v{CURRENT}}}", f"{{title: {_escape(tune.title)}}}"]
     if tune.style:
         head.append(f"{{subtitle: {_escape(tune.style)}}}")
     if tune.composer:

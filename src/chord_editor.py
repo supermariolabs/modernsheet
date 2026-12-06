@@ -12,13 +12,14 @@ import flet as ft
 import flet.canvas as cv
 
 from modernsheet import chords_edit as ce
+from modernsheet import report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
 from modernsheet.fonts import registry
 from modernsheet.i18n import tr
 from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
-from note_editor import (GLYPHS, PAGE_ROWS, SCALE, Pager, editor_actions, experimental_badge, paged_layout,
+from note_editor import (GLYPHS, PAGE_ROWS, SCALE, Live, Pager, editor_actions, experimental_badge, paged_layout,
                          palette_layout, show_clear, text_field, tool, tool_group)
 
 SELECT = "#1E6FD9"
@@ -36,8 +37,9 @@ def split_name(name: str) -> tuple[str, str, str]:
 class ChordDialog:
     """One editing session of a section's chords. `await run()` returns the new section text, or None."""
 
-    def __init__(self, page: ft.Page, section: ce.Section, opts: dict, bar: int = 0):
+    def __init__(self, page: ft.Page, section: ce.Section, opts: dict, bar: int = 0, host=None):
         self.page = page
+        self.host = host                          # the visual editor of a section (visual_editor.py), or None
         self.ed = ce.Editor(section, bar)
         self.opts = opts
         self.names = opts.get("note_names", "letters")
@@ -89,11 +91,19 @@ class ChordDialog:
         for c in (self.sheet, self.overlay):
             c.height = h
         self.sheet_box.height = h + 2
+        self.draw_overlay()
+
+    def draw_overlay(self):
+        """Over the drawn sheet (self.hits): bars that cannot be changed or are too long, the current chord, the
+        caret; then the status line and the fields."""
+        sec = self.ed.sec
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
         for b, (x, y, w, hh) in bars.items():
             line, j = sec.bars[b] if b < len(sec.bars) else (0, -1)
             row = sec.rows.get(line)
+            if row is None and self.host is not None:
+                continue                        # in the visual editor, bars of notes are edited as notes
             locked = row is None or j < 0 or row.kind == "locked"
             if locked or self.ed.fill(b):
                 shapes.append(cv.Rect(x, y - 6, w, hh + 12, border_radius=4, paint=ft.Paint(
@@ -165,6 +175,9 @@ class ChordDialog:
             action()
         except ce.Locked as err:
             self.message = tr("ced.locked", what=str(err))
+        except Exception as err:               # noqa: BLE001 — an editing bug: said, remembered, the dialog stays usable
+            report.remember(err)
+            self.message = tr("ved.action_failed", err=f"{type(err).__name__}: {err}")
         self.refresh()
 
     # ---- chord names from the palette
@@ -186,13 +199,26 @@ class ChordDialog:
             self.ed.set_name((base if root[1:] == acc else base + acc) + q + bass)
 
     def new_chord(self, letter: str):
-        """A new chord on this root, then the name field to type the rest (m7, /E…), confirmed with Enter."""
+        """A root (button or key A–G) acts on what is chosen (SPEC §8.2): a chord gets this root, keeping its quality,
+        bass and duration; a symbol or a stop ([_] [/] [%] N.C.) becomes a chord on it. With nothing chosen, or in a
+        format-1 song (which has no [_] to make room with), a new chord after the cursor, then the name field to
+        type the rest (m7, /E…), confirmed with Enter."""
+        it = self.ed.current()
+        if it and it.chord.name in ("%", "_", "/", "N.C."):     # a symbol or a stop: the root takes its place
+            self.do(lambda: self.ed.set_name(letter))
+            return
+        if it and self.ed.sec.version >= 2:                      # a chord: a new root, the rest as it was
+            root, quality, bass = split_name(it.chord.name)
+            self.do(lambda: self.ed.set_name(letter + quality + bass if root else letter))
+            return
         self.do(lambda: self.ed.insert(letter))
-        if self.ed.current():
+        if self.ed.current() and self.host is None:     # alone: the name field (the visual editor has none)
+            field = self.name
+
             async def focus():
-                await self.name.focus()
-                self.name.selection = ft.TextSelection(base_offset=len(self.name.value or ""),
-                                                       extent_offset=len(self.name.value or ""))
+                await field.focus()
+                field.selection = ft.TextSelection(base_offset=len(field.value or ""),
+                                                   extent_offset=len(field.value or ""))
                 self.page.update()
             self.page.run_task(focus)
 
@@ -231,6 +257,9 @@ class ChordDialog:
         if len(up) == 1 and up in "ABCDEFG" and not e.shift:
             self.new_chord(up)
             return True
+        if k in (" ", "Space") and self.ed.sec.version >= 2:     # room for a new chord: a [_], chosen
+            self.do(lambda: ed.insert("_"))
+            return True
         acts = {"Arrow Left": ed.left, "Arrow Right": ed.right, "Home": ed.home, "End": ed.end,
                 "Page Up": lambda: self.turn(-1), "Page Down": lambda: self.turn(1),
             "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar,
@@ -245,56 +274,108 @@ class ChordDialog:
 
     # ---- the dialog
     def palette(self) -> ft.Control:
-        ed = self.ed
-        do = lambda action: (lambda e: self.do(action))           # noqa: E731
+        """The chord palette: Edit, Chord, Quality, Duration, Marks. In the visual editor of a section it is also the
+        palette of a chord over a note (SPEC §8.2): there every button acts on that chord (the host's nc_… methods),
+        and those that have no sense on a note are disabled (row_only); on a symbol chosen the ones that change a
+        chord's name are (name_only)."""
+        ed = Live(self)
+        host = self.host
+
+        def act(chord_fn, note_fn=None):
+            """A button: on a chord of a row, chord_fn (in self.do); on the chord over a note, note_fn."""
+            def handler(e):
+                if host is not None and host.on_note_chord():
+                    if note_fn is not None:
+                        host.do(note_fn)
+                else:
+                    self.do(chord_fn)
+            return handler
+        self.row_only, self.name_only = [], []
+
+        def row(c):
+            self.row_only.append(c)
+            return c
+
+        def named(c):
+            self.name_only.append(c)
+            return c
         wide = 48 if self.names == "italian" else 40
-        roots = [tool(tr("ced.k_root", k=n), lambda e, n=n: self.new_chord(n), text=note_name(n, self.names),
-                      width=wide, bold=True) for n in "CDEFGAB"]
-        quals = [tool(tr("ced.k_quality"), do(lambda q=q: self.with_quality(q)), text=q or tr("ced.major"))
-                 for q in QUALITIES]
+
+        def root_handler(n):
+            def handler(e):
+                if host is not None and host.on_note_chord():
+                    host.do(lambda: host.nc_root(n))
+                else:
+                    self.new_chord(n)
+            return handler
+        roots = [tool(tr("ced.k_root", k=n), root_handler(n), text=note_name(n, self.names), width=wide, bold=True)
+                 for n in "CDEFGAB"]
+        quals = [named(tool(tr("ced.k_quality"), act(lambda q=q: self.with_quality(q),
+                                                     (lambda q=q: host.nc_quality(q)) if host else None),
+                            text=q or tr("ced.major"))) for q in QUALITIES]
         durs = []
         for d in DURATIONS:
             if d is None:
-                b = tool(tr("ced.k_auto"), do(lambda: ed.set_duration(None)), icon="metronome", label=tr("ced.auto"))
+                b = tool(tr("ced.k_auto"), act(lambda: ed.set_duration(None)), icon="metronome", label=tr("ced.auto"))
             else:
-                b = tool(tr("ced.k_dur", k=d), do(lambda d=d: ed.set_duration(d)), width=44,
+                b = tool(tr("ced.k_dur", k=d), act(lambda d=d: ed.set_duration(d)), width=44,
                          text=d.replace("0.5", "½").replace(".5", "½"))
-            self.dur_buttons[d] = b
+            self.dur_buttons[d] = row(b)
             durs.append(b)
         mark_look = {"optional": dict(text="( )"), "push": dict(text="‹", text_size=22), "tie": dict(text="⌒", text_size=18),
-                     "strokes": dict(glyph="\uE101"), "fermata": dict(glyph=GLYPHS["fermata"]),
+                     "strokes": dict(text=",,", bold=True), "fermata": dict(glyph=GLYPHS["fermata"]),
                      "diamond": dict(glyph="\uE0DD")}
+        # the beat symbols (SPEC §2.4): [_] [/] [%] in format v2; in a v1 song [/] is the stop and only [%] is there
+        v2 = self.ed.sec.version >= 2
+        symbols = [tool(tr("ced.k_space"), act(lambda: ed.insert("_")), text="_", bold=True, width=40)] if v2 else []
+        symbols += [tool(tr("ced.k_slash"), act(lambda: ed.insert("/")), glyph="\uE101", width=40)] if v2 else []
+        symbols += [tool(tr("ced.repeat_chord"), act(lambda: ed.insert("%")), text="%", bold=True, width=40)]
+        symbols += [tool(tr("ced.stop"), act(lambda: ed.insert(self.ed.sec.stop)), text="N.C.", width=52)]
+        if v2:
+            mark_look.pop("strokes")             # strokes are gone in v2: a [/] for each beat
         marks = []
+        on_notes = {"optional", "fermata", "diamond"}     # the marks a chord over a note may have
         for m, look in mark_look.items():
             # symbol only (the name is in the tooltip): the marks and the bars share one row
-            b = tool(tr(f"ced.{m}") + " · " + tr(f"ced.{m}_tip"), do(lambda m=m: ed.toggle(m)), width=44, **look)
-            self.mark_buttons[m] = b
+            b = tool(tr(f"ced.{m}") + " · " + tr(f"ced.{m}_tip"),
+                     act(lambda m=m: ed.toggle(m), (lambda m=m: host.nc_toggle(m)) if host and m in on_notes else None),
+                     width=44, **look)
+            self.mark_buttons[m] = b if m in on_notes else row(b)
             marks.append(b)
+        note_ed = (lambda: host.notes.ed) if host else None
         groups = [
+            # Edit first, as in the note palette (the same buttons in the same order, then the rows' own)
+            tool_group(tr("ned.g_edit"), [
+                tool(tr("ned.k_left"), act(ed.left, host.notes_left if host else None), icon="arrow-left", width=40),
+                tool(tr("ned.k_right"), act(ed.right, host.notes_right if host else None), icon="arrow-right",
+                     width=40),
+                tool(tr("ced.k_delete"), act(ed.backspace, (lambda: host.nc_set(None)) if host else None),
+                     icon="delete", width=40),
+                tool(tr("ned.k_add_bar"), act(ed.add_bar, (lambda: note_ed().add_bar()) if host else None),
+                     icon="plus", label=tr("ned.bar")),
+                tool(tr("ned.del_bar_tip"), act(ed.delete_bar, (lambda: note_ed().delete_bar()) if host else None),
+                     icon="minus", label=tr("ned.bar")),
+                row(tool(tr("ced.copy_bar_tip"), act(lambda: ed.add_bar(copy_current=True)), icon="copy-plus",
+                         label=tr("ced.copy_bar"))),
+                row(tool(tr("ced.repeat_start"), act(ed.repeat_start), text="|:", bold=True, width=40)),
+                row(tool(tr("ced.repeat_end"), act(ed.repeat_end), text=":|", bold=True, width=40)),
+                row(tool(tr("ced.double_bar"), act(ed.double_bar), glyph=GLYPHS["double_bar"], width=40))]),
             tool_group(tr("ced.g_chord"), roots + [
-                tool(tr("ced.sharp"), do(lambda: self.accidental("#")), glyph=GLYPHS["sharp"], width=40),
-                tool(tr("ced.flat"), do(lambda: self.accidental("b")), glyph=GLYPHS["flat"], width=40),
-                tool(tr("ced.stop"), do(lambda: ed.insert("/")), text="/", bold=True, width=40),
-                tool(tr("ced.repeat_chord"), do(lambda: ed.insert("%")), glyph="\uE500", width=40)]),
-            tool_group(tr("ced.g_duration"), durs),
+                named(tool(tr("ced.sharp"), act(lambda: self.accidental("#"),
+                                                (lambda: host.nc_accidental("#")) if host else None),
+                           glyph=GLYPHS["sharp"], width=40)),
+                named(tool(tr("ced.flat"), act(lambda: self.accidental("b"),
+                                               (lambda: host.nc_accidental("b")) if host else None),
+                           glyph=GLYPHS["flat"], width=40)),
+                *[row(s) for s in symbols]]),
             tool_group(tr("ced.g_quality"), quals),
+            tool_group(tr("ced.g_duration"), durs),
             tool_group(tr("ced.g_marks"), marks),
-            tool_group(tr("ced.g_bars"), [
-                tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40),
-                tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40),
-                tool(tr("ced.k_delete"), do(ed.backspace), icon="delete", width=40),
-                tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar")),
-                tool(tr("ced.copy_bar_tip"), do(lambda: ed.add_bar(copy_current=True)), icon="copy-plus",
-                     label=tr("ced.copy_bar")),
-                tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")),
-                tool(tr("ced.repeat_start"), do(ed.repeat_start), text="|:", bold=True, width=40),
-                tool(tr("ced.repeat_end"), do(ed.repeat_end), text=":|", bold=True, width=40),
-                tool(tr("ced.double_bar"), do(ed.double_bar), glyph=GLYPHS["double_bar"], width=40)]),
         ]
         fields = ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
             self.name, self.note, self.lyric,
             ft.Text(tr("ced.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, width=260)])
-        return palette_layout(groups, fields)
+        return palette_layout(groups, fields if self.host is None else None)
 
     async def run(self) -> str | None:
         self.fut = asyncio.get_running_loop().create_future()

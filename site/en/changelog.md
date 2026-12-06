@@ -12,6 +12,35 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.68.0 — December 7, 2026 {#v0.68.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.68.0) · apps for macOS, Windows, Linux and Android
+
+**Editing on the sheet**
+- One **visual editor for the section**: tap a chord to edit the chords, a note for the notes, a chord over a note for
+  that chord; shared undo and *Apply* ([guide](/en/guide/#editing-on-the-sheet-experimental)).
+- One **chord palette**, the same on chord rows and over notes, with *Edit* first as in the note palette: the buttons
+  that make no sense there are off.
+- A root changes the chosen chord (keeping quality and bass); **Space** adds an empty slot to turn into a chord, and on
+  notes moves to the next note with an empty chord to fill.
+- The arrow keys move only the selection on the sheet; with a note chosen you can turn the page.
+- *Syllable* and *Annotation* fields with a ✓ button besides Enter; annotations on the chords over notes too.
+- If an action fails the window stays usable: *Cancel* always closes it and the song is left untouched.
+
+**Format** ([format](/en/format/#format-versions))
+- **Format v2**: in place of a chord the symbols `[_]` (space), `[/]` (rhythm slash) and `[%]`, with their duration
+  like a chord; the stop is written `[N.C.]`. v1 songs read as before and *Upgrade the format* converts them keeping the
+  rhythm.
+- `{link: URL}`: a reference link for the song, a button in the app and clickable in the PDF
+  ([header](/en/format/#header)).
+- New example *Accordi e note*: chord symbols and melody in the same section.
+
+**Library**
+- Card view with a **full grid**: a letter can start mid-row and every row shows its letter.
+- **A–Z index** on the right, in cards and list: tap a letter to jump to where its songs start
+  ([guide](/en/guide/#the-library)).
+- The ⋮ menu of the last card is no longer against the edge.
+
 ## 0.67.1 — December 5, 2026 {#v0.67.1}
 
 [GitHub release]({{repo}}/releases/tag/v0.67.1) · apps for macOS, Windows, Linux and Android

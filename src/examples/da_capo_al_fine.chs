@@ -1,5 +1,5 @@
 # Brano originale che mostra Fine, D.C. al Fine e le righe di testo {text}
-{format: v1}
+{format: v2}
 {title: Da capo al Fine}
 {subtitle: valzer}
 {artist: Modern Sheet .chs}

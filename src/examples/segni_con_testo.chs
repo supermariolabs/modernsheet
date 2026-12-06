@@ -1,5 +1,5 @@
 # Brano originale con testo cantato e segni di navigazione: Segno, To Coda, D.S. al Coda, Coda
-{format: v1}
+{format: v2}
 {title: Segni con testo}
 {subtitle: D.S. al Coda con il testo}
 {artist: Modern Sheet .chs}
@@ -23,5 +23,5 @@
 
 {start_of_coda: Coda}
 {coda}
-| [Dm7]resta la | [G7]luna | [C]sopra di | [C]noi [/] |
+| [Dm7]resta la | [G7]luna | [C]sopra di | [C]noi [N.C.] |
 {end_of_coda}

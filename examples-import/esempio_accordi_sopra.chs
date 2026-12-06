@@ -1,4 +1,4 @@
-{format: v1}
+{format: v2}
 {view: lyrics}
 {title: La strada del mercato}
 {capo: 2}

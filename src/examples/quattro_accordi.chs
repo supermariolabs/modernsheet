@@ -1,5 +1,5 @@
 # Test di leggibilità: 4 accordi in una battuta (1 per movimento)
-{format: v1}
+{format: v2}
 {title: Test — 4 accordi per battuta}
 {subtitle: Leggibilità con 4 battute per riga (default)}
 {tags: test}
@@ -8,7 +8,7 @@
 {tempo: 120}
 
 {start_of_verse: Triadi}
-| [C] [Am] [F] [G] | [C] [Am] [F] [G] | [F] [G] [Em] [Am] | [Dm] [G] [C] [/] |
+| [C] [Am] [F] [G] | [C] [Am] [F] [G] | [F] [G] [Em] [Am] | [Dm] [G] [C] [N.C.] |
 {end_of_verse}
 
 {start_of_verse: Settime}
@@ -20,9 +20,9 @@
 {end_of_verse}
 
 {start_of_verse: Con testo}
-| [C]sil- [Am]la- [F]ba [G]per | [C]o- [Am]gni [F]mo- [G]vi- | [F]men- [G]to [Em]del [Am]la | [Dm]bat- [G]tu- [C]ta [/] |
+| [C]sil- [Am]la- [F]ba [G]per | [C]o- [Am]gni [F]mo- [G]vi- | [F]men- [G]to [Em]del [Am]la | [Dm]bat- [G]tu- [C]ta [N.C.] |
 {end_of_verse}
 
 {start_of_verse: Misto}
-| [Cmaj7] | [Am7] [D7] | [Dm7] [G7] [Em7] [A7] | [Dm7] [G7] [Cmaj7] [/] |
+| [Cmaj7] | [Am7] [D7] | [Dm7] [G7] [Em7] [A7] | [Dm7] [G7] [Cmaj7] [N.C.] |
 {end_of_verse}

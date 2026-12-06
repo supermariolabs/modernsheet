@@ -166,6 +166,7 @@ _PLAIN = [
     ("tempo", "tempo: ‹›}"),
     ("capo", "capo: ‹›}"),
     ("tags", "tags: ‹›}"),
+    ("link", "link: ‹https://›}"),
     ("start_of_midi", "start_of_midi}\n‹channel 1›\nprogram 1\n{end_of_midi}"),
     None,                                          # the start_of_… sections go here
     ("br", "br}‹›"),

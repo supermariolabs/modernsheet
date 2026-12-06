@@ -1,7 +1,7 @@
 # Brano originale che mostra i segni ritmici dentro le parentesi dell'accordo:
 #   [<C] anticipo di un ottavo, [<<C] di un sedicesimo, [C~] legatura all'accordo seguente,
-#   [C,,,] barre ritmiche (una per virgola), [C fermata] corona, [C diamond] o [C <>] rombo
-{format: v1}
+#   [/] una barra al posto di un accordo (un movimento, come un accordo), [C fermata] corona, [C diamond] o [C <>] rombo
+{format: v2}
 {title: Segni ritmici}
 {subtitle: anticipi, legature, barre, corona, rombo}
 {artist: Modern Sheet .chs}
@@ -12,7 +12,7 @@
 
 {start_of_intro: Intro}
 {text: Barre ritmiche: un colpo per movimento.}
-| [D,,,] | [G,,,] | [D,] [A7,] | [D,,,] |
+| [D] [/] [/] [/] | [G] [/] [/] [/] | [D] [/] [A7] [/] | [D] [/] [/] [/] |
 {end_of_intro}
 
 {start_of_verse: Strofa}

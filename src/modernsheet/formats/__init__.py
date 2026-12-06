@@ -21,11 +21,13 @@ from pathlib import Path
 from typing import Callable
 
 from ..model import Song
-from . import v1
+from . import v1, v2
 
-CURRENT = 1                                       # newest format this software reads and writes
-PARSERS: dict[int, Callable[..., Song]] = {1: v1.parse}
-UPGRADES: dict[int, Callable[[str], str]] = {}    # n -> function: format-n text -> format-(n+1) text
+CURRENT = 2                                       # newest format this software reads and writes
+PARSERS: dict[int, Callable[..., Song]] = {1: v1.parse, 2: v2.parse}
+UPGRADES: dict[int, Callable[[str], str]] = {    # n -> function: format-n text -> format-(n+1) text
+    1: v2.from_v1,                                # [/] → [N.C.], strokes → [/] (SPEC §2.14)
+}
 
 FORMAT_LINE_RE = re.compile(r"^\{\s*format\s*:\s*([^}]*)\}\s*$", re.IGNORECASE)
 VALUE_RE = re.compile(r"v?(\d+)", re.IGNORECASE)

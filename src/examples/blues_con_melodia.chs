@@ -1,6 +1,6 @@
 # Esempio con zone notate: le battute dentro {musicxml: …} vengono lette da file MusicXML
 # (note, accordi e testo) e scritte sul pentagramma; il resto del brano resta in sigle.
-{format: v1}
+{format: v2}
 {title: Blues del lunedì}
 {subtitle: con intro e tema scritti}
 {artist: Esempio .chs + MusicXML}
@@ -47,5 +47,5 @@
 {start_of_outro: Coda}
 # solo le ultime 2 battute del riff (misure 3-4), poi lo stop
 {musicxml: blues_intro_riff.musicxml | 3-4}
-| [F7#9:1] [/] |
+| [F7#9:1] [N.C.] |
 {end_of_outro}

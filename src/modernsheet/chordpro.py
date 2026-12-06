@@ -79,13 +79,13 @@ def chord(raw: str, song: _Song) -> str:
     optional = len(raw) > 2 and raw[0] == "(" and raw[-1] == ")"
     name = (raw[1:-1] if optional else raw).replace("♯", "#").replace("♭", "b")
     if NO_CHORD.match(name):
-        return "[/]"
+        return "[N.C.]"
     if CHORD.match(name):
         return f"[({name})]" if optional else f"[{name}]"
     if not raw.startswith("*"):
         song.note(f"[{raw}] is not a chord this program knows: kept as an annotation")
     text = raw.lstrip("*").replace("\\", "\\\\").replace('"', "'").strip()
-    return f'[% "{text}"]' if text else ""
+    return f'["{text}"]' if text else ""                 # an annotation alone (SPEC §2.4b), over no chord
 
 
 def music(line: str, song: _Song) -> str:

@@ -1,6 +1,6 @@
 # Brano originale che mostra gli accordi opzionali, stampati tra parentesi:
 #   [(C)] oppure [C?]; si combinano con durate e segni ritmici, e si traspongono come gli altri
-{format: v1}
+{format: v2}
 {title: Accordi opzionali}
 {subtitle: tra parentesi}
 {artist: Modern Sheet .chs}

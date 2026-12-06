@@ -19,7 +19,7 @@ Scarica l'app per macOS, Windows (anche dal Microsoft Store), Linux o Android da
 La cartella viola **Esempi** contiene i brani di esempio dell'app, sempre aggiornati: sono un buon modo per vedere tutte le funzioni. Puoi aprirli e modificarli guardando l'anteprima; sono in sola lettura, quindi *Salva* ne fa **una copia nella libreria**. Se non ti servono, nascondili dalle impostazioni. I tuoi brani vanno accanto, in cartelle a piacere.
 
 - **Card** con titolo, artista, tonalità, metro, BPM, tag, nome del file e date di creazione e modifica. Con l'icona a destra si passa alla vista a **elenco**.
-- **Ordinamento** per titolo, artista, tonalità, BPM, ultima modifica o data di creazione, crescente o decrescente, dal pulsante accanto alla ricerca. Per titolo e artista i brani sono **raggruppati per lettera** (A, B, C…).
+- **Ordinamento** per titolo, artista, tonalità, BPM, ultima modifica o data di creazione, crescente o decrescente, dal pulsante accanto alla ricerca. Per titolo e artista i brani sono **raggruppati per lettera** (A, B, C…); a destra c'è l'**indice A–Z**: tocca una lettera per andare dove cominciano i suoi brani (se non ce ne sono, alla lettera successiva).
 - **Cartelle**: *Nuova cartella* in basso a destra; il menu **⋮** di una cartella permette di **rinominarla** (i riferimenti ai MusicXML vengono aggiornati) o di **eliminarla**.
 - **Menu ⋮ dei brani**: *Aggiungi a una setlist*, *Rinomina* (titolo e nome del file), *Sposta* in un'altra cartella, *Elimina*. Le setlist si aggiornano da sole.
 - **Brani con lo stesso titolo**: il dato che li distingue (data di modifica, di creazione o nome del file) è in arancione, e il più recente viene prima.
@@ -43,6 +43,7 @@ La ricerca guarda in tutta la libreria, sottocartelle comprese, senza distinguer
 Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con la trasposizione in alto e il pulsante **Aspetto**, che apre le altre opzioni.
 
 - **Trasposizione** – / +: cambia sigle e armature.
+- Se il brano ha dei **link di riferimento** (`{link: …}`, per esempio il video da cui l'hai imparato), in alto accanto ad *Aspetto* c'è un pulsante per ciascuno: toccandolo si apre nel browser. Con `$pdf` il link compare anche nel PDF, cliccabile ([formato](/it/formato/)).
 - **Aspetto** ha tre schede.
     - **Pagina**. *Vista*: **Spartito** o **Testo** (le parole con gli accordi sopra, senza pentagramma; vale per il brano aperto. Un brano con `{view: lyrics}` si apre così e nella libreria ha la fascia **verde**). *Stile*: **Fake Book** o **Clean**. *Font*: per il Fake Book **A mano** o **Jazz** (tratto da pennarello), per il Clean **Moderno**, **Classico** (da partitura stampata) o **Leggibile** (il più facile da leggere, anche da lontano); quello per tutti i brani si sceglie nelle Impostazioni. *Colonne* (solo nella vista Testo): **Una** o **Due**, con il testo che scorre nella colonna sinistra e poi nella destra; un brano può chiederle con `{columns: 2}`. *Battute*: **Griglia** (tutte uguali) o **Riempi** (un brano o una sezione possono fissarne una nel sorgente con `{bar_width}`). *Pagine*: **Normale**; **Una pagina**, che riduce tutto in proporzione per farci stare il brano (i più lunghi diventano piccoli); **2 affiancate**, fogli orizzontali con due pagine (un brano di 4 pagine diventa 2 fogli), comodi su un tablet in orizzontale. Vale anche per il PDF.
     - **Accordi e note**. *Accordi* (solo nella vista Testo): **Mostra** o **Nascondi**, per chi canta: restano le parole, le annotazioni (come *piano*) e i box delle sezioni. *Sigle*: **Standard** o **Jazz**. *Nomi*: **C D E** o **Do Re Mi** (accordi e tonalità; il sorgente resta con le lettere). *Sezioni*: **Un colore** o **Per tipo**. *Notazione*: **Pentagramma**, **Tablatura** o **Entrambi**.
@@ -84,7 +85,9 @@ L'app scrive da sola nel file le date `{created}` e `{modified}`.
 
 Accordi e note si possono modificare anche **direttamente sullo spartito**, con il mouse, il touch e la tastiera, senza scrivere la sintassi. Non ci sono nella **vista Testo** (`{view: lyrics}`, o scelta in *Aspetto*), che non ha battute da modificare: torna alla vista *Spartito* per usarle. Le due finestre hanno l'etichetta *sperimentale*: sono nuove e possono ancora avere errori o cambiare. Quello che fai nella finestra diventa testo nel brano solo quando premi **Applica**, e si annulla con un passo (⌘Z / Ctrl+Z); **Annulla** chiude senza toccare niente e, se avevi cambiato qualcosa, prima chiede conferma.
 
-In tutte e due:
+Con il cursore dentro una sezione compare il pulsante **Modifica visuale** sopra il testo (o ⌘⇧A / Ctrl+Shift+A): si apre **una sola finestra** con la sezione intera. **Tocca un accordo** (o una battuta di accordi) e sotto compare la palette degli accordi; **tocca una nota** di un blocco `{start_of_notes}` e la palette diventa quella delle note; **tocca un accordo scritto sopra le note** (come in *Inno alla gioia*) e la palette degli accordi, la stessa delle righe di accordi, agisce sull'accordo di quella nota (i pulsanti che lì non servono, come le durate e i simboli, sono spenti): radice, ♯ ♭, qualità, ⌫ per toglierlo, e i campi del nome e dell'**annotazione** (Esc torna alle note). Sulle note **Spazio** va alla nota seguente con il suo accordo da scegliere: una cornice vuota che una radice riempie. Se il cursore era dentro un blocco di note, la finestra si apre già sulle note. *Annulla*, *Ripristina* e *Applica* valgono per tutta la sezione, accordi e note insieme. Sotto la palette ci sono sempre gli stessi due campi, **Sillaba** e **Annotazione**, per l'accordo o la nota scelti; gli accordi si scelgono con la palette. Sopra una nota senza accordo c'è un **riquadro vuoto**: toccandolo si passa all'accordo di quella nota, come toccando un accordo. Un blocco di note fuori da ogni sezione ha ancora il suo pulsante **Note** (⌘⇧N / Ctrl+Shift+N).
+
+In tutta la finestra:
 
 - lo spartito è in grande, a **pagine di 8 battute** (2 righe da 4), con *‹ Pagina 1 di 3 ›* sotto (o Pag↑ / Pag↓); la pagina segue il cursore;
 - in alto a destra **Annulla** e **Ripristina** ↶ ↷ (anche ⌘Z e ⌘⇧Z / Ctrl+Y) per le modifiche fatte nella finestra;
@@ -93,20 +96,20 @@ In tutte e due:
 
 ### Accordi
 
-Con il cursore dentro una sezione compare il pulsante **Accordi** sopra il testo (o ⌘⇧A / Ctrl+Shift+A): si apre la sezione, con il testo cantato.
+Toccando un accordo, o una battuta di accordi, sotto c'è la palette degli accordi.
 
 ![L'editor degli accordi: la strofa del brano demo, con l'accordo Dm7 scelto e la palette sotto](/assets/img/app-chords-editor-it.jpg){ .shot }
 
-- `A`–`G` (o i pulsanti delle note) aggiunge un accordo dopo il cursore; scrivi il resto del nome nel campo *Accordo* (`m7`, `7b9`, `/E`) e premi Invio;
-- i pulsanti delle **qualità** (`m`, `7`, `maj7`, `m7b5`, `sus4`…) cambiano l'accordo scelto lasciando radice e basso; ♯ e ♭ alterano la radice; `/` è lo stop, `%` "nessun accordo nuovo";
+- `A`–`G` (o i pulsanti delle note) **cambiano l'accordo scelto**: prende la nuova radice e tiene qualità e basso (con D7 scelto, G dà G7); uno spazio o un simbolo scelto diventa un accordo. Per **aggiungere** un accordo premi prima **Spazio** (il pulsante `_` o la barra spaziatrice): compare un movimento vuoto già scelto, e la radice lo trasforma in accordo. Il resto del nome si scrive nel campo *Accordo* (`m7`, `7b9`, `/E`) con il pulsante verde **✓** (o Invio); nei brani nel vecchio formato v1 la radice aggiunge ancora un accordo dopo il cursore;
+- i pulsanti delle **qualità** (`m`, `7`, `maj7`, `m7b5`, `sus4`…) cambiano l'accordo scelto lasciando radice e basso; ♯ e ♭ alterano la radice; i **simboli** accanto alle radici prendono il posto di un accordo con la durata scelta: `/` una barra, `%` una ripetizione, `_` uno spazio non stampato (C, barra, barra, G è *C / / G*); con un simbolo scelto una radice lo sostituisce con l'accordo; **N.C.** è lo stop;
 - **durata** in movimenti: *Auto* (la battuta si divide in parti uguali), ½, 1, 1½, 2, 3, 4, o i tasti `1`–`9` (`0` = auto);
-- i **segni**: opzionale, anticipo, legatura, barre ritmiche, corona, rombo; nei campi l'**annotazione** e il **testo** cantato;
+- i **segni**: opzionale, anticipo, legatura, corona, rombo; nei campi l'**annotazione** e il **testo** cantato;
 - **+ Battuta**, **Duplica**, **− Battuta**, e `|:` `:|` `||` sulla battuta del cursore; Invio aggiunge una battuta;
 - cancellando un accordo il suo testo resta nella battuta. Si riscrivono solo le righe che modifichi: commenti, direttive e il resto della sezione restano com'erano. Le battute grigie (note, MusicXML, righe speciali) si modificano come testo.
 
 ### Note
 
-Con il cursore dentro un blocco di note (`{start_of_notes}`) compare invece il pulsante **Note** (o ⌘⇧N / Ctrl+Shift+N).
+Toccando una nota di un blocco `{start_of_notes}`, sotto c'è la palette delle note.
 
 ![L'editor delle note: un riff sul pentagramma, con un gruppo irregolare in corso (tre note tinte di viola, «3» sopra)](/assets/img/app-notes-editor-it.jpg){ .shot }
 

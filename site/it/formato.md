@@ -25,7 +25,7 @@ Un brano è un file di testo UTF-8 con estensione `.chs`. Contiene **direttive**
 ## Un esempio
 
 ```{ .chs .render }
-{format: v1}
+{format: v2}
 {title: Il mio brano}
 {artist: Io}
 {key: G}
@@ -49,7 +49,7 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 
 | Direttiva | Esempio | Note |
 |---|---|---|
-| `format` | `{format: v1}` | Versione del formato, come prima direttiva. Se manca vale v1. |
+| `format` | `{format: v2}` | Versione del formato, come prima direttiva (oggi v2). Se manca vale v1. |
 | `title`, `subtitle` | `{title: Amazing Grace}` | Titolo (in alto a sinistra) e sottotitolo. |
 | `artist`, `composer` | `{artist: Traditional}` | Mostrati sotto il titolo. |
 | `key` | `{key: F#m}` | Tonalità: `C D E F G A B`, con `#` o `b`, e `m` per il minore (`Bb`, `Ebm`). Prima della musica è la tonalità del brano (senza, il brano si legge in Do e ha un warning; le importazioni scrivono quella rilevata dagli accordi); dopo le prime battute è un **cambio di tonalità**. |
@@ -65,6 +65,7 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `chords` | `{chords: hide}` | Vista Testo senza accordi, con le parole e le annotazioni: per chi canta |
 | `columns` | `{columns: 2}` | Vista Testo in due colonne: il testo scorre nella colonna sinistra e poi nella destra |
 | `key_check` | `{key_check: off}` | Niente controllo della tonalità nell'editor: nell'intestazione per tutto il brano, prima di una riga per la discordanza che comincia lì (la scrive la ✕ della discordanza) |
+| `link` | `{link: https://youtu.be/… \| Versione live $pdf}` | Un link di riferimento del brano (un video, una registrazione): nell'app è un pulsante sopra lo spartito che lo apre nel browser; con un nome dopo `\|` mostra quello al posto dell'indirizzo; con `$pdf` compare anche nel PDF, sotto il titolo, cliccabile. Se ne possono mettere più d'uno |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | Dimensioni di questo brano, in percentuale (50%–200%): pentagramma e note, sigle, testo, annotazioni e righe `{text}`. Valgono sopra le impostazioni dell'app; nell'app le scrive *Aspetto › Salva nel brano*. |
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colori dei box delle sezioni. Vedi [Colori delle sezioni](#colori-delle-sezioni). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Pentagramma e/o tablatura per le battute con le note. Vedi [Tablatura](#tablatura-per-chitarra). |
@@ -162,7 +163,7 @@ In `section_colors` la chiave può essere l'**etichetta** di una sezione (`Ritor
 - `[Am7]` un accordo: radice (`A`–`G` con `#` o `b`), qualità libera (`m`, `maj7`, `m7b5`, `7#9`, `sus4`, `dim7`, `6/9`…) e basso facoltativo dopo `/` (`[C/E]`). Nello spartito `b` e `#` diventano ♭ e ♯, e le scritture equivalenti si vedono tutte allo stesso modo: `Maj7`, `M7`, `Δ` come `maj7`; `-`, `min` come `m`; `ø` come `m7b5`; `°` come `dim`; `+` come `aug` (o tutte nei simboli jazz Δ – ø ° +, con l'opzione *Simboli jazz*).
 - `[C:2]` dura 2 note del **denominatore del metro**: 2 quarti in 4/4 e 3/4, 2 ottavi in 6/8 e 7/8, 2 minime in 2/2 (`[C:3] [G:3]` divide a metà una battuta di 6/8). La durata minima è mezza unità (`[G:1.5]`, `[D:0.5]`).
 - In una battuta, gli accordi senza durata si dividono il tempo che resta in parti uguali, arrotondate a mezza unità; l'ultimo prende il resto. In 4/4: `| [C] [G] |` = 2 + 2; `| [C] [G] [D] |` = 1,5 + 1,5 + 1; `| [C:3] [G] [D] |` = 3 + 0,5 + 0,5.
-- `[/]` è uno **stop** (silenzio fino all'accordo seguente; anche con durata: `[/:2]`); `[%]` dice esplicitamente "nessun accordo nuovo".
+- Al posto di un accordo si possono scrivere tre **simboli**, con la loro durata come un accordo: `[/]` stampa una **barra**, `[%]` un **segno di ripetizione**, `[_]` **niente** (un movimento vuoto, che nell'editor visuale si sceglie e si sostituisce con un accordo). In tutti e tre l'accordo di prima continua: `| [C] [/] [/] [G] |` è *C / / G*, con il G sul quarto movimento; `[C:1] [_:1]` si stampa come `[C:2]`. Una battuta vuota o fatta di un solo `[%]` mostra il grande segno di ripetizione. **`[N.C.]`** è lo stop: nessun accordo, silenzio fino al seguente (anche con durata: `[N.C.:2]`).
 - Una battuta **senza accordi** (`| |` o solo testo) continua l'accordo precedente e si vede come **%**.
 - Il **testo** dopo un accordo è quello cantato su quell'accordo; il testo prima del primo accordo di una battuta va con il primo accordo.
 
@@ -178,7 +179,7 @@ In `section_colors` la chiave può essere l'**etichetta** di una sezione (`Ritor
 | `[(C)]` o `[C?]` | accordo **opzionale**, tra parentesi |
 | `[<C]` / `[<<C]` | **anticipo** di un ottavo / di un sedicesimo |
 | `[C~]` | **legatura** all'accordo seguente (anche sulla riga dopo) |
-| `[C,,,]` | **barre ritmiche**, una per virgola, distribuite sulla durata |
+| `[C] [/] [/] [/]` | **barre**: un movimento ciascuna, come un accordo (nel formato v1 si scriveva `[C,,,]`) |
 | `[C fermata]` | **corona** |
 | `[C diamond]` o `[C <>]` | **rombo**: accordo tenuto, lasciar suonare |
 | `[A "1°"]` | **annotazione** sopra l'accordo, evidenziata in giallo; `[% "ripeti"]` su una battuta ripetuta, `["---"]` un'annotazione da sola (anche nel testo cantato) |
@@ -397,5 +398,5 @@ L'app non si ferma mai su un errore: mostra lo spartito con quello che riesce a 
 
 ## Versioni del formato
 
-`{format: v1}` dichiara la versione. Le aggiunte arrivano nella versione corrente senza cambiare il significato dei file esistenti; se un giorno la sintassi cambiasse in modo incompatibile, l'app saprà ancora leggere i file v1 e offrirà di aggiornarli.
+`{format: v2}` dichiara la versione. Le aggiunte arrivano nella versione corrente senza cambiare il significato dei file esistenti; quando la sintassi cambia in modo incompatibile, l'app legge ancora i file vecchi e offre di aggiornarli. È successo con la **v2**: nella v1 `[/]` era lo stop (ora `[N.C.]`) e `[C,,,]` disegnava tre colpi nell'accordo (ora `[C] [/] [/] [/]`). I brani v1 si leggono come prima; *Aggiorna il formato*, sopra l'editor, li converte mantenendo il ritmo.
 

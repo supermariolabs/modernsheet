@@ -12,6 +12,35 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.68.0 — 7 dicembre 2026 {#v0.68.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.68.0) · app per macOS, Windows, Linux e Android
+
+**Modificare sullo spartito**
+- Un solo **editor visuale per la sezione**: tocca un accordo per modificare gli accordi, una nota per le note, un
+  accordo sopra una nota per quell'accordo; annulla e *Applica* comuni ([guida](/it/guida/#modificare-sullo-spartito-sperimentale)).
+- Una sola **palette degli accordi**, uguale sulle righe di accordi e sopra le note, con *Modifica* per primo come nella
+  palette delle note: i pulsanti che lì non servono sono spenti.
+- Una radice cambia l'accordo scelto (tiene qualità e basso); **Spazio** aggiunge un posto vuoto da trasformare in
+  accordo, sulle note va alla nota seguente con un accordo vuoto da riempire.
+- Le frecce muovono solo la selezione sullo spartito; con una nota scelta si cambia pagina.
+- Campi *Sillaba* e *Annotazione* con un pulsante ✓ oltre a Invio; annotazioni anche sugli accordi delle note.
+- Se un'azione va in errore la finestra resta usabile: *Annulla* la chiude sempre e il brano non viene toccato.
+
+**Formato** ([formato](/it/formato/#versioni-del-formato))
+- **Formato v2**: al posto di un accordo i simboli `[_]` (spazio), `[/]` (barra ritmica) e `[%]`, con la loro durata
+  come un accordo; lo stop si scrive `[N.C.]`. I brani v1 si leggono come prima e *Aggiorna il formato* li converte
+  mantenendo il ritmo.
+- `{link: URL}`: un link di riferimento del brano, pulsante nell'app e cliccabile nel PDF
+  ([intestazione](/it/formato/#intestazione)).
+- Nuovo esempio *Accordi e note*: sigle e melodia nella stessa sezione.
+
+**Libreria**
+- Vista a card con la **griglia piena**: una lettera comincia anche a metà riga e ogni riga riporta la sua lettera.
+- **Indice A–Z** a destra, in card e in elenco: tocca una lettera per andare dove cominciano i suoi brani
+  ([guida](/it/guida/#la-libreria)).
+- Il menu ⋮ dell'ultima card non è più attaccato al bordo.
+
 ## 0.67.1 — 5 dicembre 2026 {#v0.67.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.67.1) · app per macOS, Windows, Linux e Android

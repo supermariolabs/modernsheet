@@ -1,0 +1,89 @@
+"""Parser for the .chs format, version 2 ({format: v2}) → Song model.
+
+Format 2 is format 1 (formats/v1.py) with the beat symbols of SPEC §2.4, written in place of a chord and taking
+beats as a chord does: [_] a beat with no chord (not printed, but a place of its own in the visual editor),
+[/] a slash, [%] a repeat sign; the stop (no chord) is written [N.C.]. What changes meaning (so a new format):
+in format 1 [/] was the stop, and commas in a chord ([C,,,]) were rhythm strokes, which format 2 does not have
+(a [/] per beat says the same). UPGRADES[1] (formats/__init__.py) rewrites a format-1 source as format 2."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from . import v1
+from ..model import Song
+
+
+class Parser(v1.Parser):
+    SYMBOLS = ("_", "/", "%")
+    STOP = "N.C."
+    STROKES = False
+
+
+def parse(text: str, transpose: int = 0, base_dir: Path | str | None = None,
+          files: dict[Path, str] | None = None) -> Song:
+    """base_dir: folder used to resolve {musicxml: …} paths (usually the .chs file's folder)."""
+    return Parser(text, transpose, Path(base_dir) if base_dir else None, files).parse()
+
+
+TOKEN = v1.re.compile(r"\[([^\]\n]*)\]")
+# inside a chord token: anticipations, an optional "(", the name, then ")" "?" ":dur" "~" "," in any order, the rest
+INSIDE = v1.re.compile(r'^(?P<pre><{0,2}\(?)(?P<name>[^\s:()~,?"<]*)(?P<post>[)?:\d.~,]*)(?P<rest>.*)$', v1.re.S)
+
+
+def from_v1(text: str) -> str:
+    """A format-1 source rewritten for format 2 (UPGRADES[1]): the stop [/] becomes [N.C.]; a chord with rhythm
+    strokes, [C,,], becomes the chord and a [/] for each stroke, sharing the beats format 1 gave the chord
+    ([C:1] [/:1] [/:1] in a bar where the C lasted 3), so the bar keeps its rhythm. Comments, notes and MIDI
+    blocks are left as they are; so is everything else."""
+    song = v1.parse(text)
+    by_line: dict[int, list] = {}                 # source line -> the events written there, in order
+    for sec in song.sections:
+        if sec.is_ref:
+            continue
+        for b in sec.bars:
+            if b.notation is None:
+                by_line.setdefault(b.line, []).extend(
+                    (e, b.den) for e in b.events if e.chord is not None or e.symbol)
+    out, block = [], None
+    for n, raw in enumerate(text.split("\n"), 1):
+        s = raw.strip().lower().replace(" ", "")
+        if block or s.startswith("#"):
+            out.append(raw)
+            block = None if block and s.startswith(f"{{end_of_{block}") else block
+            continue
+        if s.startswith("{start_of_notes") or s.startswith("{start_of_midi"):
+            block = "notes" if "notes" in s else "midi"
+            out.append(raw)
+            continue
+        events = iter(by_line.get(n, []))
+        line = v1.escape_line(raw)
+
+        def rewrite(m) -> str:
+            inside = m.group(1)
+            ev = next(events, None)
+            p = INSIDE.match(inside.strip())
+            if not p:
+                return m.group(0)
+            pre, name, post, rest = p.group("pre"), p.group("name"), p.group("post"), p.group("rest")
+            if name == "/":
+                return "[" + pre + "N.C." + post + rest + "]"
+            strokes = post.count(",")
+            if not strokes or ev is None or not ev[0].dur:
+                return m.group(0)
+            event, den = ev
+            unit = 4 / den                             # quarters in a written beat
+            beats = event.dur / unit                   # the chord's beats in format 1
+            share = max(0.5, int(beats / (strokes + 1) * 2 + 1e-9) / 2)
+            first = beats - share * strokes
+            post = post.replace(",", "")
+            post = v1.re.sub(r":[\d.]+", "", post)
+            chord = "[" + pre + name + post + f":{first:g}" + rest + "]"
+            return chord + "\x00" + "".join(f" [/:{share:g}]" for _ in range(strokes)) + "\x00"
+        line = TOKEN.sub(rewrite, line)
+
+        def after_words(m) -> str:                     # the chord's lyrics stay with it: the slashes go after them
+            slashes, words = m.group(1), m.group(2)
+            return words.rstrip() + slashes + words[len(words.rstrip()):] if words.strip() else slashes + words
+        line = v1.re.sub(r"\x00(.*?)\x00([^\[|\x00]*)", after_words, line)
+        out.append("".join("\\" + v1._UNESC[c] if c in v1._UNESC else c for c in line))
+    return "\n".join(out)

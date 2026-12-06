@@ -19,7 +19,7 @@ Download the app for macOS, Windows (also from the Microsoft Store), Linux or An
 The purple **Examples** folder holds the app's example songs, always up to date: a good way to see every feature. You can open and edit them while watching the preview; they are read only, so *Save* makes **a copy in the library**. If you do not need them, hide them in the settings. Your songs go next to it, in folders of your choice.
 
 - **Cards** with title, artist, key, time, BPM, tags, file name and creation and modification dates. The icon on the right switches to the **list** view.
-- **Sorting** by title, artist, key, BPM, last modified or date created, ascending or descending, from the button next to the search. By title and artist the songs are **grouped by letter** (A, B, C…).
+- **Sorting** by title, artist, key, BPM, last modified or date created, ascending or descending, from the button next to the search. By title and artist the songs are **grouped by letter** (A, B, C…); an **A–Z index** sits on the right: tap a letter to jump to where its songs start (if it has none, to the next letter).
 - **The songs' ⋮ menu**: *Add to a setlist*, *Rename* (title and file name), *Move* to another folder, *Delete*. The setlists follow by themselves. A folder's ⋮ menu also **deletes** it.
 - **Folders**: *New folder* at the bottom right; the **⋮** menu of a folder **renames** it (references to MusicXML files are updated).
 - **Songs with the same title**: the detail that tells them apart (modification date, creation date or file name) is in orange, and the most recent comes first.
@@ -43,6 +43,7 @@ Search looks through the whole library, subfolders included, ignoring case and a
 Tapping a card opens the song in **view mode**: just the sheet, with transposition above it and the **Appearance** button, which opens the other options.
 
 - **Transpose** – / +: changes chords and key signatures.
+- If the song has **reference links** (`{link: …}`, say the video you learnt it from), there is a button for each at the top beside *Appearance*: a tap opens it in the browser. With `$pdf` the link is in the PDF too, clickable ([format](/en/format/)).
 - **Appearance** has three tabs.
     - **Page**. *View*: **Lead sheet** or **Lyrics** (the words with the chords above, without a staff; for the open song. A song with `{view: lyrics}` opens like this and has a **green** band in the library). *Style*: **Fake Book** or **Clean**. *Font*: for the Fake Book **Handwritten** or **Jazz** (a marker stroke), for the Clean **Modern**, **Classic** (a printed score) or **Legible** (the easiest to read, even from afar); the one for every song is chosen in the Settings. *Columns* (in the Lyrics view only): **One** or **Two**, with the words running down the left column and then the right one; a song can ask for them with `{columns: 2}`. *Bars*: **Grid** (all equal) or **Fill** (a song or a section can set one in the source with `{bar_width}`). *Pages*: **Normal**; **One page**, which shrinks everything in proportion to fit the song (longer ones get small); **2 side by side**, landscape sheets with two pages (a 4-page song becomes 2 sheets), handy on a tablet held sideways. It applies to the PDF too.
     - **Chords and notes**. *Chords* (in the Lyrics view only): **Show** or **Hide**, for singers: the words remain, with the annotations (such as *piano*) and the section boxes. *Symbols*: **Standard** or **Jazz**. *Names*: **C D E** or **Do Re Mi** (chords and keys; the source keeps the letters). *Sections*: **One colour** or **By type**. *Notation*: **Staff**, **Tab** or **Both**.
@@ -84,7 +85,9 @@ The app writes the `{created}` and `{modified}` dates into the file by itself.
 
 Chords and notes can also be changed **right on the sheet**, with mouse, touch and keyboard, without writing the syntax. They are not there in the **lyrics view** (`{view: lyrics}`, or chosen in *Appearance*), which has no bars to edit: switch back to the *Lead sheet* view to use them. Both dialogs are labelled *experimental*: they are new and may still have bugs or change. What you do in the dialog becomes text in the song only when you press **Apply**, and it is undone in one step (⌘Z / Ctrl+Z); **Cancel** closes without touching anything and, if you had changed something, asks first.
 
-In both:
+With the caret inside a section the **Visual edit** button appears above the text (or ⌘⇧A / Ctrl+Shift+A): it opens **one window** with the whole section. **Tap a chord** (or a bar of chords) and the chord palette is below; **tap a note** of a `{start_of_notes}` block and the palette becomes the note one; **tap a chord written over the notes** and the chord palette, the same as on the rows of chords, acts on that note's chord (the buttons that make no sense there, like durations and symbols, are off): root, ♯ ♭, quality, ⌫ to remove it, and the name and **annotation** fields (Esc goes back to the notes). On the notes **Space** goes to the next note with its chord to choose: an empty frame a root fills. If the caret was in a notes block, the window opens on the notes. *Undo*, *Redo* and *Apply* work on the whole section, chords and notes together. Under the palette there are always the same two fields, **Syllable** and **Annotation**, for the chord or note chosen; chords are chosen with the palette. Over a note without a chord there is an **empty frame**: a tap on it goes to that note's chord, as a tap on a chord does. A notes block outside any section still has its own **Notes** button (⌘⇧N / Ctrl+Shift+N).
+
+In the whole window:
 
 - the sheet is large, in **pages of 8 bars** (2 rows of 4), with *‹ Page 1 of 3 ›* under it (or Page Up / Page Down); the page follows the cursor;
 - at the top right **Undo** and **Redo** ↶ ↷ (also ⌘Z and ⌘⇧Z / Ctrl+Y) for the changes made in the dialog;
@@ -93,20 +96,20 @@ In both:
 
 ### Chords
 
-With the caret inside a section the **Chords** button appears above the text (or ⌘⇧A / Ctrl+Shift+A): it opens the section, lyrics included.
+Tap a chord, or a bar of chords, and the chord palette is below.
 
 ![The chord editor: the verse of the demo song, with the Dm7 chord picked and the palette below](/assets/img/app-chords-editor-en.jpg){ .shot }
 
-- `A`–`G` (or the note buttons) adds a chord after the cursor; type the rest of the name in the *Chord* field (`m7`, `7b9`, `/E`) and press Enter;
-- the **quality** buttons (`m`, `7`, `maj7`, `m7b5`, `sus4`…) change the chosen chord keeping root and bass; ♯ and ♭ alter the root; `/` is the stop, `%` "no new chord";
+- `A`–`G` (or the note buttons) **change the chosen chord**: it takes the new root and keeps quality and bass (with D7 chosen, G gives G7); a space or a symbol chosen becomes a chord. To **add** a chord press **Space** first (the `_` button or the space bar): an empty beat appears, already chosen, and the root turns it into a chord. The rest of the name goes in the *Chord* field (`m7`, `7b9`, `/E`) with the green **✓** (or Enter); in songs in the old format v1 a root still adds a chord after the cursor;
+- the **quality** buttons (`m`, `7`, `maj7`, `m7b5`, `sus4`…) change the chosen chord keeping root and bass; ♯ and ♭ alter the root; the **symbols** beside the roots take the place of a chord with the chosen duration: `/` a slash, `%` a repeat, `_` a space that is not printed (C, slash, slash, G is *C / / G*); with a symbol chosen a root replaces it with the chord; **N.C.** is the stop;
 - **duration** in beats: *Auto* (the bar is shared evenly), ½, 1, 1½, 2, 3, 4, or the keys `1`–`9` (`0` = auto);
-- the **marks**: optional, push, tie, rhythm slashes, fermata, diamond; in the fields the **annotation** and the **lyrics**;
+- the **marks**: optional, push, tie, fermata, diamond; in the fields the **annotation** and the **lyrics**;
 - **+ Bar**, **Duplicate**, **− Bar**, and `|:` `:|` `||` on the cursor's bar; Enter adds a bar;
 - deleting a chord keeps its lyrics in the bar. Only the rows you change are rewritten: comments, directives and the rest of the section stay as they were. Grey bars (notes, MusicXML, special rows) are edited as text.
 
 ### Notes
 
-With the caret inside a notes block (`{start_of_notes}`) the **Notes** button appears instead (or ⌘⇧N / Ctrl+Shift+N).
+Tap a note of a `{start_of_notes}` block, and the note palette is below.
 
 ![The note editor: a riff on the staff, with an irregular group being written (three notes tinted purple, "3" above)](/assets/img/app-notes-editor-en.jpg){ .shot }
 

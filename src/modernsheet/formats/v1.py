@@ -45,7 +45,7 @@ LOOK_CHOICES = {"theme": ("realbook", "clean"), "chord_symbols": ("text", "jazz"
                 "page_fit": ("none", "one", "two"), "chords": ("show", "hide"),
                 "font": ("hand", "brush", "sans", "engraved", "legible")}            # fonts.THEME_FONTS
 # directives that describe the whole song: they belong in the header, before the first section
-SONG_ONLY = {"title", "subtitle", "artist", "composer", "tempo", "capo", "row_spacing", "label_colors",
+SONG_ONLY = {"title", "subtitle", "artist", "composer", "tempo", "capo", "row_spacing", "label_colors", "link",
              "section_colors", "tuning", "view", "columns", *LOOK_CHOICES, *SIZE_KEYS}
 HALF = 0.5
 START_MARKS = ("segno", "coda")                  # signs at the start of the next bar
@@ -275,6 +275,11 @@ class Parser:
         return Bar(self.num, self.den, self.key, line=self.lineno)
 
     CHORD_WORDS = {"fermata": "fermata", "diamond": "diamond", "<>": "diamond", "~": "tie", "tie": "tie"}
+    # the beat symbols written in place of a chord (SPEC §2.4), and how a stop (no chord) is written; format 2
+    # (formats/v2.py) has [_] [/] [%] and [N.C.]; here [/] is the stop and [%] the only symbol
+    SYMBOLS = ("%",)
+    STOP = "/"
+    STROKES = True                                 # [C,,,]: rhythm strokes in the chord (removed in format 2)
 
     def event(self, raw: str) -> Event:
         """A chord token's inside: [<<(Name):dur~,,, fermata diamond "note"] → Event with its marks."""
@@ -307,11 +312,17 @@ class Parser:
             optional, name = True, strip_tail(name[:-1])
         if len(name) > 2 and name.startswith("(") and name.endswith(")") and name.count("(") == name.count(")"):
             optional, name = True, strip_tail(name[1:-1]).removesuffix("?")
+        symbol = name if name in self.SYMBOLS else ""
         if not name and note:
-            name = "%"                             # ["text"]: an annotation alone, no new chord (as [% "text"])
-        chord, d = self.chord(name + colon + dur)
+            symbol = "_"                           # ["text"]: an annotation alone, over a beat with no chord
+        strokes = tail.count(",")
+        if strokes and not self.STROKES:
+            self.warn(f"'{head}': rhythm strokes (commas) are gone since format v2: write [/] for each beat")
+            strokes = 0
+        chord, d = self.chord(("%" if symbol == "_" and not name else name) + colon + dur)
         e = Event(chord, dur=d, optional=optional, push=min(push, 2), tie="~" in tail or "tie" in marks,
-                  strokes=tail.count(","), fermata="fermata" in marks, diamond="diamond" in marks, note=note)
+                  strokes=strokes, fermata="fermata" in marks, diamond="diamond" in marks, note=note,
+                  symbol=symbol, written=d)
         self.read_events.append(dataclasses.replace(e))
         return e
 
@@ -333,11 +344,13 @@ class Parser:
                 d = d * 4 / self.den
             except ValueError:
                 self.warn(f"invalid duration '{dur}'")
-        if name not in ("/", "%") and not CHORD_RE.match(name):
+        if name in self.SYMBOLS or name == "%":
+            return None, d                        # a beat symbol: no new chord (Event.symbol says which)
+        if name == self.STOP:
+            return "/", d                         # a stop (no chord), "/" in the model whatever the format writes
+        if not CHORD_RE.match(name):
             self.warn(f"unrecognised chord '{name}'")
-        if name == "%":
-            name = None
-        return transpose_chord(name, self.transpose, self.key) if name else None, d
+        return transpose_chord(name, self.transpose, self.key), d
 
     # -- directives ------------------------------------------------------------
     def directive(self, body: str) -> None:
@@ -515,11 +528,25 @@ class Parser:
                 self.record_bars(self.section.bars[n:])
         elif name == "format":
             pass                          # format: read by formats.detect() before parsing
+        elif name == "link":              # a reference: {link: URL | label $pdf} (SPEC §2.2)
+            self.link(value)
         elif name == "key_check":         # read by the editor (keyfind.check, SPEC §8.2e): nothing on the sheet
             if value.strip().lower() != "off":
                 self.warn(f"{{key_check}}: '{value}' (only off)")
         else:
             self.warn(f"unknown directive '{name}'")
+
+    def link(self, value: str) -> None:
+        text, pdf = value, False
+        m = re.search(r"(?:^|\s)\$pdf\s*$", text)
+        if m:
+            text, pdf = text[:m.start()], True
+        url, _, label = text.partition("|")
+        url, label = url.strip(), " ".join(label.split())
+        if not re.match(r"https?://\S+$", url, re.I):
+            self.warn(f"{{link}}: '{url}' is not a web address (http:// or https://)")
+            return
+        self.song.links.append(Link(unescape(url), unescape(label), pdf))
 
     def end_mark(self, name: str, value: str, bar: Bar | None) -> None:
         """{to_coda}, {fine}, {dc: …}, {ds: …} go at the end of `bar` (the bar they are written in, or

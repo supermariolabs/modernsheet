@@ -555,3 +555,16 @@ def test_library_key_as_the_parser_reads_it(tmp_path):
     path = tmp_path / "accept.chs"
     path.write_text(keyfind.accept(lyrics)[0])
     assert library.read_info(path).key == "E"
+
+
+def test_index_target_goes_to_the_next_letter_there_is():
+    """The A–Z index of the cards: a letter without songs goes to the next group shown (Z→A when descending),
+    past the last one to the last; "#" is always last."""
+    from modernsheet.library import index_target
+    present = ["A", "D", "M", "#"]
+    assert index_target(present, "A") == "A"
+    assert index_target(present, "B") == "D"
+    assert index_target(present, "N") == "#"
+    assert index_target(["A", "D"], "Z") == "D"
+    assert index_target(["M", "D", "A"], "K", descending=True) == "D"
+    assert index_target([], "A") is None

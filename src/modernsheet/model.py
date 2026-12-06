@@ -46,6 +46,10 @@ class Event:
     fermata: bool = False
     diamond: bool = False      # let ring: diamond after the chord
     note: str = ""             # annotation: [A "1°"] → small text over the chord
+    symbol: str = ""           # a beat symbol in place of a chord (SPEC §2.4): "_" a beat with no chord, not printed;
+                               # "/" a slash; "%" a repeat sign. "" for chords and for lyrics before the first chord
+    written: float | None = None   # the duration written (:n), in quarters: a [%:1] at the end of a short bar fills
+                                   # it (dur) but shows one slash
 
 
 @dataclass
@@ -123,6 +127,18 @@ class Section:
 
 
 @dataclass
+class Link:
+    """{link: URL | label $pdf}: a reference for the song (a recording, a video…), SPEC §2.2."""
+    url: str
+    label: str = ""            # shown in place of the URL
+    pdf: bool = False          # also in the PDF's header (clickable); always in the app
+
+    @property
+    def text(self) -> str:
+        return self.label or self.url
+
+
+@dataclass
 class Song:
     meta: dict = field(default_factory=dict)
     sections: list[Section] = field(default_factory=list)
@@ -131,6 +147,7 @@ class Song:
     tags: list[str] = field(default_factory=list)   # {tags: a, b}: lowercase, no duplicates
     midi: list = field(default_factory=list)        # {start_of_midi} … : midi.Step list, sent when the song opens
     key_written: bool = False  # the song's key comes from a {key} before the music (meta["key"] is C otherwise)
+    links: list[Link] = field(default_factory=list)   # {link: …} lines, in order
 
     @property
     def bars(self) -> list[Bar]:

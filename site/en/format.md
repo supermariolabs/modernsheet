@@ -25,7 +25,7 @@ A song is a UTF-8 text file with the `.chs` extension. It holds **directives** i
 ## An example
 
 ```{ .chs .render }
-{format: v1}
+{format: v2}
 {title: My song}
 {artist: Me}
 {key: G}
@@ -49,7 +49,7 @@ The directives at the top of the file, before the first section, describe the so
 
 | Directive | Example | Notes |
 |---|---|---|
-| `format` | `{format: v1}` | Format version, as the first directive. Without it: v1. |
+| `format` | `{format: v2}` | Format version, as the first directive (now v2). Without it: v1. |
 | `title`, `subtitle` | `{title: Amazing Grace}` | Title (top left) and subtitle. |
 | `artist`, `composer` | `{artist: Traditional}` | Shown under the title. |
 | `key` | `{key: F#m}` | Key: `C D E F G A B`, with `#` or `b`, and `m` for minor (`Bb`, `Ebm`). Before the music it is the song's key (without one the song is read in C and has a warning; imports write the key found from the chords); after the first bars it is a **key change**. |
@@ -65,6 +65,7 @@ The directives at the top of the file, before the first section, describe the so
 | `chords` | `{chords: hide}` | Lyrics view without chords, with the words and the annotations: for singers |
 | `columns` | `{columns: 2}` | Lyrics view in two columns: the words run down the left column, then the right one |
 | `key_check` | `{key_check: off}` | No key check in the editor: in the header for the whole song, before a row for the disagreement starting there (the ✕ of the disagreement writes it) |
+| `link` | `{link: https://youtu.be/… \| Live version $pdf}` | A reference link for the song (a video, a recording): in the app a button over the sheet opens it in the browser; with a name after `\|` it shows that instead of the address; with `$pdf` it is in the PDF too, under the title, clickable. More than one is fine |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | This song's sizes, as a percentage (50%–200%): staff and notes, chord symbols, lyrics, annotations and `{text}` lines. They win over the app's settings; in the app *Appearance › Save in the song* writes them. |
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colours of the section boxes. See [Section colours](#section-colours). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Staff and/or tablature for bars with notes. See [Tablature](#guitar-tablature). |
@@ -162,7 +163,7 @@ In `section_colors` a key can be a section's **label** (`Chorus`), its **kind** 
 - `[Am7]` a chord: root (`A`–`G` with `#` or `b`), free quality (`m`, `maj7`, `m7b5`, `7#9`, `sus4`, `dim7`, `6/9`…) and an optional bass after `/` (`[C/E]`). On the sheet `b` and `#` become ♭ and ♯, and equivalent spellings all look the same: `Maj7`, `M7`, `Δ` as `maj7`; `-`, `min` as `m`; `ø` as `m7b5`; `°` as `dim`; `+` as `aug` (or all as the jazz symbols Δ – ø ° +, with the *Jazz symbols* option).
 - `[C:2]` lasts 2 notes of the time signature's **denominator**: 2 quarters in 4/4 and 3/4, 2 eighths in 6/8 and 7/8, 2 halves in 2/2 (`[C:3] [G:3]` splits a 6/8 bar in half). The shortest is half a unit (`[G:1.5]`, `[D:0.5]`).
 - In a bar, chords without a duration share the remaining time equally, rounded to half a unit; the last one takes the rest. In 4/4: `| [C] [G] |` = 2 + 2; `| [C] [G] [D] |` = 1.5 + 1.5 + 1; `| [C:3] [G] [D] |` = 3 + 0.5 + 0.5.
-- `[/]` is a **stop** (silence until the next chord; also with a duration: `[/:2]`); `[%]` says explicitly "no new chord".
+- In place of a chord you can write three **symbols**, which take their duration as a chord does: `[/]` prints a **slash**, `[%]` a **repeat sign**, `[_]` **nothing** (an empty beat, which the visual editor lets you pick and replace with a chord). With all three the previous chord goes on: `| [C] [/] [/] [G] |` is *C / / G*, with the G on beat 4; `[C:1] [_:1]` prints as `[C:2]`. An empty bar, or one with a single `[%]`, shows the big repeat sign. **`[N.C.]`** is the stop: no chord, silence until the next one (also with a duration: `[N.C.:2]`).
 - A bar **without chords** (`| |` or lyrics only) carries the previous chord on and shows as **%**.
 - The **lyrics** after a chord are sung on that chord; lyrics before the first chord of a bar go with that first chord.
 
@@ -178,7 +179,7 @@ In `section_colors` a key can be a section's **label** (`Chorus`), its **kind** 
 | `[(C)]` or `[C?]` | **optional** chord, in parentheses |
 | `[<C]` / `[<<C]` | **push**, an eighth / a sixteenth early |
 | `[C~]` | **tie** to the next chord (also onto the next row) |
-| `[C,,,]` | **rhythm slashes**, one per comma, spread over the duration |
+| `[C] [/] [/] [/]` | **slashes**: a beat each, as a chord (in format v1 this was `[C,,,]`) |
 | `[C fermata]` | **fermata** |
 | `[C diamond]` or `[C <>]` | **diamond**: held chord, let ring |
 | `[A "1st"]` | **annotation** above the chord, highlighted in yellow; `[% "repeat"]` on a repeated bar, `["---"]` an annotation on its own (also in sung lyrics) |
@@ -397,5 +398,5 @@ The app never stops on an error: it shows the sheet with what it can read and, u
 
 ## Format versions
 
-`{format: v1}` declares the version. Additions land in the current version without changing the meaning of existing files; should the syntax ever change incompatibly, the app will still read v1 files and offer to upgrade them.
+`{format: v2}` declares the version. Additions land in the current version without changing the meaning of existing files; when the syntax changes incompatibly, the app still reads older files and offers to upgrade them. That happened with **v2**: in v1 `[/]` was the stop (now `[N.C.]`) and `[C,,,]` drew three strokes in the chord (now `[C] [/] [/] [/]`). v1 songs read as before; *Upgrade the format*, above the editor, converts them keeping the rhythm.
 

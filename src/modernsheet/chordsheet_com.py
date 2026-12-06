@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import keyfind
-from .formats import CURRENT, parse
+from .formats import CURRENT, parse, upgrade
 from .i18n import tr
 from .library import new_song_path
 from .theory import CHORD_RE, PITCH, spelling_for
@@ -64,7 +64,7 @@ QUOTE_RE = re.compile("\x00(\\d+)\x00")
 
 def chord_token(ch: str, dur: str, mk: dict) -> str:
     """[<<(Name):dur~,, fermata diamond "note"] (SPEC §2.4b)."""
-    name = f"({ch})" if mk.get("optional") and ch not in ("/", "%") else ch
+    name = f"({ch})" if mk.get("optional") and ch not in ("/", "%", FREE) else ch
     words = "".join(f" {w}" for w in ("fermata", "diamond") if mk.get(w))
     if mk.get("note"):
         words += ' "' + mk["note"].replace('"', "'") + '"'
@@ -87,6 +87,9 @@ class _Bar:
     time: str | None = None
     marks: list = field(default_factory=list)      # signs at the start: "segno", "coda"
     end_marks: list = field(default_factory=list)  # at the end: ("to_coda" | "fine" | "dc" | "ds", text)
+
+
+FREE = "\u2063_"         # a free beat (*) while the text is format v1: [_] once upgraded
 
 
 @dataclass
@@ -180,8 +183,8 @@ class _Converter:
         if q:                                           # A"1°" → annotation of A
             marks["note"] = self.quotes[int(q.group(1))]
             t = t[:q.start()] + t[q.end():]
-        if t in ("*", "X") and in_glue:                 # a free beat: the chord before continues
-            return ("%", None, marks)
+        if t in ("*", "X") and in_glue:                 # a free beat: the chord before continues, [_] in v2
+            return (FREE, None, marks)
         if t in ("N.C.", "NC", "N.C", "n.c."):
             return ("/", None, marks)
         m = re.fullmatch(r"r(1|2|4|8)", t)
@@ -443,7 +446,7 @@ class _Converter:
         m = self.meta
         num, den = (m.get("time") or "4/4").replace(":", "/").split("/")
         beats = int(num)                    # a bar in notes of the denominator, the unit of :n
-        out = ["# Importato da Chord Sheet Maker (chordsheet.com)", f"{{format: v{CURRENT}}}"]
+        out = ["# Importato da Chord Sheet Maker (chordsheet.com)", "{format: v1}"]     # then upgraded (convert)
         for k in ("title", "subtitle", "artist", "key", "tempo", "capo"):
             if m.get(k):
                 out.append(f"{{{k}: {m[k]}}}")
@@ -510,7 +513,10 @@ def convert(text: str, *, title: str = "", artist: str = "", key: str = "", temp
     """chordsheet.com text → Conversion(chs, notes). Keyword arguments fill in metadata that
     chordsheet.com keeps in form fields (they win over header lines in the text)."""
     out = _Converter(text, dict(title=title, artist=artist, key=key, tempo=tempo, time=time, subtitle=subtitle)).run()
-    return Conversion(keyfind.add_key(out.chs), out.notes)          # a song without a key: the one its chords say
+    # written in format v1 (its stop [/] and rhythm strokes match the site's), then upgraded to the current
+    # format, which keeps the rhythm (formats.v2.from_v1); the free beats become [_]
+    chs = upgrade(out.chs)[0].replace(FREE, "_")
+    return Conversion(keyfind.add_key(chs), out.notes)          # a song without a key: the one its chords say
 
 
 # ---- one public sheet, or a source text, into the library (the app's import)

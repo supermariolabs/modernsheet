@@ -1,5 +1,5 @@
 # iReal Pro: Lunedì in Do (playlist Esempi Modern Sheet)
-{format: v1}
+{format: v2}
 {title: Lunedì in Do}
 {subtitle: Medium Swing}
 {composer: Modern Sheet}

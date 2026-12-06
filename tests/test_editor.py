@@ -1070,10 +1070,10 @@ def test_appearance_trial_goes_over_the_song():
     text = ("{title: T}\n{theme: clean}\n{chord_size: 80%}\n\n{start_of_verse}\n{notation: staff}\n{start_of_notes}\n"
             "| [C] C4 D E F |\n{end_of_notes}\n{end_of_verse}\n")
     opts = Settings().layout_options()
-    dl, _, _, (_, song_look, _) = main.App.build(text, 0, opts, None)
+    dl, _, _, (_, song_look, _, _) = main.App.build(text, 0, opts, None)
     assert song_look == {"theme": "clean", "chord_size": 80}
     fonts = {o[4] for o in dl.pages[0] if o[0] == "text"}
-    dl2, _, _, (_, look2, _) = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130,
+    dl2, _, _, (_, look2, _, _) = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130,
                                                                      "notation": "tab"})
     assert look2 == song_look                                                   # what the song says, not the trial
     assert {o[4] for o in dl2.pages[0] if o[0] == "text"} != fonts              # MS Hand again
@@ -1130,3 +1130,289 @@ def test_completion_writes_the_blocks_of_the_insert_menu():
     # a fragment after other text on its line: no spaces left behind
     new, _, _ = done(head + "{start_of_verse: A}\n| [C] | {start_of_n", "start_of_notes")
     assert "| [C] |\n" in new
+
+
+def test_visual_editor_switches_between_chords_and_notes():
+    """The visual editor of a section (visual_editor.py): a tap on a note shows the note palette on its block, a tap
+    on a chord the chord palette; changes of both are one text, undone and redone across the two; Apply gives the
+    section's text. A block entered and left unchanged is written as it was."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog, notes_blocks
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+    class Tap:
+        def __init__(self, hit):
+            self.local_position = type("P", (), {"x": hit[3] + hit[5] / 2, "y": hit[4] + hit[6] / 2})()
+
+    text = ("{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: Strofa}\n| [C] | [Am] | [F] | [G7] |\n"
+            "{start_of_notes}\n| [C]C4 E G E | [G7]D4 F G B |\n{end_of_notes}\n| [C] | [F] | [G7] | [C] |\n"
+            "{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 5)
+    sec = lines[found.start:found.end + 1]
+    assert notes_blocks(sec) == [(2, 4)]
+    d = VisualDialog(Page(), lines[:found.start], found, sec, {}, caret_line=1)
+    d.draw()
+    assert d.mode == "chords" and d.chord_palette.visible and not d.note_palette.visible
+    d.tap(Tap(next(h for h in d.all_hits if h[0] == "note")))
+    assert d.mode == "notes" and d.note_palette.visible and not d.chord_palette.visible
+    assert "\n".join(d.current_lines()) == d.original                     # entered, not changed: as written
+    d.notes.do(lambda: d.notes.ed.step(1))
+    assert len(d.undos) == 1
+    d.tap(Tap(next(h for h in d.all_hits if h[0] == "chord" and d.region(h[1])[0] == "chords" and h[1] >= 2)))
+    assert d.mode == "chords" and d.chord_palette.visible
+    d.chords.do(lambda: d.chords.ed.set_name("Dm7"))
+    now = "\n".join(d.current_lines())
+    assert "[Dm7]" in now and "[C] D E G E" in now and len(d.undos) == 2
+    d.step(d.undo)
+    assert "[Dm7]" not in "\n".join(d.current_lines())
+    d.step(d.undo)
+    assert "\n".join(d.current_lines()) == d.original and d.mode == "notes"
+    d.step(d.redo)
+    d.step(d.redo)
+    assert "\n".join(d.current_lines()) == now
+    new = "\n".join(lines[:found.start] + d.current_lines() + lines[found.end + 1:]) + "\n"
+    assert parse(new).warnings == []
+    on_block = VisualDialog(Page(), lines[:found.start], found, sec, {}, caret_line=3, block=0)
+    assert on_block.mode == "notes"                                         # opened on the notes at the caret
+    # a chord over a note of the block: its own palette, changing that note's chord
+    on_block.draw()
+    nc = [h for h in on_block.all_hits if h[0] == "notechord"]
+    assert [(h[1], h[2]) for h in nc] == [(4, 0), (5, 0)]                  # bars 5 and 6 of the section: [C] and [G7]
+    on_block.tap(Tap(nc[1]))
+    assert on_block.on_chord and on_block.chord_palette.visible and not on_block.note_palette.visible
+    assert on_block.nc_chord() == "G7"
+    on_block.do(lambda: on_block.nc_quality("m7"))
+    on_block.do(lambda: on_block.nc_root("A"))
+    assert on_block.nc_chord() == "Am7" and "[Am7]" in "\n".join(on_block.current_lines())
+    from visual_editor import chord_parts, chord_text
+    for text in ('<(C7)~ fermata "1°"', 'Am:2 "ad lib."', '"---"', "G"):
+        assert chord_text(*chord_parts(text)) == text
+    on_block.do(lambda: on_block.nc_set_note("1°"))                     # the annotation, kept by name and quality
+    on_block.do(lambda: on_block.nc_quality("7"))
+    assert on_block.nc_chord() == 'A7 "1°"' and on_block.f_note.value == "1°"
+    on_block.do(lambda: on_block.nc_set_name(""))                        # no name: the annotation alone
+    assert on_block.nc_chord() == '"1°"'
+    on_block.do(lambda: on_block.nc_set(None))
+    assert '"1°"' not in "\n".join(on_block.current_lines())
+    on_block.tap(Tap(next(h for h in on_block.all_hits if h[0] == "note" and h[1] == 4)))
+    assert not on_block.on_chord and on_block.note_palette.visible
+    # the common fields: the same three in every palette, acting on what is chosen
+    on_block.apply_lyric("la")
+    on_block.refresh()
+    assert on_block.f_lyric.value == "la" and not on_block.f_lyric.disabled
+    on_block.do(lambda: on_block.nc_set_name("Dm"))
+    on_block.do(lambda: on_block.apply_note("piano"))
+    assert '[Dm "piano"]' in "\n".join(on_block.current_lines())
+    on_block.tap(Tap(next(h for h in on_block.all_hits if h[0] == "chord")))
+    assert on_block.mode == "chords" and not on_block.f_note.disabled
+    on_block.do(lambda: on_block.apply_note("1°"))
+    on_block.do(lambda: on_block.apply_lyric("parola"))
+    now = "\n".join(on_block.current_lines())
+    assert '"1°"' in now and "parola" in now and on_block.f_note.value == "1°"
+
+
+def test_visual_editor_turns_pages_from_any_choice():
+    """Next / previous page with a note chosen (or a chord): the choice goes to the first bar of the new page, with
+    its palette, and the sheet stays there (it follows the cursor, which used to pull it back)."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+    text = (EX / "accordi_e_note.chs").read_text(encoding="utf-8")
+    lines = text.splitlines()
+    start = next(i for i, ln in enumerate(lines) if ln.startswith("{start_of_verse"))
+    found = chords_edit.find_section(text, start + 1)
+    sec = lines[found.start:found.end + 1]
+    for block in (0, None):                          # on the notes, on the chords
+        d = VisualDialog(Page(), lines[:found.start], found, sec, {}, caret_line=2, block=block)
+        d.draw()
+        assert d.rows > 2 and d.first == 0
+        d.turn(1)
+        assert d.first == 2 and d.mode == "chords"   # the third row: bars of chords
+        d.turn(-1)
+        assert d.first == 0
+        assert "\n".join(d.current_lines()) == d.original            # turning pages changes nothing
+
+
+def test_chord_editor_rhythm_slash_button():
+    """The palette's rhythm slash: C, slash, slash, G → | [C] [%] [%] [G] |, "C / / G" with the G on beat 4."""
+    from modernsheet import chords_edit as ce
+    sec = ce.Section(["{start_of_verse: A}", "| [C] |", "{end_of_verse}"], "C", 4, 4, "A")
+    ed = ce.Editor(sec, 0)
+    ed.select(0, 0)
+    for name in ("/", "/", "G"):
+        ed.insert(name)
+    text = ed.sec.text()
+    assert "| [C] [/] [/] [G] |" in text
+    song = parse("{format: v2}\n{key: C}\n{time: 4/4}\n" + text)
+    assert [(e.chord, e.start, e.symbol) for e in song.bars[0].events] == [
+        ("C", 0.0, ""), (None, 1.0, "/"), (None, 2.0, "/"), ("G", 3.0, "")]
+    assert ce.Section(["{start_of_verse: A}", "| [C] |", "{end_of_verse}"], version=1).stop == "/"     # v1
+    same = ce.Editor(ce.Section(["{start_of_verse: A}", "| [C] |", "{end_of_verse}"], "C", 4, 4, "A"), 0)
+    same.select(0, 0)
+    for name in ("C", "G"):                                  # two equal chords: each its own place
+        same.insert(name)
+    assert "| [C] [C] [G] |" in same.sec.text()
+    same.select(0, 1)
+    same.backspace()                                         # the second C goes, not the first
+    assert "| [C] [G] |" in same.sec.text()
+
+
+def test_visual_editor_root_changes_the_chosen_chord():
+    """In the chord palette a root changes the chosen chord (its quality, bass and duration stay); Space makes an
+    empty beat [_], chosen, that a root turns into a chord. In a format-1 song (no [_]) a root adds a chord."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+
+    class Key:
+        def __init__(self, key):
+            self.key, self.shift, self.meta, self.ctrl, self.alt = key, False, False, False, False
+
+    def dialog(version):
+        text = (f"{{format: v{version}}}\n{{title: X}}\n{{key: C}}\n{{time: 4/4}}\n\n{{start_of_verse: A}}\n"
+                "| [D7/F#:2] [G] |\n{end_of_verse}\n")
+        lines = text.splitlines()
+        found = chords_edit.find_section(text, 6)
+        d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1,
+                         version=version)
+        d.draw()
+        return d
+    d = dialog(2)
+    c = d.chords
+    c.ed.select(0, 0)                                          # D7/F#:2 chosen
+    c.new_chord("A")
+    assert "| [A7/F#:2] [G] |" in "\n".join(d.current_lines())
+    assert d.key(Key(" "))                                     # Space: an empty beat after it, chosen
+    assert "| [A7/F#:2] [_] [G] |" in "\n".join(d.current_lines()) and c.ed.current().chord.name == "_"
+    c.new_chord("E")
+    assert "| [A7/F#:2] [E] [G] |" in "\n".join(d.current_lines())
+    old = dialog(1)                                            # v1: a root adds a chord, as before
+    old.chords.ed.select(0, 0)
+    old.chords.new_chord("A")
+    assert "| [D7/F#:2] [A] [G] |" in "\n".join(old.current_lines())
+
+
+def test_visual_editor_space_on_the_notes():
+    """On the notes, Space goes to the next note with its chord to fill (the chord-on-note palette, an empty frame,
+    nothing written yet); a root writes the chord there."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+
+    class Key:
+        def __init__(self, key):
+            self.key, self.shift, self.meta, self.ctrl, self.alt = key, False, False, False, False
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n{start_of_notes}\n"
+            "| [C]C4 E G E | [G7]D4 F G B |\n{end_of_notes}\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 7)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1, block=0)
+    d.draw()
+    d.notes.ed.select(0, 0)                                    # the first note, with its C
+    assert d.key(Key(" "))
+    assert d.on_chord and d.chord_palette.visible and d.notes.ed.current_pos() == (0, 1) and d.nc_chord() == ""
+    assert "\n".join(d.current_lines()) == d.original          # nothing written yet
+    assert any(isinstance(s, type(d.overlay.shapes[-1])) for s in d.overlay.shapes)   # the empty frame
+    assert d.key(Key("F"))
+    assert d.nc_chord() == "F" and "[F]" in "\n".join(d.current_lines())
+    # a note without a chord shows the empty frame in the note palette too: a tap on it chooses that chord
+    d.on_chord = False
+    d.notes.ed.select(0, 2)                                    # the third note: no chord
+    d.refresh()
+    assert d.note_palette.visible and d.empty_frame is not None
+
+    class Tap:
+        def __init__(self, x, y):
+            self.local_position = type("P", (), {"x": x, "y": y})()
+    fx, fy, fw, fh = d.empty_frame
+    d.tap(Tap(fx + fw / 2, fy + fh / 2))
+    assert d.on_chord and d.chord_palette.visible and d.notes.ed.current_pos() == (0, 2)
+    d.notes.ed.select(0, 0)                                    # a note with a chord: no empty frame
+    d.refresh()
+    assert d.empty_frame is None
+
+
+def test_visual_editor_one_chord_palette():
+    """One chord palette for the chords of the rows and the chord over a note: on a note what has no sense there
+    is off (durations, symbols, bar repeats, push, tie), its marks act on the note's chord; on a symbol chosen ♯ ♭
+    and the qualities are off."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n| [C] [_] [G] |\n"
+            "{start_of_notes}\n| [C]C4 E G E |\n{end_of_notes}\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 6)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1)
+    d.draw()
+    c = d.chords
+    c.ed.select(0, 0)                                          # C: everything on
+    d.refresh()
+    assert not any(b.disabled for b in c.row_only + c.name_only)
+    c.ed.select(0, 1)                                          # the [_]: no ♯ ♭ nor qualities
+    d.refresh()
+    assert all(b.disabled for b in c.name_only) and not any(b.disabled for b in c.row_only)
+    assert d.to_notes(0, 0)
+    d.notes.ed.select(0, 0)
+    d.on_chord = True                                          # the C over the first note
+    d.refresh()
+    assert d.chord_palette.visible and all(b.disabled for b in c.row_only)
+    assert not any(b.disabled for b in c.name_only)
+    d.nc_toggle("fermata")
+    d.nc_toggle("optional")
+    assert d.nc_chord() == "(C) fermata"
+    d.nc_toggle("optional")
+    assert d.nc_chord() == "C fermata"
+    d.refresh()
+    assert c.mark_buttons["fermata"].bgcolor != c.mark_buttons["diamond"].bgcolor
+

@@ -31,6 +31,9 @@ SYMBOL_SUBS = {"♩": SMUFL["quarter"], "Δ": SMUFL["maj"], "°": SMUFL["dim"],
 SYMBOL_SCALE = {"Δ": 1.0, "°": 0.8}
 
 
+LINK_INK = (0.0, 0.36, 0.75)           # a reference link in the header: a quiet blue
+
+
 def label_text_color(bg: tuple) -> tuple:
     """White on dark boxes; near-black on light ones (e.g. orange, light green), whichever reads better."""
     def lum(c):
@@ -290,8 +293,8 @@ class Layout:
     # -- chord symbols -------------------------------------------------------------
     def chord_runs(self, chord):
         """(text, scale, rise) runs: root full size, extensions raised and smaller (realbook)."""
-        if chord == "/":
-            return [("/", 1.0, 0.0)]
+        if chord == "/":                     # a stop: no chord (a "/" on the staff is a beat slash, [%])
+            return [("N.C.", 0.8, 0.0)]
         m = CHORD_RE.match(chord)
         if not m:
             return [(pretty_chord(chord), 1.0, 0.0)]
@@ -397,6 +400,14 @@ class Layout:
             info_base = title_base
         sub = " - ".join(v for v in (m.get("subtitle"), m.get("artist") or m.get("composer")) if v)
         self.text(L, sub_base, sub, th.text, 9.5, th.grey)
+        # {link: … $pdf}: under the subtitle (in its place if there is none), one per line, clickable (SPEC §2.2)
+        y = sub_base + (12 if not sub else 0)
+        for link in (lk for lk in self.song.links if lk.pdf):
+            y -= 12
+            text = "\u2197 " + self.fit(link.text, th.text, 8.5, (R - L) * 0.6)
+            end = self.text(L, y, text, th.text, 8.5, LINK_INK)
+            self.c.linkURL(link.url, (L, y - 2.5, end, y + 8))
+            sub_base = min(sub_base, y)
         sep = "   " if th.smufl else "   ·   "
         second = [m["time"]] + ([f"♩ = {m['tempo']}"] if m.get("tempo") else [])
         if m.get("capo"):
@@ -622,6 +633,8 @@ class Layout:
         high = max([n.diatonic - 30 for n in notes] + [0])
         low = min([n.diatonic - 30 for n in notes] + [8])
         above = (self.NOTATION_ABOVE if any(e.chord for b in nbars for e in b.events) else 8)
+        if any(e.note for b in nbars for e in b.events):  # annotations of the chords on notes: a lane over them
+            above += self.NOTE_SIZE + 4
         above += max(0, high - 7) * self.SP / 2          # notes/stems over the staff push chords up
         if any(n.tuplet for n in notes):
             above += 1.2 * self.SP
@@ -1213,8 +1226,11 @@ class Layout:
         size = max(th.chord_min_size, size)
         # chord symbols and lyrics are drawn once per row (draw_row), all on the same line:
         # above the highest note of the whole row, below its lowest one
-        for e in chords:
-            self.row_chords.append((xs[e.start] - 1, e.chord, size))
+        for e in [e for e in b.events if e.chord or e.note]:
+            # the stem the chord stands over (DisplayList.hits "notechord": the visual editor edits it there);
+            # an annotation alone (["rit."]) has no chord, only its text
+            k = next((i for i, s in enumerate(stems) if abs(s["n"].start - e.start) < 1e-6), -1)
+            self.row_chords.append((xs[e.start] - 1, e.chord, size, b, k, e))
         for s in stems:
             n = s["n"]
             if n.lyric:
@@ -1760,8 +1776,13 @@ class Layout:
         # read (SPEC §4.8, "una sola linea per riga")
         if self.row_chords:
             chord_y = max(top + 10, self.row_hi + 5)
-            for cx, chord, size in self.row_chords:
-                self.draw_chord(cx, chord_y, chord, size)
+            annotated = any(e.note for *_, e in self.row_chords)
+            for cx, chord, size, b, k, e in self.row_chords:
+                end = self.draw_chord(cx, chord_y, chord, size) if chord else cx + size
+                if e.note:                     # the annotation over its chord, highlighted (SPEC §2.4b)
+                    self.annotation(cx + 1, chord_y + size * 0.95 + 2, e.note, b, e)
+                self.hit("notechord", b, k, cx - 2, chord_y - size * 0.3, end + 2,
+                         chord_y + size * 0.9 + (self.NOTE_SIZE + 4 if annotated else 0))
         lyric_y = min(top - self.STAFF_H - 14, self.row_lo - 11)
         if self.row_lyrics:
             for lx, lyr in self.row_lyrics:
@@ -1804,7 +1825,8 @@ class Layout:
         self.cur_mid = mid
         chords = [e for e in b.events if e.chord]
 
-        if not chords:                                   # chord continues: %
+        alone = len(b.events) == 1 and b.events[0].chord is None     # a bar without chords: nothing to pick
+        if alone and b.events[0].symbol in ("", "%"):     # the bar repeats (an empty bar, or a [%] filling it): %
             self.percent((ax + right) / 2, mid)
 
         # one chord size for the whole bar: the largest at which every chord fits
@@ -1817,11 +1839,13 @@ class Layout:
                 size = min(size, th.chord_size * limit / w)
         size = max(th.chord_min_size, size)
 
-        alone = len(b.events) == 1 and b.events[0].chord is None     # a bar without chords: nothing to pick
         for k, e in enumerate(b.events):
             ex = ax + e.start * cell - 1
             if not alone:
-                hw = self.event_width(e, size) if e.chord else 12
+                # a symbol's place to pick spans the beats it was written for (a [_:1] the last-event rule
+                # stretches to the end of a short bar is still one beat)
+                beats = e.written or e.dur or 4 / b.den
+                hw = self.event_width(e, size) if e.chord else (beats * cell - 4 if e.symbol else 12)
                 self.hit("chord", b, k, ex - 2, mid - size * 0.6, ex + hw + 2, mid + size * 0.6)
             if e.chord:
                 w = self.event_width(e, size)
@@ -1841,9 +1865,15 @@ class Layout:
                     self.annotation(ex, above, self.fit(e.note, th.note, self.NOTE_SIZE, max(room, 12)), b, e)
                 if e.fermata:
                     self.mark_glyph(ex + w / 2, above - 2 + (11 * self.NOTE_SIZE / Layout.NOTE_SIZE if e.note else 0), "fermata", center=True)
-            elif e.note:                                 # [% "note"]: a note on a repeated bar
-                self.annotation(ex + 2, top + (17 if self.cur_row_lyrics else 6),
-                                self.fit(e.note, th.note, self.NOTE_SIZE, bx1 - ex - 6), b, e)
+            else:
+                if not alone and e.symbol == "/":       # the beat symbols, where they start, as a chord (SPEC §2.4)
+                    self.slash(ex + 1, mid)
+                elif not alone and e.symbol == "%":
+                    self.knockout(ex - 1.5, mid - size * 0.5, self.text_width("%", th.chord, size) + 3, size * 1.05)
+                    self.text(ex, mid - size * 0.34, "%", th.chord, size, bold=th.bold_chords)
+                if e.note:                               # [% "note"]: a note on a repeated bar
+                    self.annotation(ex + 2, top + (17 if self.cur_row_lyrics else 6),
+                                    self.fit(e.note, th.note, self.NOTE_SIZE, bx1 - ex - 6), b, e)
             if e.lyric:
                 nxt = [o for o in b.events if o.start > e.start and (o.lyric or o.chord)]
                 room = (ax + nxt[0].start * cell - 1 if nxt else bx1) - ex - 4

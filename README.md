@@ -49,6 +49,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - The same engine draws the app's screen and the PDF: what you see is what you print.
 
 **The app** (Flet: macOS, Windows, Linux and Android; iPad and iPhone in beta)
+- **Reference links** in the song (`{link: …}`: a video, a recording), opened with a tap and, if you like, in the PDF too.
 - Library with cards, A–Z groups, sorting, folders (with renaming), search with `A*`, `*text*`, `#tag`, `&`, `|`.
 - **Setlists** for playing live: the order of the songs, the key of the gig, date and notes, and the next song always in view.
 - View mode, full screen with zoom, pages turned with a tap, the keyboard or a pedal.

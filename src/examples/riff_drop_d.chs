@@ -2,7 +2,7 @@
 # A inizio tablatura, al posto di "TAB", i nomi delle corde a vuoto; il Re più grave è la 6ª corda a vuoto.
 # Accordature: standard, drop D, double drop D, DADGAD, open G, open D, open E, half step down, bass,
 # bass 5, ukulele, oppure le corde a vuoto dalla più grave ({tuning: D A D G B E}).
-{format: v1}
+{format: v2}
 {title: Riff in Drop D}
 {subtitle: accordatura e tablatura}
 {artist: Esempio .chs}

@@ -3,7 +3,7 @@
 # selettore sopra lo spartito). Corda e tasto li sceglie l'app, per restare in una posizione comoda;
 # il ritmo viene dalle note (in "tab" è disegnato sotto i numeri). Con {tab_position: N} e ~N
 # (corda di una nota) si corregge la diteggiatura dove serve.
-{format: v1}
+{format: v2}
 {title: Riff per chitarra}
 {subtitle: tablatura calcolata dalle note}
 {artist: Esempio .chs}

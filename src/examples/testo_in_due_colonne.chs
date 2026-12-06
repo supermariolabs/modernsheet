@@ -1,6 +1,6 @@
 # Testo e accordi in due colonne ({columns: 2}): la vista Testo, con le parole che scorrono a sinistra e poi a destra.
 # Brano originale scritto per gli esempi di Modern Sheet.
-{format: v1}
+{format: v2}
 {view: lyrics}
 {columns: 2}
 {title: La strada del mercato}

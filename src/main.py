@@ -48,7 +48,7 @@ from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_
 from modernsheet.settings import SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
 from note_editor import NoteDialog, experimental_badge
-from chord_editor import ChordDialog
+from visual_editor import VisualDialog, notes_blocks
 from import_dialog import CHORDSHEET, IREAL, ImportDialog
 from midi_mapping import MappingDialog
 
@@ -202,6 +202,8 @@ LETTER_H = 42                 # A–Z header
 CARD_MAX_W = 300
 CARD_H = 236                  # fixed card height: the grid ratio follows the actual card width (draw_library)
 CARD_GAP = 10
+CARD_RIGHT = 16               # free room right of the card grid: the scrollbar, the ⋮ of the last card off the edge
+LIST_ROW_H = 72               # fixed height of a row of the list view (the A–Z index counts them)
 FOLDER_H = 124
 SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save
 TAB_UNSAVED = "#A9DC76"                        # the same "unsaved" mark on the dark tabs
@@ -276,6 +278,14 @@ def meta_item(icon: str | None, text: str) -> ft.Control:
     controls = [ic.icon(icon, 14, ft.Colors.BLUE_GREY_500)] if icon else []
     return ft.Row(tight=True, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                   controls=controls + [ft.Text(text, size=13)])
+
+
+def link_text(link) -> str:
+    """What a {link} button says: its label, else the site (youtube.com) and, if short, the rest of the address."""
+    if link.label:
+        return link.label[:40] + ("…" if len(link.label) > 40 else "")
+    rest = re.sub(r"^https?://(www\.)?", "", link.url, flags=re.I).rstrip("/")
+    return rest if len(rest) <= 28 else rest.split("/")[0]
 
 
 def edit_caret(old: str, new: str) -> int:
@@ -936,10 +946,15 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.lib_body = ft.Container(expand=True, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
                                      bgcolor=ft.Colors.WHITE)
         # built once: redrawing only swaps the results, so the search field keeps its focus while typing
-        self.lib_results = ft.Container(expand=True)
+        self.lib_results = ft.Container(expand=True, on_size_change=self.on_results_size, size_change_interval=100)
+        self.lib_width: float | None = None      # the real width of the results (page.width is not: window frame)
+        # the A–Z index in a column right of the results only (not over the tools above), centred in it
+        self.lib_index = ft.Container(width=22, alignment=ft.Alignment.CENTER, visible=False)
         self.lib_main = ft.Stack(expand=True, controls=[
             ft.Column(expand=True, spacing=8, horizontal_alignment=ft.CrossAxisAlignment.STRETCH,
-                      controls=[self.lib_tools, self.crumbs, ft.Divider(height=1), self.lib_results]),
+                      controls=[self.lib_tools, self.crumbs, ft.Divider(height=1),
+                                ft.Row(expand=True, spacing=4, vertical_alignment=ft.CrossAxisAlignment.STRETCH,
+                                       controls=[self.lib_results, self.lib_index])]),
             ft.Container(self.lib_actions, right=8, bottom=8)])
         self.card_layout: tuple[int, int] | None = None      # (columns, card width) the cards were built for
 
@@ -1017,10 +1032,11 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.settings.examples_told = True
             self.run(self.save_settings())
             self.draw_library()
-        return ft.Container(
-            bgcolor=EXAMPLES_BG, border_radius=8, padding=ft.Padding.only(left=14, right=6, top=6, bottom=6),
+        return ft.Container(     # a fixed height: the A–Z index counts the rows' heights (draw_letter_index)
+            bgcolor=EXAMPLES_BG, border_radius=8, padding=ft.Padding.only(left=14, right=6, top=6, bottom=6), height=56,
             content=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                ic.icon("book-open", 20, EXAMPLES_COLOR), ft.Text(tr("lib.examples_notice"), size=13, expand=True),
+                ic.icon("book-open", 20, EXAMPLES_COLOR), ft.Text(tr("lib.examples_notice"), size=13, expand=True,
+                                                                  max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                 ft.TextButton(tr("lib.examples_ok"), on_click=done)]))
 
     def on_resize(self, e=None):
@@ -1036,6 +1052,15 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.fill_visible()                   # a taller window shows more rows
             if self.settings.library_view != "cards":
                 return
+            self._resize_ticket = getattr(self, "_resize_ticket", 0) + 1
+            self.run(self.relayout_cards(self._resize_ticket))
+
+    def on_results_size(self, e):
+        """The results area got its real width: rebuild the cards if their columns no longer fit it."""
+        if abs((self.lib_width or 0) - e.width) < 1:
+            return
+        self.lib_width = e.width
+        if self.screen == "library" and self.settings.library_view == "cards":
             self._resize_ticket = getattr(self, "_resize_ticket", 0) + 1
             self.run(self.relayout_cards(self._resize_ticket))
 
@@ -1067,7 +1092,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
     def fit_cards(self) -> tuple[int, float]:
         """Columns and card width for the current window: as many columns as fit cards at most
         CARD_MAX_W wide, sharing the width (every card is CARD_H tall)."""
-        width = (self.page.width or 1000) - 2 * 12 - 4                 # lib_body padding, scrollbar slack
+        # the results' real width once known (else the window's less lib_body's padding), less room on the right:
+        # the A–Z index and the scrollbar, the ⋮ of the last card off the edge
+        width = (self.lib_width or (self.page.width or 1000) - 2 * 12) - CARD_RIGHT
         n = max(1, math.ceil(width / (CARD_MAX_W + CARD_GAP)))
         return n, (width - CARD_GAP * (n - 1)) / n
 
@@ -1077,13 +1104,79 @@ class App(FileOps, FullView, LookPanel, Setlists):
                                                    for c in cards[i:i + n]])
                 for i in range(0, len(cards), n)]
 
-    def letter_header(self, letter: str) -> ft.Control:
-        """ "A ─────────" between the groups of songs."""
+    def letter_header(self, letter: str, going_on: bool = False) -> ft.Control:
+        """ "A ─────────" between the groups of songs; going_on: the letter of a group begun in the row before,
+        repeated at the start of the row in a paler colour."""
         return ft.Container(
             height=LETTER_H, padding=ft.Padding.only(left=2, right=4, top=10, bottom=2),
             content=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                ft.Text(letter, size=20, weight=ft.FontWeight.W_700, color=CARD_TITLE_BG),
+                ft.Text(letter, size=20, weight=ft.FontWeight.W_700,
+                        color=ft.Colors.BLUE_GREY_300 if going_on else CARD_TITLE_BG),
                 ft.Container(expand=True, height=1.5, bgcolor=ft.Colors.BLUE_GREY_200)]))
+
+    def draw_letter_index(self, items: list[ft.Control], starts: dict[str, int], cards: bool, descending: bool):
+        """The A–Z index right of the results (cards or list, grouped by letter): every letter, pale where there is
+        no group; a click scrolls to the row where that letter starts, or the next one there is (index_target).
+        `starts`: group → index of its row in `items`; the offset is the sum of the rows' fixed heights before it."""
+        present = [k for k in starts if k]
+        if not present:
+            self.lib_index.visible = False
+            return
+        gap, top = (CARD_GAP, 4.0) if cards else (0.0, 0.0)          # the views' spacing and top padding
+
+        def offset(i: int) -> float:
+            return top + sum((c.height or FOLDER_H) + gap for c in items[:i])
+        letters = [chr(c) for c in range(ord("A"), ord("Z") + 1)]
+        letters = (letters[::-1] if descending else letters) + (["#"] if "#" in present else [])
+        step = max(10.0, min(18.0, ((self.page.height or 800) - 220) / len(letters)))
+
+        def jump(letter):
+            def go(e):
+                k = library.index_target(present, letter, descending)
+                view = self.lib_results.content
+                if k is not None and view in (self.cards, self.items):
+                    self.lib_scroll = offset(starts[k])
+                    self.run(self.scroll_library(view, self.lib_scroll, 250))
+            return go
+        self.lib_index.content = ft.Column(spacing=0, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                                           controls=[
+            ft.Container(width=22, height=step, alignment=ft.Alignment.CENTER, on_click=jump(k),
+                         content=ft.Text(k, size=min(12, step - 2), weight=ft.FontWeight.W_700,
+                                         color=CARD_TITLE_BG if k in present else ft.Colors.BLUE_GREY_200))
+            for k in letters])
+        self.lib_index.visible = True
+
+    def letter_grid(self, groups: list, card) -> list[ft.Control]:
+        """The song cards of all the A–Z groups in one full grid: a letter starts where its first card is, also in the
+        middle of a row. Over every row a strip: a letter and its line over its cards, broken where the next letter
+        starts; a row always begins with a letter, in a paler colour when it goes on from the row before.
+        Rows are filled lazily."""
+        n, w = self.fit_cards()
+        flat = [(s, letter, i == 0) for letter, group in groups for i, s in enumerate(group)]
+        rows = []
+        for i in range(0, len(flat), n):
+            part = flat[i:i + n]
+
+            def build(part=part):
+                cards = ft.Row(spacing=CARD_GAP, controls=[ft.Container(width=w, height=CARD_H, content=card(s))
+                                                           for s, _, _ in part])
+                runs = []                         # [letter, goes on from the row before, cards] per strip segment
+                for _, letter, first in part:
+                    if first or not runs:
+                        runs.append([letter, not first, 0])
+                    runs[-1][2] += 1
+                strip = ft.Row(spacing=CARD_GAP, controls=[
+                    ft.Container(width=k * w + (k - 1) * CARD_GAP, height=LETTER_H,
+                                 content=self.letter_header(letter, going_on))
+                    for letter, going_on, k in runs])
+                return ft.Column(spacing=0, controls=[strip, cards])
+            row = ft.Container(height=CARD_H + LETTER_H)
+            if self._lazy:
+                self._unfilled[id(row)] = build
+            else:
+                row.content = build()
+            rows.append(row)
+        return rows
 
     def show_library(self):
         if self.fullscreen:
@@ -1207,29 +1300,33 @@ class App(FileOps, FullView, LookPanel, Setlists):
         # A–Z groups when sorted by title or artist (by that field's initial); folders always first
         field = library.GROUPED_SORTS.get(st.sort_by)
         groups = library.group_by_letter(songs, field, st.sort_desc) if field else [(None, songs)]
+        starts: dict[str, int] = {}               # A–Z group → index of the row where it starts (draw_letter_index)
         if cards:
             first = [self.folder_card(tr("lib.examples"), self.examples.count(), EXAMPLES)] if show_examples else []
             first += [self.setlists_card()] if at_home else []
             items = self.card_rows(first + [self.folder_card(f.name, f.count(), f.path) for f in folders], FOLDER_H)
+            at, n = len(items), self.fit_cards()[0]
             for letter, group in groups:
-                if letter:
-                    items.append(self.letter_header(letter))
-                items += self.lazy_rows(group, self.fit_cards()[0], CARD_H, lambda part: self.card_rows(
-                    [self.song_card(s, show_folder=searching) for s in part])[0])
+                starts[letter] = at
+                at += len(group)
+            starts = {k: len(items) + (i - len(items)) // n for k, i in starts.items()}
+            items += self.letter_grid(groups, lambda s: self.song_card(s, show_folder=searching))
         else:
-            items = ([self.folder_tile(self.examples)] if show_examples else []) + ([self.setlists_tile()] if at_home else []) + \
-                [self.folder_tile(f) for f in folders]
+            # every row of a fixed height (the text of a tile is cut to fit): the A–Z index counts them
+            fixed = lambda c: ft.Container(c, height=LIST_ROW_H)            # noqa: E731
+            items = ([fixed(self.folder_tile(self.examples))] if show_examples else []) + \
+                ([fixed(self.setlists_tile())] if at_home else []) + [fixed(self.folder_tile(f)) for f in folders]
+            narrow = (self.page.width or 1000) < 700
             for letter, group in groups:
                 if letter:
+                    starts[letter] = len(items)
                     items.append(self.letter_header(letter))
-                if self._lazy:                    # rows of a known height: the text of a tile is cut to fit
-                    narrow = (self.page.width or 1000) < 700
-                    items += self.lazy_rows(group, 1, 88 if narrow else 72, lambda part: self.song_tile(
-                        part[0], show_folder=searching, lines=2 if narrow else 1))
-                else:
-                    items += [self.song_tile(s, show_folder=searching) for s in group]
+                items += self.lazy_rows(group, 1, 88 if narrow else LIST_ROW_H, lambda part: self.song_tile(
+                    part[0], show_folder=searching, lines=2 if narrow else 1))
         if show_examples and not st.examples_told and self.old_examples():
             items.insert(0, self.examples_notice())
+            starts = {k: i + 1 for k, i in starts.items()}
+        self.draw_letter_index(items, starts if field else {}, cards, st.sort_desc)
         if at_home and not folders and not songs:                  # only the app's own folders: the library itself is empty
             items.append(ft.Container(ft.Text(tr("lib.empty_folder"), color=ft.Colors.BLUE_GREY_600),
                                       padding=ft.Padding.all(16)))
@@ -1259,9 +1356,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.run(self.scroll_library(view, self.lib_scroll))
         self._remounted = False
 
-    async def scroll_library(self, view: ft.ListView, offset: float):
+    async def scroll_library(self, view: ft.ListView, offset: float, duration: int = 0):
         try:
-            await view.scroll_to(offset=offset, duration=0)
+            await view.scroll_to(offset=offset, duration=duration)
         except Exception:                         # noqa: BLE001 — the list left the screen meanwhile
             return
 
@@ -1275,6 +1372,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
                 on_click=lambda e: self.go(self.root), tooltip=tr("lib.home", name=self.home_label())),
             ic.icon("chevron-right", ic.SMALL, ft.Colors.BLUE_GREY_400), ft.Text(tr("sl.folder"), weight=ft.FontWeight.W_600)]
         items, self._lazy, self._unfilled, self._drawn = self.setlist_items(cards), False, {}, None
+        self.lib_index.visible = False
         view = self.cards if cards else self.items
         view.controls = (self.card_rows(items, FOLDER_H) if cards else items) or [
             ft.Container(ft.Text(tr("sl.none"), color=ft.Colors.BLUE_GREY_600), padding=ft.Padding.all(16))]
@@ -2136,15 +2234,15 @@ class App(FileOps, FullView, LookPanel, Setlists):
                 ft.Text(tr("ned.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
                 experimental_badge(10)]))
         self.note_dialog: NoteDialog | None = None
-        # visual chord editor (chord_editor.py): shown while the caret is inside a section
+        # visual editor of a section (visual_editor.py: its chords and notes): shown while the caret is in a section
         self.chords_btn = ft.Container(
-            visible=False, tooltip=tr("ced.button_tip"), ink=True, on_click=lambda e: self.run(self.edit_chords()),
+            visible=False, tooltip=tr("ved.button_tip"), ink=True, on_click=lambda e: self.run(self.edit_visual()),
             padding=ft.Padding.only(left=10, right=10, top=6, bottom=6), border_radius=6, bgcolor="#2F3340",
             content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", ic.SMALL, "#D8DEE9"),
-                ft.Text(tr("ced.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
+                ft.Text(tr("ved.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
                 experimental_badge(10)]))
-        self.chord_dialog: ChordDialog | None = None
+        self.chord_dialog: VisualDialog | None = None   # the visual editor of a section: chords and notes
         # the key found from the chords (keyfind.check), at the right of the bar: what was found, and where it
         # disagrees with the {key} written (a tap goes to that line). Worked out when the editor shows, and after edits
         self.key_info = ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, visible=False)
@@ -2185,12 +2283,16 @@ class App(FileOps, FullView, LookPanel, Setlists):
                                      ft.Text(tr("midi.section"))]))
         self.midi_btn.visible = False
         self.song_midi = []
+        # {link: …}: the song's references (a recording, a video), opened in the system's browser (SPEC §2.2)
+        self.links_row = ft.Row(spacing=4, tight=True, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
+        self.song_links = []
         bar = ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
             ft.Text(tr("ed.transpose"), color=ft.Colors.BLUE_GREY_700),
             ic.button("minus", tr("ed.semitone_down"), lambda e: self.set_transpose(-1)),
             self.tr_label,
             ic.button("plus", tr("ed.semitone_up"), lambda e: self.set_transpose(+1)),
             ft.Container(expand=True),
+            self.links_row,
             self.midi_btn,
             self.look_btn])
         self.toolbar_box = ft.Container(ft.Column(spacing=0, controls=[bar, self.look_panel]),
@@ -2439,7 +2541,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.name, self.base_dir, self.path = path.stem, path.parent, path
         self.docs, self.doc_index, self.notes = [Doc("chs", path.name, path, text, text)], 0, []
         self.transpose, self.opts, self.show_editor, self.error = semis, opts, False, None
-        self.dl, self.song_title, _, (self.bar_lines, self.song_view, self.song_midi) = built
+        self.dl, self.song_title, _, (self.bar_lines, self.song_view, self.song_midi, links) = built
+        self.show_links(links)
 
     def set_fullscreen(self, on: bool, redraw: bool = True):
         """Full screen: no app bar, toolbar, editor or status, just the pages (window full screen on
@@ -3010,22 +3113,26 @@ class App(FileOps, FullView, LookPanel, Setlists):
         return str(self.look_value("view")) == "lyrics"
 
     def show_visual_editors(self) -> bool:
-        """The Notes and Chords buttons: at a notes block / in a section, never in the lyrics view (SPEC §8.2).
-        True if they changed."""
+        """The Visual edit button in a section (its chords and notes), the Notes one at a notes block outside any
+        section; never in the lyrics view (SPEC §8.2). True if they changed."""
         lyrics = self.lyrics_view()
-        in_block = not lyrics and self.notes_block() is not None
-        in_section = not lyrics and not in_block and self.chord_section() is not None   # in a notes block: only "Notes"
+        in_section = not lyrics and self.chord_section() is not None
+        in_block = not lyrics and not in_section and self.notes_block() is not None
         if in_block == self.notes_btn.visible and in_section == self.chords_btn.visible:
             return False
         self.notes_btn.visible, self.chords_btn.visible = in_block, in_section
         return True
 
     async def edit_notes(self):
-        """Open the note editor on the block at the caret; Apply rewrites the block (one undo step)."""
-        if not self.show_editor or self.note_dialog:
+        """The notes block at the caret: in a section, the visual editor of the section on that block; outside any
+        section, the note editor of the block alone. Apply rewrites it (one undo step)."""
+        if not self.show_editor or self.note_dialog or self.chord_dialog:
             return
         if self.lyrics_view():
             self.toast(tr("ed.visual_not_lyrics"))
+            return
+        if self.chord_section() is not None:
+            await self.edit_visual()
             return
         found = self.notes_block()
         if not found:
@@ -3077,38 +3184,52 @@ class App(FileOps, FullView, LookPanel, Setlists):
         return chords_edit.find_section(self.text, self.text.count("\n", 0, caret))
 
     async def edit_chords(self):
-        """Open the chord editor on the section at the caret; Apply rewrites the changed rows (one undo step)."""
+        """⌘⇧A: the visual editor of the section at the caret (its chords, or its notes if the caret is in them)."""
+        await self.edit_visual()
+
+    async def edit_visual(self):
+        """The visual editor of the section at the caret (visual_editor.py): a tap on a chord edits chords, on a note
+        the notes; it opens on the notes block at the caret, if there is one. Apply rewrites the section (one undo
+        step)."""
         if not self.show_editor or self.chord_dialog or self.note_dialog:
             return
         if self.lyrics_view():
             self.toast(tr("ed.visual_not_lyrics"))
             return
         found = self.chord_section()
-        if self.notes_block():
-            await self.edit_notes()             # ⌘⇧A inside a notes block: that block's editor
-            return
         if not found:
-            self.toast(tr("ced.no_section"))
+            if self.notes_block():
+                await self.edit_notes()
+            else:
+                self.toast(tr("ced.no_section"))
             return
         lines = self.text.splitlines()
-        sec = chords_edit.Section(lines[found.start:found.end + 1], found.key, found.num, found.den, found.label,
-                                  base_dir=self.base_dir)
-        if not sec.rows or not sec.bars:
+        sec_lines = lines[found.start:found.end + 1]
+        caret_line = self.text.count("\n", 0, self.insert_caret()) - found.start
+        block = next((k for k, (a, b) in enumerate(notes_blocks(sec_lines)) if a <= caret_line <= b), None)
+        self.chord_dialog = VisualDialog(self.page, lines[:found.start], found, sec_lines, dict(self.opts),
+                                         base_dir=self.base_dir, caret_line=caret_line, block=block,
+                                         version=formats.detect(self.text).version,
+                                         midi_input=self.settings.midi_input, on_midi_input=self.set_midi_input,
+                                         mappings=self.settings.midi_mappings, mapping=self.settings.midi_mapping,
+                                         on_mapping=self.set_midi_mapping)
+        if not self.chord_dialog.chords.ed.sec.bars:
+            self.chord_dialog = None
             self.toast(tr("ced.no_section"))
             return
-        caret_line = self.text.count("\n", 0, self.insert_caret()) - found.start
-        bar = next((k for k, (ln, _) in enumerate(sec.bars) if ln >= caret_line), 0)
-        self.chord_dialog = ChordDialog(self.page, sec, dict(self.opts), bar)
+        dialog = self.chord_dialog
         try:
-            new_sec = await self.chord_dialog.run()
+            new_sec = await dialog.run()
         finally:
             self.chord_dialog = None
         if new_sec is None:
+            if dialog.failed:
+                self.toast(tr("ved.apply_failed"))
             return
         text = self.text
         lines = text.splitlines(keepends=True)
-        if found.end >= len(lines) or lines[found.start].rstrip("\n") != sec.lines[0] \
-                or lines[found.end].rstrip("\n") != sec.lines[-1]:
+        if found.end >= len(lines) or lines[found.start].rstrip("\n") != sec_lines[0] \
+                or lines[found.end].rstrip("\n") != sec_lines[-1]:
             return                             # the source changed behind the dialog
         if not lines[found.end].endswith("\n"):
             new_sec = new_sec.rstrip("\n")
@@ -3124,7 +3245,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         at = len("".join(lines[:found.start]))
         self.editor.selection = ft.TextSelection(base_offset=at, extent_offset=at)
         self.page.update()
-        self.toast(tr("ced.applied"))
+        self.toast(tr("ved.applied"))
         await self.render()
 
     # ---- undo / redo of the song source
@@ -3191,8 +3312,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
             if text != self.text or semis != self.transpose or opts != self.opts or trial != self.trial_meta():
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
-            self.bar_lines, self.song_view, self.song_midi = bar_lines
+            self.bar_lines, self.song_view, self.song_midi, links = bar_lines
             self.midi_btn.visible = bool(self.song_midi)
+            self.show_links(links)
             self.song_look = self.song_view
             self.show_look()
             if self.doc.kind == "chs":
@@ -3215,7 +3337,21 @@ class App(FileOps, FullView, LookPanel, Setlists):
         ref = {id(b): sec.ref_line for sec in song.sections if sec.is_ref for b in sec.bars}
         bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
                      for b in song.bars]
-        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), (bar_lines, song_look, song.midi)
+        return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), \
+            (bar_lines, song_look, song.midi, song.links)
+
+    def show_links(self, links):
+        """The song's {link} lines as buttons over the sheet: the label, or the site's name; the address in the
+        tooltip; a tap opens it in the system's browser."""
+        if [(lk.url, lk.label) for lk in links] == [(lk.url, lk.label) for lk in self.song_links]:
+            return
+        self.song_links = list(links)
+        self.links_row.controls = [ft.TextButton(
+            tooltip=tr("ed.link_tip", url=lk.url), on_click=lambda e, u=lk.url: self.run(self.launcher.launch_url(u)),
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("external-link", ic.SMALL + 2, ft.Colors.PRIMARY),
+                ft.Text(link_text(lk), max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, width=None)]))
+            for lk in links]
 
     def draw(self):
         """Redraw the preview from the last DisplayList: one canvas per page, scaled to the panel

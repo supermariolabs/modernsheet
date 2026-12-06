@@ -164,7 +164,10 @@ def test_chord_marks_are_drawn(theme):
 def test_csm_rhythm_marks_and_optional_chords():
     conv, song = csm_song("<C <<F_G,, Am^ Dm7fermata Em7<> A7? ^\nG6 [G_D+7] G6")
     ev = [e for b in song.bars for e in b.events if e.chord]
-    assert ev[0].push == 1 and ev[1].push == 2 and ev[2].strokes == 2 and ev[3].tie
+    assert ev[0].push == 1 and ev[1].push == 2 and ev[3].tie
+    # G,, (two strokes on the site) is the chord and a [/] for each stroke in format v2 (SPEC §2.14)
+    g = next(b for b in song.bars if any(e.chord == "G" for e in b.events))
+    assert [e.symbol for e in g.events if e.chord is None] == ["/", "/"]
     assert ev[4].fermata and ev[5].diamond and ev[6].optional and ev[6].tie        # lone ^ ties the last chord
     assert [e.optional for e in ev[7:11]] == [False, True, True, False]            # [ … ] group
     assert not conv.notes
@@ -1010,3 +1013,71 @@ def test_header_key_only_when_written():
     late = parse("{title: X}\n" + body.replace("| [E] | [F#m7]", "| [E] | {key: A} [F#m7]"))
     assert not late.key_written and late.meta["key"] == "C"            # a change after the music: not the song's key
     assert parse("{title: X}\n{key: E}\n" + body).key_written
+
+
+def test_annotations_on_notated_chords():
+    """[C "1° giro"] and ["a tempo"] on notes: drawn over their chord, highlighted, with room for them in the row;
+    the chord (or the annotation alone) is a "notechord" hit on its stem, for the visual editor."""
+    body = ('{start_of_notes}\n| [C "1° giro"]E@4 E F G | ["a tempo"]C C D E |\n{end_of_notes}\n')
+    song = parse("{title: X}\n{key: C}\n{time: 4/4}\n{start_of_verse: A}\n" + body + "{end_of_verse}\n")
+    assert song.warnings == []
+    dl = layout(song)
+    texts = [o for o in dl.pages[0] if o[0] == "text"]
+    giro = next(o for o in texts if "giro" in o[3])
+    chord = next(o for o in texts if o[3] == "C")
+    assert any("a tempo" in o[3] for o in texts) and giro[2] > chord[2]   # over the chord
+    marked = [o for o in dl.pages[0] if o[0] == "path" and o[2] and o[2][0] > 0.9 and o[2][2] < 0.6]
+    assert len(marked) >= 2                                               # yellow highlighter strokes
+    assert [(h[1], h[2], h[3]) for h in dl.hits if h[1] == "notechord"] == [("notechord", 0, 0), ("notechord", 1, 0)]
+
+
+def test_link_directive():
+    """{link: URL | label $pdf}: references of the song, in order; in the PDF's header only with $pdf, clickable;
+    a song directive (header only), and only web addresses."""
+    from modernsheet.pdf import pdf_bytes
+    text = ("{title: X}\n{artist: Y}\n{key: C}\n{link: https://youtu.be/abc | Versione  live $pdf}\n"
+            "{link: https://example.com/a}\n{start_of_verse: A}\n| [C] |\n{end_of_verse}\n")
+    song = parse(text)
+    assert song.warnings == []
+    assert [(lk.url, lk.label, lk.pdf, lk.text) for lk in song.links] == [
+        ("https://youtu.be/abc", "Versione live", True, "Versione live"),
+        ("https://example.com/a", "", False, "https://example.com/a")]
+    dl = layout(song)
+    links = [o for o in dl.pages[0] if o[0] == "link"]
+    assert [o[5] for o in links] == ["https://youtu.be/abc"]                 # only $pdf
+    shown = [o[3] for o in dl.pages[0] if o[0] == "text"]
+    assert any("Versione live" in s for s in shown) and not any("example.com" in s for s in shown)
+    assert b"https://youtu.be/abc" in pdf_bytes(dl)
+    assert list(screen_ops(dl, 0, 1.0, registry("realbook")))               # screens skip the link
+    bad = parse("{title: X}\n{link: youtube watch}\n{start_of_verse: A}\n| [C] |\n{end_of_verse}\n{link: https://x.it}\n")
+    assert any("not a web address" in w for w in bad.warnings) and any("whole song" in w for w in bad.warnings)
+    assert layout(parse(text.replace(" $pdf", ""))).pages[0] and not [
+        o for o in layout(parse(text.replace(" $pdf", ""))).pages[0] if o[0] == "link"]
+
+
+def test_beat_symbols_v2():
+    """Format v2 (SPEC §2.4): [_] [/] [%] in place of a chord take beats as a chord does; [/] prints a slash, [%] a
+    repeat sign where they start, [_] nothing (a place to pick in the visual editor); [N.C.] is the stop; a bar
+    alone with [%] (or empty) is the big repeat sign, one with [_] alone is blank. In format v1 [/] is the stop."""
+    from modernsheet.layout import SMUFL
+
+    def drawn(bar, version=2):
+        song = parse(f"{{format: v{version}}}\n{{title: X}}\n{{key: C}}\n{{time: 4/4}}\n{{start_of_verse: A}}\n"
+                     f"{bar}\n{{end_of_verse}}\n")
+        assert song.warnings == [], song.warnings
+        dl = layout(song)
+        texts = [o[3] for o in dl.pages[0] if o[0] == "text"]
+        return song, texts, [h for h in dl.hits if h[1] == "chord"]
+    song, texts, hits = drawn("| [C] [/] [/] [G] |")
+    assert [(e.chord, e.symbol, e.start) for e in song.bars[0].events] == [
+        ("C", "", 0.0), (None, "/", 1.0), (None, "/", 2.0), ("G", "", 3.0)]
+    assert texts.count(SMUFL["slash"]) == 2 and len(hits) == 4
+    song, texts, _ = drawn("| [C:2] [%:2] |")
+    assert "%" in texts and song.bars[0].events[1].start == 2.0
+    song, texts, hits = drawn("| [C:1] [_:1] [G:2] |")
+    assert "_" not in texts and SMUFL["slash"] not in texts and len(hits) == 3       # [_]: not printed, pickable
+    assert drawn("| [C] [N.C.] [G:2] |")[1].count("N.C.") == 1
+    assert "%" not in drawn("| [_] |")[1] and drawn("| [%] |")[0].bars[0].events[0].symbol == "%"
+    v1 = drawn("| [C] [/] [G:2] |", version=1)
+    assert v1[0].bars[0].events[1].chord == "/" and "N.C." in v1[1]                 # v1: [/] is the stop
+

@@ -1,6 +1,6 @@
 # Brano originale che mostra le annotazioni sugli accordi: testo breve tra virgolette dentro le parentesi,
 #   [A "1°"]  [Dm7 "II"]  [G7 "ad lib."]; si combinano con durate e segni ritmici; ["---"] è un'annotazione da sola
-{format: v1}
+{format: v2}
 {title: Annotazioni}
 {subtitle: note sugli accordi}
 {artist: Modern Sheet .chs}

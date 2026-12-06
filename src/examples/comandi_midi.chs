@@ -2,7 +2,7 @@
 # predefinito scelto in Impostazioni › MIDI (nessun dispositivo: non invia nulla); quelli dopo "port Expander"
 # vanno alla porta a cui, nelle impostazioni, hai dato il nome "Expander". Il blocco non si stampa sullo
 # spartito. Il pulsante MIDI, sopra l'anteprima, li invia di nuovo.
-{format: v1}
+{format: v2}
 {title: Ballata per piano elettrico}
 {subtitle: Esempio .chs con comandi MIDI}
 {tags: demo, midi}

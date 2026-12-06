@@ -1,5 +1,5 @@
 # Esempio originale (testo e musica di esempio) — mostra tutte le funzioni del formato
-{format: v1}
+{format: v2}
 {title: Blues del lunedì}
 {subtitle: Jazz blues in F}
 {artist: Esempio .chs}
@@ -12,7 +12,7 @@
 
 {start_of_intro: Intro}
 # riga senza stanghette: ogni accordo dura quanto indicato e le battute si riempiono da sole
-[Gm7:2] [C7:2] [Am7:2] [D7:2] [Gm7:2] [C7:2] [F7:1] [/:3]
+[Gm7:2] [C7:2] [Am7:2] [D7:2] [Gm7:2] [C7:2] [F7:1] [N.C.:3]
 {end_of_intro}
 
 {start_of_verse: Strofa 1}
@@ -34,5 +34,5 @@
 {ref: Ritornello | tutti insieme, crescendo}
 
 {start_of_outro: Coda}
-| [Gb7:2] [F7:1] [/] | {br} [F7#9:1] [/] |
+| [Gb7:2] [F7:1] [N.C.] | {br} [F7#9:1] [N.C.] |
 {end_of_outro}

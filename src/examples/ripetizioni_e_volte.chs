@@ -3,7 +3,7 @@
 #   {ref: … x2 | nota}, {ref: … $volta 2 = nome} (un giro dritto alla 2ª volta, con un altro nome),
 #   {ref: … $once} (senza ritornelli: ogni parte ripetuta una volta sola),
 #   {br}, {bars_per_line} dentro una sezione
-{format: v1}
+{format: v2}
 {title: Ripetizioni e volte}
 {subtitle: ritornelli, case di volta, richiami}
 {artist: Modern Sheet .chs}
@@ -36,5 +36,5 @@
 {ref: Intro $once = Chiusura | una volta sola}
 
 {start_of_outro: Finale}
-| [G] | [C] | [G] [D7] | [G] [/] |
+| [G] | [C] | [G] [D7] | [G] [N.C.] |
 {end_of_outro}

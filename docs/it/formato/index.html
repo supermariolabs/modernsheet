@@ -72,7 +72,7 @@
 <li>Il file non si "rompe" mai: ciò che non si capisce diventa un <strong>avviso</strong> (warning) con il numero di riga, mostrato sotto l'editor, e il resto si disegna comunque (vedi <a href="#diagnostica">Diagnostica</a>).</li>
 </ul>
 <h2 id="un-esempio">Un esempio<a class="headerlink" href="#un-esempio">#</a></h2>
-<div class="example"><pre><code class="language-chs">{format: v1}
+<div class="example"><pre><code class="language-chs">{format: v2}
 {title: Il mio brano}
 {artist: Io}
 {key: G}
@@ -206,8 +206,8 @@
 <tbody>
 <tr>
 <td><code>format</code></td>
-<td><code>{format: v1}</code></td>
-<td>Versione del formato, come prima direttiva. Se manca vale v1.</td>
+<td><code>{format: v2}</code></td>
+<td>Versione del formato, come prima direttiva (oggi v2). Se manca vale v1.</td>
 </tr>
 <tr>
 <td><code>title</code>, <code>subtitle</code></td>
@@ -283,6 +283,11 @@
 <td><code>key_check</code></td>
 <td><code>{key_check: off}</code></td>
 <td>Niente controllo della tonalità nell'editor: nell'intestazione per tutto il brano, prima di una riga per la discordanza che comincia lì (la scrive la ✕ della discordanza)</td>
+</tr>
+<tr>
+<td><code>link</code></td>
+<td><code>{link: https://youtu.be/… | Versione live $pdf}</code></td>
+<td>Un link di riferimento del brano (un video, una registrazione): nell'app è un pulsante sopra lo spartito che lo apre nel browser; con un nome dopo <code>|</code> mostra quello al posto dell'indirizzo; con <code>$pdf</code> compare anche nel PDF, sotto il titolo, cliccabile. Se ne possono mettere più d'uno</td>
 </tr>
 <tr>
 <td><code>staff_size</code> <code>chord_size</code> <code>lyric_size</code> <code>note_size</code></td>
@@ -662,7 +667,7 @@
 <li><code>[Am7]</code> un accordo: radice (<code>A</code>–<code>G</code> con <code>#</code> o <code>b</code>), qualità libera (<code>m</code>, <code>maj7</code>, <code>m7b5</code>, <code>7#9</code>, <code>sus4</code>, <code>dim7</code>, <code>6/9</code>…) e basso facoltativo dopo <code>/</code> (<code>[C/E]</code>). Nello spartito <code>b</code> e <code>#</code> diventano ♭ e ♯, e le scritture equivalenti si vedono tutte allo stesso modo: <code>Maj7</code>, <code>M7</code>, <code>Δ</code> come <code>maj7</code>; <code>-</code>, <code>min</code> come <code>m</code>; <code>ø</code> come <code>m7b5</code>; <code>°</code> come <code>dim</code>; <code>+</code> come <code>aug</code> (o tutte nei simboli jazz Δ – ø ° +, con l'opzione <em>Simboli jazz</em>).</li>
 <li><code>[C:2]</code> dura 2 note del <strong>denominatore del metro</strong>: 2 quarti in 4/4 e 3/4, 2 ottavi in 6/8 e 7/8, 2 minime in 2/2 (<code>[C:3] [G:3]</code> divide a metà una battuta di 6/8). La durata minima è mezza unità (<code>[G:1.5]</code>, <code>[D:0.5]</code>).</li>
 <li>In una battuta, gli accordi senza durata si dividono il tempo che resta in parti uguali, arrotondate a mezza unità; l'ultimo prende il resto. In 4/4: <code>| [C] [G] |</code> = 2 + 2; <code>| [C] [G] [D] |</code> = 1,5 + 1,5 + 1; <code>| [C:3] [G] [D] |</code> = 3 + 0,5 + 0,5.</li>
-<li><code>[/]</code> è uno <strong>stop</strong> (silenzio fino all'accordo seguente; anche con durata: <code>[/:2]</code>); <code>[%]</code> dice esplicitamente "nessun accordo nuovo".</li>
+<li>Al posto di un accordo si possono scrivere tre <strong>simboli</strong>, con la loro durata come un accordo: <code>[/]</code> stampa una <strong>barra</strong>, <code>[%]</code> un <strong>segno di ripetizione</strong>, <code>[_]</code> <strong>niente</strong> (un movimento vuoto, che nell'editor visuale si sceglie e si sostituisce con un accordo). In tutti e tre l'accordo di prima continua: <code>| [C] [/] [/] [G] |</code> è <em>C / / G</em>, con il G sul quarto movimento; <code>[C:1] [_:1]</code> si stampa come <code>[C:2]</code>. Una battuta vuota o fatta di un solo <code>[%]</code> mostra il grande segno di ripetizione. <strong><code>[N.C.]</code></strong> è lo stop: nessun accordo, silenzio fino al seguente (anche con durata: <code>[N.C.:2]</code>).</li>
 <li>Una battuta <strong>senza accordi</strong> (<code>| |</code> o solo testo) continua l'accordo precedente e si vede come <strong>%</strong>.</li>
 <li>Il <strong>testo</strong> dopo un accordo è quello cantato su quell'accordo; il testo prima del primo accordo di una battuta va con il primo accordo.</li>
 </ul>
@@ -693,8 +698,8 @@
 <td><strong>legatura</strong> all'accordo seguente (anche sulla riga dopo)</td>
 </tr>
 <tr>
-<td><code>[C,,,]</code></td>
-<td><strong>barre ritmiche</strong>, una per virgola, distribuite sulla durata</td>
+<td><code>[C] [/] [/] [/]</code></td>
+<td><strong>barre</strong>: un movimento ciascuna, come un accordo (nel formato v1 si scriveva <code>[C,,,]</code>)</td>
 </tr>
 <tr>
 <td><code>[C fermata]</code></td>
@@ -753,8 +758,8 @@
 <rect x="325.25" y="63.85" width="25.39" height="17.85" rx="0.00" fill="#ffffff"/>
 <text x="326.75" y="78.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">C</text>
 <text x="340.34" y="76.45" fill="#0f0f0f" style="font-family:'ms-MS Hand';font-size:32.48px" xml:space="preserve"></text>
-<rect x="358.88" y="63.85" width="13.64" height="17.85" rx="0.00" fill="#ffffff"/>
-<text x="360.38" y="78.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">/</text>
+<rect x="358.88" y="63.85" width="25.52" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="360.38" y="78.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.61" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:13.60px" xml:space="preserve">N.C.</text>
 <line x1="398.00" y1="62.00" x2="398.00" y2="84.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
 <path d="M188.43 59.65 C192.29 55.09 200.01 55.09 203.88 59.65 C200.01 56.37 192.29 56.37 188.43 59.65 Z" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.30"/>
 <text x="43.00" y="140.80" fill="#6b6b6b" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
@@ -1618,7 +1623,7 @@ port               # di nuovo il dispositivo predefinito
 <li>nelle note scritte e nei MusicXML: i casi elencati nelle loro sezioni.</li>
 </ul>
 <h2 id="versioni-del-formato">Versioni del formato<a class="headerlink" href="#versioni-del-formato">#</a></h2>
-<p><code>{format: v1}</code> dichiara la versione. Le aggiunte arrivano nella versione corrente senza cambiare il significato dei file esistenti; se un giorno la sintassi cambiasse in modo incompatibile, l'app saprà ancora leggere i file v1 e offrirà di aggiornarli.</p>
+<p><code>{format: v2}</code> dichiara la versione. Le aggiunte arrivano nella versione corrente senza cambiare il significato dei file esistenti; quando la sintassi cambia in modo incompatibile, l'app legge ancora i file vecchi e offre di aggiornarli. È successo con la <strong>v2</strong>: nella v1 <code>[/]</code> era lo stop (ora <code>[N.C.]</code>) e <code>[C,,,]</code> disegnava tre colpi nell'accordo (ora <code>[C] [/] [/] [/]</code>). I brani v1 si leggono come prima; <em>Aggiorna il formato</em>, sopra l'editor, li converte mantenendo il ritmo.</p>
 </main>
 <footer class="foot">
   <div class="wrap">

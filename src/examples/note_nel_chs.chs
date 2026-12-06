@@ -3,7 +3,7 @@
 # Note come gli accordi (G, Bb, F#), durate come figure (8 = croma, 4. = semiminima puntata),
 # ottava relativa alla nota precedente (' e , per spostarla, @5 per fissarla), R = pausa, - = legatura,
 # 3( … ) = terzina; il testo cantato sulla riga w: sotto, una sillaba per nota.
-{format: v1}
+{format: v2}
 {title: Blues del lunedì}
 {subtitle: con le note scritte nel .chs}
 {artist: Esempio .chs, note nel sorgente}
@@ -59,5 +59,5 @@ w: Blues, blues | del lu- ne- dì | pas- sa pre- sto
 {start_of_notes}
 | [Gm7] G4. Bb8 [C7] E Db C Bb | [F7] A2- A4 R |
 {end_of_notes}
-| [F7#9:1] [/] |
+| [F7#9:1] [N.C.] |
 {end_of_outro}

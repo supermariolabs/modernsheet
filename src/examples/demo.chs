@@ -1,5 +1,5 @@
 # Demo di Modern Sheet: un brano originale che mostra le funzioni principali del formato .chs
-{format: v1}
+{format: v2}
 {title: Modern Sheet — Demo}
 {subtitle: brano dimostrativo}
 {artist: Modern Sheet .chs}
@@ -32,7 +32,7 @@
 {key: Db}
 | {time: 3/4} [Dbmaj7]Cambia il | [Ebm7]tempo | [Ab7]cambia il | [Dbmaj7]tono |
 {key: F}
-| {time: 4/4} [Gm7]e si ri- | torna | [C7sus4]a [C7]casa | [/] ||
+| {time: 4/4} [Gm7]e si ri- | torna | [C7sus4]a [C7]casa | [N.C.] ||
 {end_of_bridge}
 
 {start_of_solo: Solo}
@@ -42,5 +42,5 @@
 {ref: Ritornello | ultima volta, tutti insieme}
 
 {start_of_coda: Coda}
-| [Gm7] [C7] | [F6/9] | [Gb7] | [F] [/] |
+| [Gm7] [C7] | [F6/9] | [Gb7] | [F] [N.C.] |
 {end_of_coda}

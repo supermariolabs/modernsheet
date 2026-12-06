@@ -1,4 +1,4 @@
-{format: v1}
+{format: v2}
 {title: Amazing Grace}
 {artist: Traditional — testo di John Newton (1779)}
 {tags: tradizionale, gospel}
@@ -38,5 +38,5 @@
 
 {start_of_outro: Finale}
 |: [Ab]A-men | [Db] :| x3
-| [Ab:1] [/] |
+| [Ab:1] [N.C.] |
 {end_of_outro}

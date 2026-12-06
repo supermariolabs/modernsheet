@@ -48,6 +48,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - Lo stesso motore produce lo schermo dell'app e il PDF: quello che vedi è quello che stampi.
 
 **L'app** (Flet: macOS, Windows, Linux e Android; iPad e iPhone in beta)
+- **Link di riferimento** nel brano (`{link: …}`: un video, una registrazione), da aprire con un tocco e, se vuoi, anche nel PDF.
 - Libreria con card, gruppi A–Z, ordinamenti, cartelle (con rinomina), ricerca con `A*`, `*testo*`, `#tag`, `&`, `|`.
 - **Setlist** per suonare dal vivo: ordine dei brani, tonalità della serata, data e note, e il prossimo brano sempre in vista.
 - Modalità vista, schermo intero con zoom, pagine girate con un tocco, la tastiera o la pedaliera.

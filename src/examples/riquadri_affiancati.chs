@@ -1,4 +1,4 @@
-{format: v1}
+{format: v2}
 {title: Riquadri affiancati}
 {subtitle: la scaletta in poco spazio}
 {composer: Modern Sheet}

@@ -219,7 +219,7 @@ class LyricsLayout(Layout):
                 self.text(self.st.margin + i * cell + (cell - w) / 2, self.y + 3, ch, "Sans", size, self.th.lyric_ink)
 
     def event_label(self, e: Event) -> str:
-        return "N.C." if e.chord == "/" else ""
+        return "N.C." if e.chord == "/" else e.symbol if e.symbol in ("/", "%") else ""
 
     def top_width(self, a: Atom) -> float:
         """Width on the chords' line: the chord with its marks and annotation, or the sign."""
@@ -286,6 +286,8 @@ class LyricsLayout(Layout):
             return
         if e.chord == "/":
             x = self.text(x, y, "N.C.", self.th.chord, self.chord_text * 0.85, self.th.grey) + self.GAP
+        elif e.symbol in ("/", "%"):             # the beat symbols as written; [_] is nothing (SPEC §2.4)
+            x = self.text(x, y, e.symbol, self.th.chord, self.chord_text, self.CHORD_INK) + self.GAP
         elif e.chord:
             ink, self.th.ink = self.th.ink, self.CHORD_INK
             self.cur_mid = y + self.chord_text * 0.36            # the diamond, at half the height of the chord

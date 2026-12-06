@@ -17,7 +17,7 @@ citato non esiste più, o se la mappa di `main.py` (§5.2) non corrisponde alle 
 
 | Devo… | Guarda prima |
 |---|---|
-| capire o cambiare la **sintassi** del `.chs` | `SPEC.md` §2, `src/modernsheet/formats/v1.py` (`Parser`) |
+| capire o cambiare la **sintassi** del `.chs` | `SPEC.md` §2, `src/modernsheet/formats/v1.py` (`Parser`) e `formats/v2.py` (la versione corrente, che lo estende) |
 | aggiungere una **direttiva** | ricetta §8.1 qui sotto |
 | cambiare come si **disegna** lo spartito | `layout.py` (`Layout`), SPEC §4; vista Testo: `lyrics_view.py`, SPEC §4.9 |
 | cambiare **font** o temi | `fonts.py` (`FONT_FILES`, `THEME_FONTS`, `FACES`), `layout.py` (`Theme`, `theme_with_font`), `tools/make_fonts.py` |
@@ -26,7 +26,7 @@ citato non esiste più, o se la mappa di `main.py` (§5.2) non corrisponde alle 
 | editor del sorgente (colori, completamento) | `syntax.py`, `main.App` sezione *source editor* |
 | menu **Inserisci** (editor guidato) | `blocks.py`, `main.App` sezione *guided editor* |
 | **tonalità** rilevata, accordi fuori tonalità | `keyfind.py`, SPEC §8.2e |
-| editor visuali di **note** / **accordi** | `notes_edit.py` + `src/note_editor.py`; `chords_edit.py` + `src/chord_editor.py` |
+| editor visuale (**note** e **accordi** di una sezione) | `src/visual_editor.py` (la finestra), con i pannelli `src/note_editor.py` e `src/chord_editor.py`; i modelli `notes_edit.py`, `chords_edit.py` |
 | pannello **Aspetto** | `src/look_panel.py`, `formats/v1.py` (`LOOK_CHOICES`), `settings.py` |
 | **libreria**, file, cartelle, ricerca | `library.py`, `src/file_ops.py`, `main.App` sezioni libreria |
 | **sincronizzazione** | `sync.py`, `gdrive.py`, SPEC §8.3b |
@@ -114,9 +114,10 @@ girano anche nelle app compilate e nei test senza interfaccia.
 | Modulo | Cosa fa | Simboli chiave |
 |---|---|---|
 | `theory.py` | tonalità, armature, trasposizione, grafia degli accordi | `parse_key`, `key_signature`, `transpose_key`, `transpose_chord`, `spelling_for`, `normalize_quality`, `CHORD_RE`, `KEY_RE`, `pretty_chord` |
-| `model.py` | il modello dati | `Song` (meta, sections, warnings, tags, midi, `key_written`, `bars`), `Section` (kind, label, bars, `lines` per la vista Testo, `is_ref`, `untitled`…), `Bar` (key, events, `line` = riga del sorgente, notation…), `Event` (chord, dur, segni, `note` = annotazione), `TextLine`/`Seg` |
+| `model.py` | il modello dati | `Song` (meta, sections, warnings, tags, midi, `key_written`, `links` di `Link`, `bars`), `Section` (kind, label, bars, `lines` per la vista Testo, `is_ref`, `untitled`…), `Bar` (key, events, `line` = riga del sorgente, notation…), `Event` (chord: `None` continuazione, `"/"` stop; `symbol`: `_` `/` `%` scritti al posto di un accordo; dur, `written`, segni, `note` = annotazione), `TextLine`/`Seg` |
 | `formats/__init__.py` | versioni del formato e registro dei parser | `detect`, `parse`, `CURRENT`, `UPGRADES`, `upgrade`, `needs_upgrade`, `set_format` |
 | `formats/v1.py` | **il parser** del formato v1 | `Parser` (`parse` legge una riga alla volta: `directive`, `explicit_line` / `implicit_line` per le battute, `event` per l'interno di `[…]`, `chord`, `reference` per `{ref}`, `musicxml`, `notes_line`; `push_bar`, `resolve`), costanti `META_KEYS`, `LOOK_CHOICES`, `SONG_ONLY`, `START_MARKS`, `END_MARKS`; `parse_stamp`, `split_tags`, `escape_line` |
+| `formats/v2.py` | **il formato v2** (corrente): sottoclasse di `v1.Parser` con i simboli `[_]` `[/]` `[%]`, lo stop `[N.C.]` e senza colpi; `from_v1` è la conversione v1 → v2 | `Parser` (`SYMBOLS`, `STOP`, `STROKES`), `from_v1` |
 | `parser.py` | punto d'ingresso storico: delega a `formats` | — |
 | `musicxml.py` | lettura MusicXML (`.musicxml`, `.xml`, `.mxl`) per le battute notate | `read_musicxml`, `measure_range`, `Note`, `Notation`, `transpose_notes` |
 | `notes.py` | note scritte nel `.chs` (`{start_of_notes}`) | `NoteReader`, `assign_lyrics`, `beam_bar`, `to_notes_text` (MusicXML → testo) |
@@ -148,8 +149,8 @@ Note sul layout:
   non ha, simboli SMuFL dal font musicale `mf`). Le larghezze vengono da `fonts.py`, arrotondate come reportlab:
   PDF e schermo coincidono.
 - `self.c` è la `Surface`; le coordinate sono punti PDF con l'origine in basso a sinistra (y cresce verso l'alto).
-- `DisplayList.hits` registra dove sono battute, note e accordi (`Layout.hit`): servono agli editor visuali e alla
-  cornice del blocco al cursore nell'anteprima.
+- `DisplayList.hits` registra dove sono battute, note, accordi e accordi sopra le note (`Layout.hit`; tipi `bar`,
+  `note`, `chord`, `notechord`): servono all'editor visuale e alla cornice del blocco al cursore nell'anteprima.
 
 ### 3.3 Strato 3 — backend
 
@@ -171,7 +172,7 @@ Note sul layout:
 | `keyfind.py` | tonalità e cambi di tonalità dagli accordi; discordanze con i `{key}` scritti; accordi fuori tonalità | `chord_tones`, `outside`, `find`, `check` (`Check`: keys, written, issues, off), `accept`, `ignore`, `add_key`, `best_key`, `fit`; costanti `MIN_BARS`, `CHANGE_COST`, `ISSUE_MARGIN` |
 | `notes_edit.py` | modello e operazioni dell'editor visuale delle note | `Block`, `Editor`, `find_block`, `Unsupported` |
 | `chords_edit.py` | modello e operazioni dell'editor visuale degli accordi | `Section`, `Editor`, `find_section`, `read_row`, `Locked` |
-| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `store_mode` |
+| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `group_by_letter`, `index_target`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `store_mode` |
 | `settings.py` | impostazioni dell'app (JSON) | `Settings`, `CHOICES`, `LAYOUT_KEYS`, `SIZE_KEYS`, `env` |
 | `i18n.py` | testi dell'interfaccia it/en | `CATALOG`, `tr`, `tr_count`, `tr_date`, `set_language` |
 | `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key` |
@@ -230,7 +231,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 |---|---|
 | (stato e impostazioni) | `__init__`, proprietà `text` / `saved_text` / `doc`, `start`, `load`, `library_root`, `save_settings`, `apply_language` |
 | *Google Drive* / sincronizzazione | `syncer`, `sync_now`, `sync_loop`, `connect_google`, `activate_sync`, `stop_sync`, `reload_after_sync` |
-| libreria | `build_library`, `set_root`, `rescan`, `show_tree`, `draw_library`, `song_card`, `folder_card`, `song_tile`, ricerca (`on_search`, `set_query`), ordinamento, `new_song`, `new_folder` |
+| libreria | `build_library`, `set_root`, `rescan`, `show_tree`, `draw_library`, `letter_grid` (griglia piena A–Z), `draw_letter_index` (indice A–Z a destra, card ed elenco; larghezza reale da `on_results_size`), `song_card`, `folder_card`, `song_tile`, ricerca (`on_search`, `set_query`), ordinamento, `new_song`, `new_folder` |
 | *the examples* | `examples`, `is_example` (gli esempi sono dell'app, mai copiati nella libreria) |
 | *long lists* | `lazy_rows`, `fill_visible` (liste lunghe riempite quando si avvicinano allo schermo) |
 | impostazioni | `build_settings`, `show_settings`, `draw_settings`, MIDI (`draw_midi_ports`, mapping), `set_default` |
@@ -239,7 +240,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | *source editor* | `paint_source` (colori + sfondo delle modifiche), `paint_numbers`, `on_edit` (ogni modifica del testo), `on_caret`, completamento (`show_completions`, `accept_completion`) |
 | *guided editor* | `insert_choices`, `refresh_insert_menu`, `insert_palette`, `guided_block` |
 | *the key of the song* | `check_key`, `show_key_check`, `accept_key`, `ignore_key` |
-| *visual note and chord editors* | `lyrics_view`, `show_visual_editors`, `notes_block`, `edit_notes`, `chord_section`, `edit_chords` |
+| *visual note and chord editors* | `lyrics_view`, `show_visual_editors`, `notes_block`, `chord_section`, `edit_visual` (la sezione al cursore), `edit_notes`, `edit_chords` |
 | *undo / redo of the song source* | `undo_redo`, `caret_row_col`, `completion_key` |
 | *live preview* | `render` (async: `build` in un thread, poi `draw`), `build` (statico: parse + layout), `draw`, `on_preview_scroll` |
 | *the block at the caret* | `caret_block`, `update_frames` (cornice nell'anteprima), `draw_warnings`, `goto_line`, `reveal_line` |
@@ -260,8 +261,9 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | `setlist_view.py` | setlist e modalità dal vivo (mixin `Setlists`) |
 | `file_ops.py` | menu ⋮ di brani e cartelle (mixin `FileOps`): rinomina, sposta, elimina, aggiungi a una setlist |
 | `import_dialog.py` | finestra comune degli import (file o link) |
-| `note_editor.py` | finestra dell'editor visuale delle note (`NoteDialog`) e pezzi condivisi con quello degli accordi (palette, `Pager`, `paged_layout`, `experimental_badge`) |
-| `chord_editor.py` | finestra dell'editor visuale degli accordi (`ChordDialog`) |
+| `visual_editor.py` | **editor visuale di una sezione** (`VisualDialog`): lo spartito della sezione, e sotto la palette degli accordi o delle note secondo cosa si tocca; tiene il testo della sezione, annulla/ripristina comuni e *Applica* |
+| `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`, `experimental_badge`) |
+| `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog` |
 | `midi_mapping.py` | finestra di un mapping MIDI (MIDI learn, monitor) |
 | `report_dialog.py` | finestra *Segnala un problema* |
 | `busy.py` | velo "Un momento…" automatico su ogni azione (`Busy`): **mai chiamarlo a mano** |

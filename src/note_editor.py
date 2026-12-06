@@ -13,7 +13,7 @@ import flet.canvas as cv
 
 from modernsheet import notes_edit as ne
 from modernsheet import parse
-from modernsheet import midi_in, midi_map, midi_out
+from modernsheet import midi_in, midi_map, midi_out, report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
 from modernsheet.fonts import registry
@@ -41,6 +41,18 @@ def experimental_badge(size: int = 11) -> ft.Control:
 PAGE_ROWS = 2                  # rows of bars on one page of the editors (2 rows of 4 bars: 8 bars)
 
 
+class Live:
+    """The model of an editor panel as the palette's buttons see it: `live.left` calls the `left` of the panel's
+    model at the moment of the click (in the visual editor of a section the model is rebuilt on undo and when the
+    selection moves between chords and notes, so a method captured once would act on an old one)."""
+
+    def __init__(self, owner):
+        self._owner = owner
+
+    def __getattr__(self, name):
+        return lambda *a, **k: getattr(self._owner.ed, name)(*a, **k)
+
+
 def paged_layout(song, width: float, opts: dict, first: int, cur_bar: int):
     """The editors' sheet: rows of 4 bars (2 on a narrow window), PAGE_ROWS of them from row `first`, moved
     to the page holding bar `cur_bar` if that is elsewhere. Returns (layout, display list, first row)."""
@@ -63,19 +75,38 @@ def paged_layout(song, width: float, opts: dict, first: int, cur_bar: int):
     return lay, dl, first
 
 
+FIELD_EXTRA = 44                 # room in a field for its ✓ and X, beside the text
+FIELD_ICON = 22                  # the ✓ and the X: small, so the field keeps its dense height and its text centred
+
+
+def field_action(icon: str, tip: str, color, on_click) -> ft.Control:
+    """A small round button inside a field (as tall as its text: a 40 px IconButton made the field taller and
+    pushed the text off the line of the buttons)."""
+    return ft.Container(content=ic.icon(icon, 15, color), width=FIELD_ICON, height=FIELD_ICON, border_radius=FIELD_ICON / 2,
+                        alignment=ft.Alignment.CENTER, tooltip=tip, on_click=on_click)     # no ink: no focus
+
+
 def text_field(owner, label: str, width: float, apply) -> ft.TextField:
-    """A field of the editors (chord, syllable, annotation): Enter applies it; the X at its right, shown
-    while it has text, clears it (as the library's search). `owner`: the dialog (do, focus_in/out)."""
-    f = ft.TextField(label=label, dense=True, width=width, autocorrect=False, smart_quotes_type=False,
+    """A field of the editors (chord, syllable, annotation): the green ✓ at its right applies what is written,
+    as Enter does; the X, shown while it has text, clears it (as the library's search). `owner`: the dialog (do,
+    focus_in/out)."""
+    f = ft.TextField(label=label, dense=True, width=width + FIELD_EXTRA, autocorrect=False, smart_quotes_type=False,
                      smart_dashes_type=False, on_focus=owner.focus_in, on_blur=owner.focus_out,
+                     on_change=lambda e: None,          # the text typed reaches f.value, for the ✓
                      on_submit=lambda e: owner.do(lambda: apply(e.control.value)))
-    f.data = ic.button("x", tr("ed.clear_field"), lambda e: owner.do(lambda: apply("")), size=ic.SMALL + 2)
+    clear = field_action("x", tr("ed.clear_field"), ft.Colors.BLUE_GREY_500, lambda e: owner.do(lambda: apply("")))
+    # suffix_icon, not suffix: Material centres it in the field (a suffix sits on the top of the text line)
+    f.suffix_icon = ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+        field_action("check", tr("ed.confirm_field"), ft.Colors.GREEN_600,
+                     lambda e: owner.do(lambda: apply(f.value or ""))), clear, ft.Container(width=6)])
+    f.suffix_icon_size_constraints = ft.BoxConstraints(min_width=0, min_height=0)
+    f.data = clear
     return f
 
 
 def show_clear(*fields: ft.TextField):
     for f in fields:
-        f.suffix_icon = f.data if f.value and not f.disabled else None
+        f.data.visible = bool(f.value) and not f.disabled
 
 
 # SMuFL glyphs of the music font (MS Hand, the app's own): the palettes show real music symbols
@@ -131,7 +162,9 @@ def tool(tip: str, on_click, *, text: str | None = None, icon: str | None = None
         width=width, height=TOOL_H, border_radius=8, bgcolor=ft.Colors.SURFACE,
         alignment=ft.Alignment.CENTER if width else None, clip_behavior=ft.ClipBehavior.HARD_EDGE,
         padding=ft.Padding.symmetric(horizontal=0 if width else 10, vertical=0 if width or glyph else 8),
-        border=ft.Border.all(1, TOOL_BORDER), tooltip=tip, ink=True, on_click=on_click)
+        # no ink: a container with ink can take the keyboard focus, and the arrow keys would then walk the palette
+        # (Flutter's directional focus) besides moving the cursor on the sheet
+        border=ft.Border.all(1, TOOL_BORDER), tooltip=tip, on_click=on_click)
 
 
 def tool_group(title: str, controls: list[ft.Control]) -> ft.Container:
@@ -185,10 +218,12 @@ def event_text(key: str | None) -> tuple[str, str]:
     return what, tr("midi.ev_channel", c=ch)
 
 
-def palette_layout(groups: list[ft.Control], fields: ft.Control) -> ft.Control:
+def palette_layout(groups: list[ft.Control], fields: ft.Control | None) -> ft.Control:
+    """The palette's groups of buttons, then (on their own; in the visual editor of a section they are common
+    to its palettes and live there) the fields."""
     return ft.Column(tight=True, spacing=10, controls=[
         ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START, controls=groups),
-        fields])
+        *([fields] if fields is not None else [])])
 
 
 def tuplet_name(n: int) -> str:
@@ -206,7 +241,12 @@ def editor_actions(dialog: ft.AlertDialog, page: ft.Page, done, changed):
             page.update()
 
     def ask(e):
-        if not changed():
+        try:
+            unchanged = not changed()
+        except Exception as err:               # noqa: BLE001 — a broken state must never lock the dialog in
+            report.remember(err)
+            unchanged = False                   # ask, and Discard closes it
+        if unchanged:
             done(False)
             return
         dialog.actions = [
@@ -242,8 +282,10 @@ class NoteDialog:
     """One editing session of a notes block. `await run()` returns the new block text, or None."""
 
     def __init__(self, page: ft.Page, block: ne.Block, opts: dict, midi_input: str | None = None,
-                 on_midi_input=None, mappings: dict | None = None, mapping: str | None = None, on_mapping=None):
+                 on_midi_input=None, mappings: dict | None = None, mapping: str | None = None, on_mapping=None,
+                 host=None):
         self.page = page
+        self.host = host                          # the visual editor of a section (visual_editor.py), or None
         self.midi_input = midi_input              # MIDI keyboard chosen in this window (remembered by the app)
         self.on_midi_input = on_midi_input        # called with the new choice, to remember it
         self.listener = None
@@ -314,6 +356,12 @@ class NoteDialog:
         for c in (self.sheet, self.overlay):
             c.height = h
         self.sheet_box.height = h + 2
+        self.draw_overlay()
+
+    def draw_overlay(self):
+        """Over the drawn sheet (self.hits, bars numbered as the block's measures): the current note, the caret,
+        bars that do not fill their time signature; then the status line and the fields."""
+        block = self.ed.block
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
         for b, (x, y, w, hh) in bars.items():
@@ -471,6 +519,8 @@ class NoteDialog:
         """A MIDI event from the keyboard: the action it is mapped to, otherwise (a note-on) a note."""
         if self.fut is None or self.fut.done() or self.typing:
             return
+        if self.host is not None and not self.host.notes_active():
+            return                              # the visual editor is on the chords: notes are not written
         action = midi_map.action_for(self.mappings.get(self.mapping) or {}, ev.key)
         if action:
             self.do(self.actions()[action])
@@ -498,21 +548,31 @@ class NoteDialog:
         self.legend.visible = bool(mapping)
         self.legend.controls[1].value = tr("ned.mapped_legend", name=self.mapping or "")
 
+    def undo_action(self):
+        self.ed.undo()
+
+    def redo_action(self):
+        self.ed.redo()
+
     def actions(self) -> dict:
         """What every palette action does (midi_map.ACTIONS), for the MIDI mappings."""
-        ed = self.ed
+        ed = Live(self)
         acts = {f"fig{f}": (lambda f=f: ed.duration(f)) for f, _ in FIGS}
         acts.update({
             "rest": ed.rest, "bar_rest": lambda: ed.rest(bar=True), "chord": ed.toggle_chord,
             "sharp": lambda: ed.accidental(1), "flat": lambda: ed.accidental(-1), "natural": lambda: ed.accidental(0),
             "up": lambda: ed.step(1), "down": lambda: ed.step(-1), "oct_up": lambda: ed.step(7),
             "oct_down": lambda: ed.step(-7), "left": ed.left, "right": ed.right, "delete": ed.backspace,
-            "add_bar": ed.add_bar, "del_bar": ed.delete_bar, "undo": ed.undo, "redo": ed.redo,
+            "add_bar": ed.add_bar, "del_bar": ed.delete_bar, "undo": self.undo_action, "redo": self.redo_action,
             "dot": ed.dot, "tie": ed.toggle_tie, "group": self.toggle_group, "ungroup": ed.ungroup})
         return acts
 
     def do(self, action):
-        action()
+        try:
+            action()
+        except Exception as err:               # noqa: BLE001 — an editing bug: said, remembered, the dialog stays usable
+            report.remember(err)
+            self.message = tr("ved.action_failed", err=f"{type(err).__name__}: {err}")
         self.refresh()
 
     # ---- clicks on the sheet
@@ -577,7 +637,7 @@ class NoteDialog:
 
     # ---- the dialog
     def palette(self) -> ft.Control:
-        ed = self.ed
+        ed = Live(self)
         do = lambda action: (lambda e: self.do(action))           # noqa: E731
         wide = 48 if self.names == "italian" else 40
         notes = [tool(tr("ned.k_note", k=n), do(lambda n=n: ed.note(n)), text=note_name(n, self.names), width=wide,
@@ -598,6 +658,13 @@ class NoteDialog:
         self.chord_btn = reg("chord", tool(tr("ned.k_chord"), do(ed.toggle_chord), icon="rows-3", label=tr("ned.chord_mode")))
         # Duration last: "Ungroup" appears and disappears there, so nothing after it moves
         groups = [
+            # Edit first, where the chord-on-note palette of the visual editor has it too
+            tool_group(tr("ned.g_edit"), [
+                reg("left", tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40)),
+                reg("right", tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40)),
+                reg("delete", tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40)),
+                reg("add_bar", tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar"))),
+                reg("del_bar", tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")))]),
             tool_group(tr("ned.g_insert"), notes + rests + [self.chord_btn]),
             tool_group(tr("ned.g_pitch"), [
                 reg("sharp", tool(tr("ned.k_sharp"), do(lambda: ed.accidental(1)), glyph=GLYPHS["sharp"], width=40, glyph_dy=-6)),
@@ -607,12 +674,6 @@ class NoteDialog:
                 reg("down", tool(tr("ned.k_down"), do(lambda: ed.step(-1)), icon="arrow-down", width=40)),
                 reg("oct_up", tool(tr("ned.k_oct_up"), do(lambda: ed.step(7)), icon="chevrons-up", label="8va")),
                 reg("oct_down", tool(tr("ned.k_oct_down"), do(lambda: ed.step(-7)), icon="chevrons-down", label="8va"))]),
-            tool_group(tr("ned.g_edit"), [
-                reg("left", tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40)),
-                reg("right", tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40)),
-                reg("delete", tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40)),
-                reg("add_bar", tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar"))),
-                reg("del_bar", tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")))]),
             tool_group(tr("ned.g_duration"), figs + [
                 reg("dot", tool(tr("ned.k_dot"), do(ed.dot), glyph=GLYPHS["dot"], width=40, glyph_dy=-10)),
                 reg("tie", tool(tr("ned.k_tie"), do(ed.toggle_tie), text="⌒", text_size=18, label=tr("ned.tie"))),
@@ -621,7 +682,7 @@ class NoteDialog:
         fields = ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
             self.chord, self.lyric,
             ft.Text(tr("ned.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, expand=True)])
-        return palette_layout(groups, fields)
+        return palette_layout(groups, fields if self.host is None else None)
 
     async def run(self) -> str | None:
         self.loop = asyncio.get_running_loop()

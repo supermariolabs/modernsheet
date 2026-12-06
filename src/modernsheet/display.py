@@ -12,6 +12,7 @@ Operations (tuples, first item is the kind):
                fill_rgb|None, stroke_rgb|None, width)
     ("text",   x, y, string, font, size, fill_rgb, outline_width)   y = baseline;
                outline_width > 0 → also stroke the glyph outline (faux bold)
+    ("link",   x0, y0, x1, y1, url)       a clickable area of the PDF (nothing is drawn; screens skip it)
 
 `Surface` records these operations behind the small subset of the reportlab canvas API
 that the layout code uses, so the layout reads like ordinary drawing code.
@@ -30,7 +31,7 @@ class DisplayList:
     fonts: dict[str, str] = field(default_factory=dict)       # font name → file path
     warnings: list[str] = field(default_factory=list)
     # where bars and notes landed, for the note editor's clicks and highlights (not drawn by backends):
-    # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1), "note" or "chord"; bar = index in
+    # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1), "note", "chord" or "notechord" (a chord symbol over a stem of notated bars); bar = index in
     # song.bars, stem = index of the stem (a note, notes on one stem, or a rest) or of the chord event in the bar
     hits: list[tuple] = field(default_factory=list)
 
@@ -95,6 +96,8 @@ def moved(o: tuple, k: float = 1.0, dx: float = 0.0) -> tuple:
         return (kind, *xy(o[1:3]), o[3] * k, o[4], o[5], o[6] * k)
     if kind == "path":
         return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3], o[4] * k)
+    if kind == "link":
+        return (kind, *xy(o[1:5]), o[5])
     return (kind, *xy(o[1:3]), o[3], o[4], o[5] * k, o[6], o[7] * k)
 
 
@@ -142,6 +145,10 @@ class Surface:
     # -- pages
     def _add(self, op):
         self.dl.pages[-1].append(moved(op, 1.0, self.dx) if self.dx else op)
+
+    def linkURL(self, url, rect):
+        """A clickable web address over rect (x0, y0, x1, y1), as reportlab's canvas.linkURL."""
+        self._add(("link", *rect, url))
 
     def showPage(self):
         self.dl.pages.append([])

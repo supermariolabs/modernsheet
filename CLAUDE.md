@@ -40,7 +40,7 @@ Controllo visivo di un PDF (i test non vedono la grafica):
 ## Architettura (tre strati, `src/modernsheet/`)
 
 1. **Parser e modello** — `theory.py`, `model.py`, `musicxml.py`, `parser.py` → `formats/` (un parser per versione
-   del formato, `formats/v1.py`): `.chs` (+ MusicXML) → `Song`. Solo libreria standard.
+   del formato, `formats/v1.py`, `formats/v2.py` corrente): `.chs` (+ MusicXML) → `Song`. Solo libreria standard.
 2. **Impaginazione** — `layout.py`, `fonts.py`, `display.py`: `Song` → `DisplayList` (pagine di operazioni
    `line`, `rect`, `circle`, `path`, `text` in punti PDF, origine in basso a sinistra).
    **Non deve importare reportlab né flet.** Il testo si misura con `fonts.py` (fontTools; larghezze in
@@ -110,7 +110,8 @@ font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/exa
 - Griglia `uniform` (default): tutte le battute larghe uguali, calcolate sulla riga più lunga; una battuta
   affollata occupa 2+ slot invece di rimpicciolire sotto `chord_fit_size`. Nessuna sovrapposizione.
 - Durate in movimenti (quarti), minimo mezzo movimento; divisione in parti uguali per gli accordi senza
-  durata; battuta senza accordi = continuazione (`%`); `[/]` = stop.
+  durata; battuta senza accordi = continuazione (`%`). Formato v2 (dalla 0.68): al posto di un accordo i simboli `[_]`
+  (non stampato) `[/]` `[%]`, con la loro durata come un accordo; stop = `[N.C.]` (in v1 era `[/]`); niente colpi `[C,,]`.
 - `|:` non crea mai una battuta vuota prima di sé; una volta (`{volta: N}`) si chiude a `:|`, a
   `{volta_end}` o a fine riga del sorgente; la 2ª volta va a capo, allineata a destra sotto la 1ª, solo
   battute (niente chiave/armatura); l'ultima volta chiude con doppia stanghetta.

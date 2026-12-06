@@ -1,5 +1,5 @@
 # Brano originale che mostra Segno, To Coda, D.S. al Coda, Coda e le righe di testo {text}
-{format: v1}
+{format: v2}
 {title: Segno e Coda}
 {subtitle: D.S. al Coda}
 {artist: Modern Sheet .chs}
@@ -27,5 +27,5 @@
 
 {start_of_coda: Coda}
 {coda}
-| [Am7] | [D7] | [G] | [G] [/] |
+| [Am7] | [D7] | [G] | [G] [N.C.] |
 {end_of_coda}

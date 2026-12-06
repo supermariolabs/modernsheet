@@ -1,5 +1,5 @@
 # Importato da Chord Sheet Maker (chordsheet.com)
-{format: v1}
+{format: v2}
 {title: Esempio da Chord Sheet Maker}
 {artist: Brano di prova}
 {key: G}
@@ -27,7 +27,7 @@
 
 {start_of_bridge: Bridge}
 | {time: 3/4} [Em7] | [Bm7] | [C] | [Bm7] | [C] |
-{br} | {time: 4/4} [Am7] [D] | [<G,] | [/:2] [D~] {ds: al Coda} ||
+{br} | {time: 4/4} [Am7] [D] | [<G:2] [/:2] | [N.C.:2] [D~] {ds: al Coda} ||
 {end_of_bridge}
 
 {start_of_coda: Coda}
