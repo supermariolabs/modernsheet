@@ -61,7 +61,7 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `bar_width` | `{bar_width: fit}` | `uniform` (battute uguali, la *Griglia* dell'app) o `fit` (*Riempi*). Vedi [Impaginazione](#impaginazione). |
 | `bars_per_line` | `{bars_per_line: 6}` | Battute per riga. Vedi [Impaginazione](#impaginazione). |
 | `row_spacing` | `{row_spacing: wide}` | Spazio fra le righe: `compact`, `normal`, `wide`, `extra` o una percentuale fra 50% e 300% (`120%`). |
-| `view` | `{view: lyrics}` | Come si apre il brano: `lyrics`, testo con gli accordi sopra (ammette righe di sole parole), o `lead`, lo spartito |
+| `view` | `{view: lyrics}` | Come si apre il brano: `lyrics`, testo con gli accordi sopra (ammette righe di sole parole), `chords`, solo la griglia degli accordi (senza note né testo), o `lead`, lo spartito |
 | `chords` | `{chords: hide}` | Vista Testo senza accordi, con le parole e le annotazioni: per chi canta |
 | `columns` | `{columns: 2}` | Due colonne: nella vista Testo il testo scorre nella colonna sinistra e poi nella destra, nello spartito due pagine affiancate sul foglio |
 | `orientation` | `{orientation: landscape}` | La pagina orizzontale (`landscape`) o verticale (`portrait`, predefinita), in entrambe le viste |

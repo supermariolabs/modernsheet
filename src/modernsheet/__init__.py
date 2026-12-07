@@ -18,7 +18,7 @@ from .layout import THEMES, Layout, layout_class, layout_fitted, layout_sheets
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.69.0"
+__version__ = "0.72.0"
 
 
 def layout(song: Song, *, page_fit: str = "none", view: str = "auto", columns: str = "auto",

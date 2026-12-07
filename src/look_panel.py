@@ -61,7 +61,7 @@ class LookPanel:
             return lambda v: self.set_look(key, v)
 
         # page. Lead sheet or words and chords: the song says how it opens ({view}), this is for the open song only
-        self.view_seg = choice([(v, tr(f"ed.view.{v}"), tr(f"ed.view_tip.{v}")) for v in ("lead", "lyrics")], opt("view"))
+        self.view_seg = choice([(v, tr(f"ed.view.{v}"), tr(f"ed.view_tip.{v}")) for v in ("lead", "chords", "lyrics")], opt("view"))
         # the "realbook" theme is shown as "Fake Book" (a generic name): "The Real Book" is a trademark (SPEC §8.6)
         self.theme_seg = choice([("realbook", "Fake Book", None), ("clean", "Clean", None)], opt("theme"))
         self.width_seg = choice([("uniform", tr("opt.grid"), None), ("fit", tr("opt.fill"), None)], opt("bar_width"))
@@ -152,8 +152,9 @@ class LookPanel:
 
     def look_for_view(self, view: str):
         """No staff and no bar grid in the lyrics view: the options that only act on them go away; hiding the chords
-        is only there (columns and orientation are in both views)."""
-        self.width_row.visible = self.notation_row.visible = self.staff_stepper.visible = view != "lyrics"
+        is only there (columns and orientation are in all views); the chords view has no notes, so no notation."""
+        self.width_row.visible = self.staff_stepper.visible = view != "lyrics"
+        self.notation_row.visible = view == "lead"
         self.hide_row.visible = view == "lyrics"
 
     def toggle_look(self, e=None):

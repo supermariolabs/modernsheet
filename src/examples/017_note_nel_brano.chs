@@ -4,6 +4,7 @@
 # Note come gli accordi (G, Bb, F#), durate come figure (8 = croma, 4. = semiminima puntata),
 # ottava relativa alla nota precedente (' e , per spostarla, @5 per fissarla), R = pausa, - = legatura,
 # 3( … ) = terzina; il testo cantato sulla riga w: sotto, una sillaba per nota.
+# Con {view: chords} nell'intestazione (o Aspetto › Vista › Accordi) lo stesso brano è solo la griglia degli accordi.
 {format: v2}
 {title: 017 · Note nel brano}
 {subtitle: Blues del lunedì — con le note scritte nel .chs}

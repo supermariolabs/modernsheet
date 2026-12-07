@@ -19,8 +19,12 @@ class Parser(v1.Parser):
     STROKES = False
 
     def directive(self, body: str) -> None:
-        """{orientation: portrait|landscape} (0.68.1, SPEC §4.2): the sheet upright or sideways, the song's own."""
+        """{orientation: portrait|landscape} (0.68.1, SPEC §4.2): the sheet upright or sideways, the song's own.
+        {view: chords} (0.72, SPEC §4.9b): the song as a grid of chords; the other views as in format 1."""
         name, value = v1.split_directive(body)
+        if name == "view" and value.strip().lower() == "chords":
+            self.song.meta["view"] = "chords"
+            return
         if name != "orientation":
             return super().directive(body)
         if self.song.sections:

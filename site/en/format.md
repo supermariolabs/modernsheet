@@ -61,7 +61,7 @@ The directives at the top of the file, before the first section, describe the so
 | `bar_width` | `{bar_width: fit}` | `uniform` (equal bars, the app's *Grid*) or `fit`. See [Layout](#layout). |
 | `bars_per_line` | `{bars_per_line: 6}` | Bars per row. See [Layout](#layout). |
 | `row_spacing` | `{row_spacing: wide}` | Space between rows: `compact`, `normal`, `wide`, `extra` or a percentage between 50% and 300% (`120%`). |
-| `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), or `lead`, the lead sheet |
+| `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), `chords`, only the grid of chords (no notes, no words), or `lead`, the lead sheet |
 | `chords` | `{chords: hide}` | Lyrics view without chords, with the words and the annotations: for singers |
 | `columns` | `{columns: 2}` | Two columns: in the lyrics view the words run down the left column, then the right one; on the lead sheet two pages side by side on the sheet |
 | `orientation` | `{orientation: landscape}` | The page sideways (`landscape`) or upright (`portrait`, the default), in both views |

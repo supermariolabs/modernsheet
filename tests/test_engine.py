@@ -1107,3 +1107,25 @@ def test_page_columns_and_orientation():
     bad = parse("{format: v2}\n{orientation: sideways}\n")
     assert any("orientation 'sideways'" in x for x in bad.warnings)
 
+
+
+def test_chords_view():
+    """The chords view (SPEC §4.9b): {view: chords} (format 2) or view="chords" draws the song's chord grid: the notated
+    bars become bars of chords, no words, no notes; the source's song is not changed; format 1 does not know it."""
+    from modernsheet.layout import ChordsLayout, Layout, chord_grid, layout_class
+    src = (EX / "017_note_nel_brano.chs").read_text(encoding="utf-8")
+    song = parse(src, base_dir=EX)
+    assert layout_class(song, "chords") is ChordsLayout and layout_class(song) is Layout
+    grid = chord_grid(song)
+    assert not any(b.notation for b in grid.bars) and not any(e.lyric for b in grid.bars for e in b.events)
+    assert [[e.chord for e in b.events] for b in grid.bars] == [[e.chord for e in b.events] for b in song.bars]
+    assert any(b.notation for b in song.bars)                  # the song itself keeps its notes
+    lead = layout(song)
+    chords = layout(song, view="chords")
+    texts = {op[3] for p in chords.pages for op in p if op[0] == "text"}
+    assert "Il" not in texts and len(chords.pages) <= len(lead.pages)
+    opened = parse(src.replace("{key: F}", "{view: chords}\n{key: F}"), base_dir=EX)
+    assert opened.meta["view"] == "chords" and not opened.warnings
+    assert layout_class(opened) is ChordsLayout
+    old = parse("{format: v1}\n{view: chords}\n{start_of_verse: A}\n| [C] |\n{end_of_verse}\n")
+    assert "view" not in old.meta and old.warnings

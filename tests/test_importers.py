@@ -645,3 +645,109 @@ def test_chordpro_cli(tmp_path):
     plain = tmp_path / "plain.txt"
     plain.write_text("solo parole\nsenza accordi\n", encoding="utf-8")
     assert subprocess.run([sys.executable, str(ROOT / "chordpro_cli.py"), str(plain)], capture_output=True).returncode == 1
+
+
+# ---- import from MusicXML (SPEC §9g)
+EXAMPLES = Path(__file__).resolve().parent.parent / "src" / "examples"
+
+
+@pytest.mark.parametrize("path", sorted(EXAMPLES.glob("*.chs")), ids=lambda p: p.stem)
+def test_musicxml_import_round_trip(path):
+    """Export (§9f) then import (§9g), with chords only and with the notes: the same chords, repeats, endings and keys
+    in every bar, the same notes in the notated ones, no warnings."""
+    from modernsheet import musicxml_in as mi
+    from modernsheet import parse
+    from modernsheet.musicxml_out import to_musicxml
+    song = parse(path.read_text(encoding="utf-8"), base_dir=EXAMPLES)
+    if not song.bars:
+        return
+    root = mi.read_root(to_musicxml(song).encode("utf-8"), "x.musicxml")
+    infos = mi.parts(root)
+    chords = mi.chord_part(infos)
+
+    def norm(c):
+        return "N.C." if c in ("/", "N.C.") else c.strip("()")
+    for notes in (None, mi.default_notes(infos, chords)):
+        back = parse(mi.to_chs(root, chords, notes).chs)
+        assert not back.warnings
+        assert [[norm(e.chord) for e in b.events if e.chord and not e.symbol] for b in back.bars] == \
+            [[norm(e.chord) for e in b.events if e.chord and not e.symbol] for b in song.bars]
+        assert [(b.repeat_start, b.repeat_end, b.volta, b.key) for b in back.bars] == \
+            [(b.repeat_start, b.repeat_end, b.volta, b.key) for b in song.bars]
+        if notes:
+            for a, b in zip(song.bars, back.bars):
+                if a.notation:
+                    assert [(n.step, n.alter, n.octave, round(n.dur, 6)) for n in a.notation.notes] == \
+                        [(n.step, n.alter, n.octave, round(n.dur, 6)) for n in b.notation.notes]
+
+
+def _note(pitch, dur=4, kind="quarter", slash=False, lyric=""):
+    head = "<notehead>slash</notehead>" if slash else ""
+    lyr = f"<lyric><syllabic>single</syllabic><text>{lyric}</text></lyric>" if lyric else ""
+    if pitch is None:
+        return f"<note><rest/><duration>{dur}</duration><voice>1</voice><type>{kind}</type></note>"
+    return (f"<note><pitch><step>{pitch[0]}</step><octave>{pitch[1]}</octave></pitch><duration>{dur}</duration>"
+            f"<voice>1</voice><type>{kind}</type>{head}{lyr}</note>")
+
+
+def _harm(step, kind="major"):
+    return f"<harmony><root><root-step>{step}</root-step></root><kind>{kind}</kind></harmony>"
+
+
+LEAD = """<?xml version="1.0"?><score-partwise version="4.0"><work><work-title>Prova</work-title></work>
+<identification><creator type="composer">Qualcuno</creator></identification>
+<part-list><score-part id="P1"><part-name>Voce</part-name></score-part><score-part id="P2"><part-name>Accordi</part-name>
+</score-part><score-part id="P3"><part-name>Basso</part-name></score-part></part-list>
+<part id="P1">{voice}</part><part id="P2">{chords}</part><part id="P3">{bass}</part></score-partwise>"""
+ATTRS = ('<attributes><divisions>4</divisions><key><fifths>-1</fifths><mode>major</mode></key>'
+         '<time><beats>4</beats><beat-type>4</beat-type></time></attributes>')
+
+
+def _lead_sheet() -> str:
+    """Four bars: a voice without chord symbols that sings in bars 3–4, chords on slashes (a double bar after bar 2),
+    a bass line."""
+    voice = "".join(f'<measure number="{i}">{ATTRS if i == 1 else ""}' +
+                    (_note(None, 16, "whole") if i < 3 else _note(("F", 4), 8, "half", lyric="la") +
+                     _note(("A", 4), 8, "half")) + "</measure>" for i in range(1, 5))
+    slashes = "".join(_note(("B", 4), slash=True) for _ in range(4))
+    chords = "".join(f'<measure number="{i}">{ATTRS if i == 1 else ""}{_harm(c, k)}{slashes}'
+                     + ('<barline location="right"><bar-style>light-light</bar-style></barline>' if i == 2 else "")
+                     + "</measure>" for i, (c, k) in enumerate([("F", "major"), ("G", "minor-seventh"),
+                                                                ("F", "major"), ("G", "minor-seventh")], 1))
+    bass = "".join(f'<measure number="{i}">{ATTRS if i == 1 else ""}{_note(("F", 2), 16, "whole")}</measure>'
+                   for i in range(1, 5))
+    return LEAD.format(voice=voice, chords=chords, bass=bass)
+
+
+def test_musicxml_import_parts_and_sections(tmp_path):
+    """The chord part is found by itself (slashes are not notes), the notes come from the part chosen; sections at the
+    double bar, the same letter for the same chords; a compressed .mxl is read too; the song is saved and opens."""
+    import zipfile
+
+    from modernsheet import musicxml_in as mi
+    from modernsheet import parse
+    text = _lead_sheet()
+    root = mi.read_root(text.encode(), "s.musicxml")
+    infos = mi.parts(root)
+    assert [(p.name, p.chords, p.notes, p.lyrics) for p in infos] == \
+        [("Voce", 0, 4, True), ("Accordi", 4, 0, False), ("Basso", 0, 4, False)]
+    chords = mi.chord_part(infos)
+    assert chords.name == "Accordi" and mi.default_notes(infos, chords).name == "Voce"
+    only = parse(mi.to_chs(root, chords, None).chs)
+    assert only.meta["title"] == "Prova" and only.meta["composer"] == "Qualcuno" and only.meta["key"] == "F"
+    assert [s.label for s in only.sections] == ["A", "A"]          # same chords after the double bar: A again
+    assert not any(b.notation for b in only.bars)
+    voice = parse(mi.to_chs(root, chords, infos[0]).chs)
+    assert [bool(b.notation) for b in voice.bars] == [False, False, True, True]
+    assert [e.chord for e in voice.bars[3].events] == ["Gm7"] and voice.bars[2].notation.notes[0].lyric == "la"
+    assert not voice.warnings
+    mxl = tmp_path / "s.mxl"
+    with zipfile.ZipFile(mxl, "w") as z:
+        z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="s.xml"/></rootfiles></container>')
+        z.writestr("s.xml", text)
+    path, warnings = mi.import_file(tmp_path, mxl.read_bytes(), "s.mxl", 3)
+    assert path.name == "Prova.chs" and not warnings
+    song = parse(path.read_text(encoding="utf-8"))
+    assert all(b.notation for b in song.bars) and song.bars[0].notation.notes[0].octave == 2 and not song.warnings
+    with pytest.raises(ValueError):
+        mi.read_root(b"<score-timewise/>", "t.xml")

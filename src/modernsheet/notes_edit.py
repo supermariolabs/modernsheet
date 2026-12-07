@@ -133,10 +133,11 @@ class Block:
                     for ev, n in zip(evs, ns):
                         ev.lyric = n.lyric
                 continue
-            if s.startswith("{"):
+            volta_row = bool(re.match(r"\{\s*volta\s*:[^}]*\}\s*\[?[^\s{]*", s)) and "|" in s
+            if s.startswith("{") and not volta_row:    # a row may begin with its ending: {volta: 2} [C]R* | …
                 m = DIRECTIVE_RE.match(s)
                 raise Unsupported("{" + (m.group(1) if m else s) + "}")
-            if not s.startswith(("|", ":")):
+            if not s.startswith(("|", ":")) and not volta_row:
                 raise Unsupported(s.split()[0])
             row_start = len(measures)
             row_notes, row_events = [], []

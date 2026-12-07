@@ -441,3 +441,68 @@ def test_musicxml_parts(tmp_path):
     conv = library.convert_musicxml(text, "due_parti.musicxml", tmp_path, part=2)
     assert conv.count == 1 and conv.exact and "w: Due par- ti nel" in conv.text and "| [C] E D" in conv.text
     assert "# {musicxml: due_parti.musicxml | part=2}" in conv.text              # the part chosen, as a trace
+
+
+def test_note_editor_reads_a_row_that_begins_with_its_ending():
+    """A notes row may begin with its ending ({volta: 2} [D]R* | R* ||, as chord rows do): the note editor reads it
+    (it used to refuse it as an unknown directive) and writes it back with the same meaning."""
+    src = ("{start_of_notes}\n|: [D]R* | [E7]R* | {volta: 1} [A7]R* | R* :|\n{volta: 2} [D]R* | R* ||\n"
+           "{end_of_notes}\n")
+    blk = ne.Block.read(src, "D", 4, 4)
+    assert [m.volta for m in blk.measures] == [None, None, "1", None, "2", None]
+    assert blk.measures[3].repeat_end == 2 and blk.measures[5].double_bar
+
+    def shape(text):
+        song = parse("{key: D}\n{time: 4/4}\n{start_of_verse}\n" + text + "{end_of_verse}\n")
+        return [(b.volta, b.repeat_start, b.repeat_end, [e.chord for e in b.events]) for b in song.bars]
+    assert shape(blk.write()) == shape(src)
+
+
+@pytest.mark.parametrize("path", sorted(EX.glob("*.chs")), ids=lambda p: p.stem)
+def test_musicxml_export_round_trip(path, tmp_path):
+    """MusicXML export (SPEC §9f): well formed; read back, every bar has the same chords, the same notes and the same
+    repeats and endings as the song."""
+    import xml.dom.minidom
+    from modernsheet.musicxml import read_musicxml
+    from modernsheet.musicxml_out import to_musicxml
+    song = parse(path.read_text(encoding="utf-8"), base_dir=EX)
+    if not song.bars:
+        return                                                    # words only (lyrics view): nothing to export
+    text = to_musicxml(song)
+    xml.dom.minidom.parseString(text.encode("utf-8"))
+    out = tmp_path / "out.musicxml"
+    out.write_text(text, encoding="utf-8")
+    measures, _ = read_musicxml(out)
+    assert len(measures) == len(song.bars)
+
+    def norm(c):
+        return "N.C." if c in ("/", "N.C.") else c.strip("()")
+    assert [[norm(e.chord) for e in b.events if e.chord and not e.symbol] for b in song.bars] == \
+        [[norm(c) for _, c in ms["harmonies"]] for ms in measures]
+    for b, ms in zip(song.bars, measures):
+        assert (b.repeat_start, b.repeat_end, bool(b.volta)) == (ms["repeat_start"], ms["repeat_end"], bool(ms["volta"]))
+        if b.notation:
+            assert [(n.step, n.alter, n.octave, round(n.dur, 6), n.chord, n.tie_start, n.lyric.rstrip("-"))
+                    for n in b.notation.notes] == \
+                [(n.step, n.alter, n.octave, round(n.dur, 6), n.chord, n.tie_start, n.lyric.rstrip("-"))
+                 for n in ms["notes"]]
+
+
+def test_musicxml_export_chords_and_cli(tmp_path):
+    """Chord qualities as MusicXML kinds and degrees (7b9, 7sus4, 6/9…; 'other' when it cannot be said); transposed
+    export from the command line."""
+    from modernsheet import cli
+    from modernsheet.musicxml_out import harmony_xml, kind_and_degrees
+    assert kind_and_degrees("7b9#11") == ("dominant", [(9, -1, "add"), (11, 1, "add")])
+    assert kind_and_degrees("7sus4") == ("suspended-fourth", [(7, 0, "add")])
+    assert kind_and_degrees("m7b5") == ("half-diminished", []) and kind_and_degrees("7alt") == ("other", [])
+    x = harmony_xml("Bbmaj7/F")
+    assert "<root-step>B</root-step><root-alter>-1</root-alter>" in x and "<bass-alter>0" not in x
+    assert "<bass-step>F</bass-step>" in x and ">major-seventh</kind>" in x
+    assert 'text="N.C."' in harmony_xml("/")
+    song = tmp_path / "s.chs"
+    song.write_text("{format: v2}\n{title: S}\n{key: C}\n{time: 4/4}\n{start_of_verse}\n| [C] | [G7] ||\n"
+                    "{end_of_verse}\n", encoding="utf-8")
+    assert cli.main([str(song), "--musicxml", "-t", "2"]) == 0
+    text = (tmp_path / "s.musicxml").read_text(encoding="utf-8")
+    assert "<root-step>D</root-step>" in text and "<fifths>2</fifths>" in text and "<notehead>slash</notehead>" in text

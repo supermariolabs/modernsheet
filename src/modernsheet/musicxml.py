@@ -191,7 +191,10 @@ def _read_part(part) -> list[dict]:
                 for deg in el.findall("degree"):
                     val, alt = _text(deg, "degree-value"), int(_text(deg, "degree-alter", "0"))
                     suffix += {-1: "b", 1: "#"}.get(alt, "add" if _text(deg, "degree-type") == "add" else "") + (val or "")
-                name = step + {-1: "b", 1: "#"}.get(alter, "") + suffix
+                # how chord charts write these: a sus with an added 7th is 7sus4, a sixth with an added 9th is 6/9
+                suffix = {"sus4add7": "7sus4", "sus2add7": "7sus2", "6add9": "6/9"}.get(suffix, suffix)
+                # kind "none": no chord (N.C.), whatever the root says (a root is required even there)
+                name = "N.C." if kind == "none" else step + {-1: "b", 1: "#"}.get(alter, "") + suffix
                 bass = _text(el, "bass/bass-step")
                 if bass:
                     name += "/" + bass + {-1: "b", 1: "#"}.get(int(float(_text(el, "bass/bass-alter", "0"))), "")

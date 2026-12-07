@@ -40,8 +40,9 @@ def main(argv=None):
                        ("note", "annotations and text lines")):
         ap.add_argument(f"--{name}-size", type=int, default=100, metavar="PERCENT",
                         help=f"size of {what}, %% of the theme's (default 100)")
-    ap.add_argument("--view", choices=["auto", "lead", "lyrics"], default="auto",
-                    help="lead: lead sheet; lyrics: words with the chords above; auto: what the song says ({view})")
+    ap.add_argument("--view", choices=["auto", "lead", "lyrics", "chords"], default="auto",
+                    help="lead: lead sheet; lyrics: words with the chords above; chords: grid of chords, no notes or words; "
+                         "auto: what the song says ({view})")
     ap.add_argument("--columns", choices=["auto", "1", "2"], default="auto",
                     help="one or two columns (lyrics view: the words run from one into the other; lead sheet: two pages "
                          "side by side on the sheet); auto: what the song says ({columns})")
@@ -55,6 +56,8 @@ def main(argv=None):
                     help="(before 0.68.1, still read) one: shrink everything so that the whole song is on one page; two: "
                          "the same as --columns 2 --orientation landscape")
     ap.add_argument("--check", action="store_true", help="only parse and report warnings")
+    ap.add_argument("--musicxml", action="store_true",
+                    help="write MusicXML (.musicxml) instead of PDF: chords over slashes, notes, repeats (transposed by -t)")
     fmt = ap.add_argument_group(".chs format versions")
     fmt.add_argument("--format-info", action="store_true",
                      help=f"print the format of each file (this version reads up to {label(CURRENT)})")
@@ -70,6 +73,11 @@ def main(argv=None):
         song = parse(src.read_text(encoding="utf-8"), transpose=args.transpose, base_dir=src.parent)
         if args.check:
             print(f"{src}: {len(song.sections)} sections, {len(song.bars)} bars")
+        elif args.musicxml:
+            from .musicxml_out import to_musicxml
+            out = output_path(args, src, ".musicxml")
+            out.write_text(to_musicxml(song), encoding="utf-8")
+            print(f"{src} -> {out}")
         else:
             out = output_path(args, src, ".pdf")
             render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,

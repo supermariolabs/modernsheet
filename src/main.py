@@ -39,6 +39,7 @@ from full_view import FullView
 from report_dialog import ReportDialog
 from setlist_view import Setlists
 from midi_turn import MidiTurn
+from modernsheet import musicxml_in
 from modernsheet import blocks, chordpro, chords_edit, chords_over, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
 from modernsheet import __version__, fonts, keyfind, midi_out, report
 from modernsheet import ui_icons as ic
@@ -50,7 +51,7 @@ from modernsheet.settings import SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
 from note_editor import NoteDialog
 from visual_editor import VisualDialog, notes_blocks
-from import_dialog import CHORDSHEET, IREAL, ImportDialog
+from import_dialog import CHORDSHEET, IREAL, ImportDialog, PartsDialog
 from midi_mapping import MappingDialog
 
 HERE = Path(__file__).resolve().parent
@@ -899,6 +900,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     icon=ic.icon("file-input"), tooltip=tr("lib.import"), menu_position=ft.PopupMenuPosition.UNDER,
                     items=[ft.PopupMenuItem(icon=ic.icon("file-text", ic.SMALL + 2), content=ft.Text(tr("lib.import_file")),
                                             on_click=self.pick_file),
+                           ft.PopupMenuItem(icon=ic.icon("file-music", ic.SMALL + 2), content=ft.Text(tr("mxl.menu")),
+                                            on_click=self.open_musicxml),
                            ft.PopupMenuItem(icon=ic.icon("music", ic.SMALL + 2), content=ft.Text(tr("ireal.title")),
                                             on_click=self.open_ireal),
                            ft.PopupMenuItem(icon=ic.icon("list-music", ic.SMALL + 2), content=ft.Text(tr("csm.title")),
@@ -2168,6 +2171,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     icon=ic.icon("share" if self.page.platform == ft.PagePlatform.IOS else "share-2"),
                     tooltip=tr("ed.share_menu"), menu_position=ft.PopupMenuPosition.UNDER,
                     items=[item("file-down", "ed.export_pdf", self.export_pdf),
+                           item("file-music", "ed.export_musicxml", self.export_musicxml),
                            *([item("share-2", "ed.share_pdf", self.share_pdf),
                               item("file-text", "ed.share_chs", self.share_chs)] if mobile else []),
                            item("archive", "ed.export_zip", self.export_song_zip)]),
@@ -3197,8 +3201,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         return notes_edit.find_block(self.text, self.text.count("\n", 0, caret))
 
     def lyrics_view(self) -> bool:
-        """The song shown as words with chords ({view: lyrics}, or tried in Appearance): no bars to edit on a sheet."""
-        return str(self.look_value("view")) == "lyrics"
+        """The song shown as words with chords or as a grid of chords ({view: lyrics}, {view: chords}, or tried in
+        Appearance): the sheet does not show the bars as written, so there is nothing to edit on it."""
+        return str(self.look_value("view")) in ("lyrics", "chords")
 
     def show_visual_editors(self) -> bool:
         """The Visual edit button in a section (its chords and notes), the Notes one at a notes block outside any
@@ -3895,12 +3900,15 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         MusicXML files it cites, never overwriting (library.import_song); then open the copy."""
         if not self.root:
             return
-        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip", *chordpro.EXTENSIONS, "txt"],
+        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip", *chordpro.EXTENSIONS, "txt", *musicxml_in.EXTENSIONS],
                                              with_data=True)
         if not files:
             return
         f = files[0]
         src = Path(f.path) if f.path and Path(f.path).exists() else None
+        if f.name.lower().endswith(tuple("." + x for x in musicxml_in.EXTENSIONS)):
+            await self.import_musicxml(f, src)
+            return
         if f.name.lower().endswith(".zip"):
             await self.import_zip_file(f, src)
             return
@@ -3952,6 +3960,45 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.toast((tr("lib.imported_chs", name=songs[0].name, folder=self.place_label(dest)) if len(songs) == 1
                     else tr("lib.zip_imported", n=len(songs), folder=self.place_label(dest))) +
                    (tr("ireal.to_check", n=to_check) if to_check else ""))
+        self.run(self.sync_now())
+
+    async def open_musicxml(self, e=None):
+        """Import a lead sheet from a MusicXML file (.musicxml, .xml, .mxl; SPEC §9g)."""
+        if not self.root:
+            return
+        files = await self.picker.pick_files(dialog_title=tr("mxl.choose"), with_data=True,
+                                             allowed_extensions=list(musicxml_in.EXTENSIONS))
+        if files:
+            f = files[0]
+            await self.import_musicxml(f, Path(f.path) if f.path and Path(f.path).exists() else None)
+
+    async def import_musicxml(self, f, src: Path | None):
+        """The parts of the file in a window (PartsDialog): the chords from the part that has them, the notes from the
+        part chosen, or none; then the new song is written into the open folder and opened."""
+        try:
+            data = src.read_bytes() if src else (f.bytes or b"")
+            root = await asyncio.to_thread(musicxml_in.read_root, data, f.name)
+        except Exception as err:                   # noqa: BLE001  not a MusicXML file, or damaged
+            self.toast(tr("mxl.bad", name=f.name, err=err))
+            return
+        infos = musicxml_in.parts(root)
+        chords = musicxml_in.chord_part(infos)
+        if chords is None and not any(p.melody for p in infos):
+            self.toast(tr("mxl.nothing"))
+            return
+        choice = await PartsDialog(self.page, f.name, infos, chords, musicxml_in.default_notes(infos, chords)).run()
+        if not choice:
+            return
+        dest = self.target_folder()
+        try:
+            path, warnings = await asyncio.to_thread(musicxml_in.import_file, dest, data, f.name, choice[1])
+        except (OSError, ValueError) as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        self.rescan()
+        self.open_song(path)
+        self.toast(tr("lib.imported_chs", name=path.name, folder=self.place_label(dest)) +
+                   (tr("ireal.to_check", n=1) if warnings else ""))
         self.run(self.sync_now())
 
     async def open_ireal(self, e=None):
@@ -4038,6 +4085,25 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             msg = tr("lib.zip_imported", n=len(result.songs), folder=self.place_label(result.folder))
         self.toast(msg)
         self.run(self.sync_now())
+
+    async def export_musicxml(self, e=None):
+        """The song as MusicXML (musicxml_out.py, SPEC §9f), as shown (transposed): to open it in a notation program.
+        Shared on iPad/iPhone and Android, saved elsewhere."""
+        from modernsheet.musicxml_out import to_musicxml
+
+        def make():
+            song = parse(self.text, transpose=self.transpose, base_dir=self.base_dir)
+            return to_musicxml(song, f"Modern Sheet {__version__}").encode("utf-8") if song.bars else None
+        data = await asyncio.to_thread(make)
+        if data is None:
+            self.toast(tr("ed.musicxml_empty"))
+            return
+        name = self.export_name(".musicxml")
+        if self.page.platform in (ft.PagePlatform.IOS, ft.PagePlatform.ANDROID):
+            await self.share_file(ft.ShareFile.from_bytes(data, mime_type="application/vnd.recordare.musicxml+xml",
+                                                          name=name))
+            return
+        await self.save_bytes(data, name, "musicxml", tr("ed.export_musicxml"))
 
     async def export_song_zip(self, e=None):
         """The song with its MusicXML files as a .zip: shared on iPad/iPhone and Android, saved elsewhere."""
@@ -4137,7 +4203,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     def export_name(self, ext: str) -> str:
         """File name for an exported song: the title (transposition added for a PDF)."""
-        tr_part = f"_{self.transpose:+d}" if self.transpose and ext == ".pdf" else ""
+        tr_part = f"_{self.transpose:+d}" if self.transpose and ext in (".pdf", ".musicxml") else ""
         return f"{library.safe_filename(self.song_title or self.name)}{tr_part}{ext}"
 
     async def share_pdf(self, e=None):

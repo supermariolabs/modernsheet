@@ -12,6 +12,20 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.72.0 — December 7, 2026 {#v0.72.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.72.0) · apps for macOS, Windows, Linux and Android
+
+- **Export to MusicXML**: *Export to MusicXML* in the song's *Export and share* menu writes the song, transposed as you see
+  it, to a file you can open in MuseScore, Dorico, Sibelius or Finale: chords over rhythm slashes, notes where you wrote
+  them, lyrics, repeats, endings and signs ([guide](/en/guide/#the-editor)).
+- **Import from MusicXML**: *Import › From MusicXML* turns a lead sheet into a new song. The chords are taken by themselves
+  from the part that has them; in a menu you choose which part the notes come from, or *None* for the chords alone.
+  Sections, repeats, endings, signs, key and tempo come from the file ([guide](/en/guide/#importing-songs)).
+- **Chords view**: in *Appearance › Page › View*, next to *Lead sheet* and *Lyrics*, the song as a grid of chords, with no
+  notes and no words; `{view: chords}` makes it open that way ([guide](/en/guide/#reading-a-song)).
+- The visual note editor also reads a row that begins with its ending (`{volta: 2} [D]R* | …`).
+
 ## 0.69.0 — December 7, 2026 {#v0.69.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.69.0) · apps for macOS, Windows, Linux and Android

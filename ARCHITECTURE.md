@@ -31,7 +31,8 @@ citato non esiste più, o se la mappa di `main.py` (§5.2) non corrisponde alle 
 | **libreria**, file, cartelle, ricerca | `library.py`, `src/file_ops.py`, `main.App` sezioni libreria |
 | **sincronizzazione** | `sync.py`, `gdrive.py`, SPEC §8.3b |
 | **setlist** e modalità dal vivo | `setlist.py`, `src/setlist_view.py`, SPEC §8.2d |
-| **importazioni** | `chordpro.py`, `chords_over.py`, `chordsheet_com.py`, `ireal.py`, `src/import_dialog.py`, SPEC §9–9e |
+| **importazioni** | `chordpro.py`, `chords_over.py`, `chordsheet_com.py`, `ireal.py`, `musicxml_in.py`, `src/import_dialog.py` (`ImportDialog`, `PartsDialog`), SPEC §9–9e, §9g |
+| **esportazione in MusicXML** | `musicxml_out.py` (`to_musicxml`), `App.export_musicxml` in `main.py`, `--musicxml` in `cli.py`, SPEC §9f |
 | **MIDI** | `midi.py` (blocco nel brano), `midi_out.py`, `midi_in.py`, `midi_map.py`, `src/midi_mapping.py`, `src/midi_turn.py` (cambio pagina) |
 | testi dell'**interfaccia** | `i18n.py` (sempre it + en, usati con `tr()`) |
 | **icone** | `ui_icons.py`, `src/assets/lucide/` (solo Lucide) |
@@ -120,6 +121,8 @@ girano anche nelle app compilate e nei test senza interfaccia.
 | `formats/v2.py` | **il formato v2** (corrente): sottoclasse di `v1.Parser` con i simboli `[_]` `[/]` `[%]`, lo stop `[N.C.]` e senza colpi; `from_v1` è la conversione v1 → v2 | `Parser` (`SYMBOLS`, `STOP`, `STROKES`), `from_v1` |
 | `parser.py` | punto d'ingresso storico: delega a `formats` | — |
 | `musicxml.py` | lettura MusicXML (`.musicxml`, `.xml`, `.mxl`) per le battute notate | `read_musicxml` (una parte: `part=…`, sigle da un'altra parte), `split_options`, `musicxml_parts`, `measure_range`, `Note`, `Notation`, `transpose_notes` |
+| `musicxml_out.py` | esportazione in MusicXML (SPEC §9f): il brano letto (trasposto) → partitura con una parte; righe di accordi come `<harmony>` su barre ritmiche, battute notate con le loro note, ritornelli, volte, segni, sezioni | `to_musicxml`, `harmony_xml`, `kind_and_degrees` |
+| `musicxml_in.py` | importazione di un lead sheet MusicXML come brano nuovo (SPEC §9g): parte degli accordi trovata da sola, note da una parte scelta (o nessuna); battute con note → `{start_of_notes}`, le altre righe di accordi; sezioni dai segni di chiamata o dalle doppie stanghette | `read_root`, `parts`, `chord_part`, `default_notes`, `to_chs`, `import_file`, `PartInfo` |
 | `notes.py` | note scritte nel `.chs` (`{start_of_notes}`) | `NoteReader`, `assign_lyrics`, `beam_bar`, `to_notes_text` (MusicXML → testo) |
 | `midi.py` | blocco `{start_of_midi}`: comandi leggibili → messaggi | `read`, `Step` |
 
@@ -135,7 +138,7 @@ Note sul parser:
 
 | Modulo | Cosa fa | Simboli chiave |
 |---|---|---|
-| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up` |
+| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up`, `ChordsLayout(Layout)` e `chord_grid` (vista Accordi, SPEC §4.9b) |
 | `lyrics_view.py` | vista Testo: parole con gli accordi sopra, una o due colonne, senza accordi | `LyricsLayout(Layout)`, `atoms`, `Atom` |
 | `fonts.py` | font e misure del testo | `FONT_FILES`, `THEME_FONTS`, `FACES`, `font_choice`, `fonts_for_theme`, `registry`, `FontRegistry.stringWidth` |
 | `display.py` | il formato di uscita | `DisplayList`, `Surface`, `moved` |
@@ -260,7 +263,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | `full_view.py` | schermo intero (mixin `FullView`): modalità *Pagina* / *Continua* e adattamento *Pagina intera* / *Larghezza* (`set_full_mode`, `choose_fit`), porzioni fra le righe (`full_portions`, `full_portion`), zoom a pulsanti solo nella continua (`step_zoom`, `follow_fit`), pagine ridisegnate alla nuova scala; `page_mode` / `single_mode` / `fit_scale` stanno in `main.App` |
 | `setlist_view.py` | setlist e modalità dal vivo (mixin `Setlists`) |
 | `file_ops.py` | menu ⋮ di brani e cartelle (mixin `FileOps`): rinomina, sposta, elimina, aggiungi a una setlist |
-| `import_dialog.py` | finestra comune degli import (file o link) |
+| `import_dialog.py` | finestre degli import: file o link (`ImportDialog`), parti di un MusicXML (`PartsDialog`) |
 | `visual_editor.py` | **editor visuale di una sezione** (`VisualDialog`): lo spartito della sezione, e sotto la palette degli accordi o delle note secondo cosa si tocca; tiene il testo della sezione, annulla/ripristina comuni e *Applica* |
 | `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`) |
 | `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog`; la sua palette è anche quella dell'accordo sopra una nota; `with_bass`/`bass_accidental` per l'interruttore / Basso |

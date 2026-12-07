@@ -1,6 +1,7 @@
-"""The window that imports songs from another program (SPEC §9, §9c): a file chosen from the disk or a pasted link.
-One of the two: filling one disables the other, clearing it enables both again. It says what it found, and Import is
-enabled only when there is something to import. `IREAL` and `CHORDSHEET` describe the two imports."""
+"""The windows that import songs from another program (SPEC §9, §9c, §9g). ImportDialog: a file chosen from the disk or a
+pasted link. One of the two: filling one disables the other, clearing it enables both again. It says what it found, and
+Import is enabled only when there is something to import. `IREAL` and `CHORDSHEET` describe the two imports.
+PartsDialog: the parts of a MusicXML file to import (the chords found by themselves, the notes chosen)."""
 from __future__ import annotations
 
 import asyncio
@@ -127,5 +128,57 @@ class ImportDialog:
         self.fut = asyncio.get_running_loop().create_future()
         self.page.show_dialog(ft.AlertDialog(
             modal=True, title=ft.Text(tr(f"{self.source.key}.title")), content=self.content,
+            actions=[ft.TextButton(tr("cancel"), on_click=lambda e: self.done(False)), self.ok]))
+        return await self.fut
+
+
+class PartsDialog:
+    """MusicXML import (SPEC §9g): the part with the chords, found by itself, and a menu for the part whose notes are
+    imported (or none: only the chords). `await run()` returns ("ok", part number or None), or None if cancelled."""
+    NONE = "none"
+
+    def __init__(self, page: ft.Page, file_name: str, infos: list, chords, default):
+        self.page, self.fut = page, None
+        self.chords = chords
+        melody = [p for p in infos if p.melody]
+        opts = [ft.DropdownOption(key=self.NONE, text=tr("mxl.notes_none"))] + [
+            ft.DropdownOption(key=str(p.index), text=tr("mxl.part_notes", name=p.name, n=p.notes) +
+                              (tr("mxl.with_lyrics") if p.lyrics else "")) for p in melody]
+        self.notes = ft.Dropdown(label=tr("mxl.notes"), options=opts, dense=True, width=440,
+                                 value=str(default.index) if default else self.NONE,
+                                 on_select=lambda e: self.refresh())
+        said = tr("mxl.chords_in", name=chords.name, n=chords.chords) if chords else tr("mxl.no_chords")
+        self.status = ft.Text("", size=13)
+        self.ok = ft.FilledButton(tr("import.ok"), on_click=lambda e: self.done(True))
+        self.content = ft.Container(width=480, content=ft.Column(tight=True, spacing=14, controls=[
+            ft.Row([ic.icon("file-music", ic.SMALL + 2, ft.Colors.PRIMARY),
+                    ft.Text(file_name, size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)]),
+            ft.Text(said, size=13, color=ft.Colors.GREEN_700 if chords else ft.Colors.ORANGE_800),
+            self.notes,
+            ft.Text(tr("mxl.help"), size=12, color=ft.Colors.BLUE_GREY_600),
+            self.status]))
+        self.refresh(update=False)
+
+    @property
+    def part(self) -> int | None:
+        return None if self.notes.value in (None, self.NONE) else int(self.notes.value)
+
+    def refresh(self, update: bool = True):
+        empty = self.chords is None and self.part is None          # nothing to import
+        self.ok.disabled = empty
+        self.status.value = tr("mxl.nothing") if empty else ""
+        self.status.color = ft.Colors.RED_700
+        if update:
+            self.page.update()
+
+    def done(self, ok: bool):
+        self.page.pop_dialog()
+        if self.fut and not self.fut.done():
+            self.fut.set_result(("ok", self.part) if ok else None)
+
+    async def run(self):
+        self.fut = asyncio.get_running_loop().create_future()
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True, title=ft.Text(tr("mxl.title")), content=self.content,
             actions=[ft.TextButton(tr("cancel"), on_click=lambda e: self.done(False)), self.ok]))
         return await self.fut

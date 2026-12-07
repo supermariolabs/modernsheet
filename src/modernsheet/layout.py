@@ -1970,12 +1970,40 @@ FIT_MIN = 0.25                       # smallest scale of a song fitted on one pa
 
 
 def layout_class(song: Song, view: str = "auto"):
-    """The layout of a view: "lead" the lead sheet, "lyrics" words and chords, "auto" the one the song asks for
-    ({view: lyrics}), the lead sheet if none."""
-    if (song.meta.get("view", "lead") if view == "auto" else view) == "lyrics":
+    """The layout of a view: "lead" the lead sheet, "lyrics" words and chords, "chords" the grid of chords, "auto" the
+    one the song asks for ({view: lyrics}, {view: chords}), the lead sheet if none."""
+    chosen = song.meta.get("view", "lead") if view == "auto" else view
+    if chosen == "lyrics":
         from .lyrics_view import LyricsLayout
         return LyricsLayout
-    return Layout
+    return ChordsLayout if chosen == "chords" else Layout
+
+
+def chord_grid(song: Song) -> Song:
+    """The song as a grid of chords (SPEC §4.9b): a copy where the notated bars are bars of chords (their chord symbols;
+    a bar of notes without any goes on with the chord before) and no bar has words; annotations, signs and the form
+    stay."""
+    import copy
+    from dataclasses import replace
+    grid = copy.copy(song)                              # meta and warnings shared with the song
+    grid.sections = []
+    for sec in song.sections:
+        s = copy.copy(sec)
+        s.bars = []
+        for bar in sec.bars:
+            b = copy.copy(bar)
+            b.notation = None
+            b.events = [replace(e, lyric="") for e in bar.events] or [Event(None, 0.0, bar.beats)]
+            s.bars.append(b)
+        grid.sections.append(s)
+    return grid
+
+
+class ChordsLayout(Layout):
+    """The chords view: the lead sheet of the song's chord grid (chord_grid), without notes and words."""
+
+    def __init__(self, song: Song, **opts):
+        super().__init__(chord_grid(song), **opts)
 
 
 def layout_sheets(song: Song, columns: str = "1", orientation: str = "portrait", **opts) -> DisplayList:

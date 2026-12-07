@@ -341,6 +341,8 @@ def to_notes_text(measures: list[dict], key: str = "C", per_row: int = 4, rows: 
         on (the remaining ones, after the last note, at the end). An empty measure stays empty."""
         nonlocal prev, fig_dots
         parts: list[str] = []
+        if ms.get("volta_close"):              # the ending before this measure closes here (musicxml_in)
+            parts.append("{volta_end}")
         if ms.get("volta"):
             parts.append("{volta: " + ms["volta"].replace(".", "").replace(" ", "") + "}")
         harm = list(ms.get("harmonies", []))

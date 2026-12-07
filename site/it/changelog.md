@@ -12,6 +12,20 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.72.0 — 7 dicembre 2026 {#v0.72.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.72.0) · app per macOS, Windows, Linux e Android
+
+- **Esportazione in MusicXML**: *Esporta in MusicXML* nel menu *Esporta e condividi* del brano scrive il brano, trasposto
+  come lo vedi, in un file da aprire in MuseScore, Dorico, Sibelius o Finale: accordi sopra barre ritmiche, note dove le
+  hai scritte, testo, ritornelli, volte e segni ([guida](/it/guida/#leditor)).
+- **Importazione da MusicXML**: *Importa › Da MusicXML* trasforma un lead sheet in un brano nuovo. Gli accordi si prendono
+  da soli dalla parte che li contiene; in una tendina scegli da quale parte prendere le note, oppure *Nessuna* per i soli
+  accordi. Sezioni, ritornelli, volte, segni, tonalità e tempo vengono dal file ([guida](/it/guida/#importare-brani)).
+- **Vista Accordi**: in *Aspetto › Pagina › Vista*, accanto a *Spartito* e *Testo*, il brano come griglia di accordi,
+  senza note né testo; `{view: chords}` lo fa aprire così ([guida](/it/guida/#leggere-un-brano)).
+- L'editor visuale delle note accetta anche una riga che comincia con la sua volta (`{volta: 2} [D]R* | …`).
+
 ## 0.69.0 — 7 dicembre 2026 {#v0.69.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.69.0) · app per macOS, Windows, Linux e Android
