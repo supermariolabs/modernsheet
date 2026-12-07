@@ -528,9 +528,13 @@ class NoteDialog:
         """A MIDI event from the keyboard: the action it is mapped to, otherwise (a note-on) a note."""
         if self.fut is None or self.fut.done() or self.typing:
             return
-        if self.host is not None and not self.host.notes_active():
-            return                              # the visual editor is on the chords: notes are not written
         action = midi_map.action_for(self.mappings.get(self.mapping) or {}, ev.key)
+        if self.host is not None and not self.host.notes_active():
+            # the visual editor is on the chords: no notes written there, but the mapped arrows and undo still work,
+            # so that a pad that went on into a row of chords can come back
+            if action in midi_map.ON_CHORDS:
+                self.host.do(self.actions()[action])
+            return
         if action:
             self.do(self.actions()[action])
         elif ev.kind == "note":

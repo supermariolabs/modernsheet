@@ -336,3 +336,92 @@ def test_coremidi_input_loopback():
         b.cm.MIDIEndpointDispose(src.value)
     with pytest.raises(midi_out.MidiError, match="MIDI input not found"):
         midi_in.listen("No such MIDI input 12345", lambda ev: None)
+
+
+def test_mapped_arrows_and_undo_work_on_the_chords_too():
+    """The visual editor on a row of chords: notes played are not written, but the mapped ← → and undo still act, so
+    a pad that went on from the notes into the chords can come back (midi_map.ON_CHORDS); the mapping window lists the
+    groups in the palette's order, Edit first."""
+    import asyncio
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit, midi_map
+    from modernsheet.midi_in import Event
+    from visual_editor import VisualDialog
+
+    assert [g for g, _ in midi_map.GROUPS] == ["edit", "insert", "pitch", "duration"]
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n"
+            "{start_of_notes}\n| C4 D E F |\n{end_of_notes}\n| [F] | [G] |\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 6)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1,
+                     mappings={"Pad": {"left": "note 36 ch10", "right": "note 37 ch10"}}, mapping="Pad")
+    d.draw()
+    n = d.notes
+    n.fut = asyncio.new_event_loop().create_future()
+    assert d.to_notes(0, 0)
+    n.ed.select(0, 3)                                    # the last note of the block
+    n.midi_event(Event("note", 10, 37))                  # →: into the chords
+    assert d.mode == "chords"
+    before = "\n".join(d.current_lines())
+    n.midi_event(Event("note", 1, 60))                   # a note played on the chords: nothing written
+    assert "\n".join(d.current_lines()) == before and d.mode == "chords"
+    n.midi_event(Event("note", 10, 36))                  # ←: back to the notes
+    assert d.mode == "notes"
+
+
+def test_page_turns_from_midi():
+    """Settings › MIDI › Page turns (SPEC §8.2b): a pedal's event learned for Back / On turns the page as the arrows
+    do (turn_page), only with a song on the screen and no editor window open; one event does one thing; the
+    settings keep only valid events."""
+    import asyncio
+    import json
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace as NS
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet.midi_in import Event
+    from modernsheet.settings import Settings
+    import main
+    from midi_turn import assign_turn, turn_action
+
+    s = Settings.from_json(json.dumps({"turn_input": "Pedal", "turn_events": {
+        "back": "cc 64=127 ch1", "on": "cc 64=127 ch1", "x": "note 1 ch1"}}))
+    assert s.turn_input == "Pedal" and s.turn_events == {"back": "cc 64=127 ch1"}       # once, known actions only
+    assert assign_turn({"back": "note 36 ch10"}, "on", "note 36 ch10") == {"on": "note 36 ch10"}
+    assert turn_action({"back": "a", "on": "b"}, "b") == "on" and turn_action({}, "b") is None
+
+    app = object.__new__(main.App)
+    app.settings, app.screen, app.dl, app.note_dialog, app.chord_dialog = Settings(), "editor", object(), None, None
+    app.build_midi_turn()
+    turned, saved = [], []
+
+    async def turn_page(d):
+        turned.append(d)
+
+    async def save_settings():
+        saved.append(dict(app.settings.turn_events))
+    app.turn_page, app.save_settings = turn_page, save_settings
+    app.page = NS(update=lambda *a: None)
+    pedal = Event("cc", 1, 66, 127)
+    app.turn_learning = "on"                                         # Learn tapped, then the pedal
+    asyncio.run(app.turn_event(pedal))
+    assert app.settings.turn_events == {"on": "cc 66=127 ch1"} and saved and not app.turn_learning and not turned
+    asyncio.run(app.turn_event(pedal))
+    asyncio.run(app.turn_event(Event("cc", 1, 66, 0)))               # the pedal released: nothing
+    assert turned == [1]
+    app.chord_dialog = object()                                      # an editor window open: its own keys
+    asyncio.run(app.turn_event(pedal))
+    app.chord_dialog, app.screen = None, "library"
+    asyncio.run(app.turn_event(pedal))
+    assert turned == [1]

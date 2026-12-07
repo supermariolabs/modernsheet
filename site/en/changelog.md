@@ -12,6 +12,17 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.69.0 — December 7, 2026 {#v0.69.0}
+
+[GitHub release]({{repo}}/releases/tag/v0.69.0) · apps for macOS, Windows, Linux and Android
+
+- **Page turns from MIDI**: a MIDI pedal, pad or button turns the pages like the arrow keys, in the full screen mode
+  chosen and live in setlists too. Set it under *Settings › MIDI › Page turns*: choose the device, tap *Learn* and press
+  the pedal ([guide](/en/guide/#midi-commands)).
+- **Keyboard mappings** in step with the visual editor: the groups in the palette's order, and on rows of chords mapped
+  arrows and undo still work.
+- The guide has new screenshots: the visual editor on chords and notes, the full screen.
+
 ## 0.68.1 — December 7, 2026 {#v0.68.1}
 
 [GitHub release]({{repo}}/releases/tag/v0.68.1) · apps for macOS, Windows, Linux and Android

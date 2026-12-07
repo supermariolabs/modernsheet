@@ -71,6 +71,8 @@ class Settings:
     midi_input: str | None = None       # MIDI keyboard of the visual note editor (chosen in its window)
     midi_mappings: dict = field(default_factory=dict)   # name → {action: MIDI event} (midi_map.py)
     midi_mapping: str | None = None     # the mapping in use in the note editor (chosen in its window)
+    turn_input: str | None = None       # MIDI device whose pedal / pads turn the pages (Settings › MIDI, midi_turn.py)
+    turn_events: dict = field(default_factory=dict)     # "back" / "on" → MIDI event (midi_in.Event.key)
 
     def layout_options(self) -> dict:
         """Keyword arguments for `layout()`."""
@@ -100,6 +102,15 @@ class Settings:
                 if isinstance(v, dict):
                     from .midi_map import clean
                     s.midi_mappings = {k.strip(): clean(m) for k, m in v.items() if isinstance(k, str) and k.strip()}
+            elif f.name == "turn_events":
+                if isinstance(v, dict):
+                    from .midi_map import valid_key
+                    seen: set[str] = set()
+                    for action in ("back", "on"):
+                        key = v.get(action)
+                        if isinstance(key, str) and valid_key(key) and key not in seen:
+                            s.turn_events[action] = key
+                            seen.add(key)
             elif f.name == "midi_aliases":
                 if isinstance(v, dict):
                     s.midi_aliases = {k.strip(): p for k, p in v.items()

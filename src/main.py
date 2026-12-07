@@ -38,6 +38,7 @@ from look_panel import LOOK_KEYS, LookPanel, choice as look_choice, font_options
 from full_view import FullView
 from report_dialog import ReportDialog
 from setlist_view import Setlists
+from midi_turn import MidiTurn
 from modernsheet import blocks, chordpro, chords_edit, chords_over, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
 from modernsheet import __version__, fonts, keyfind, midi_out, report
 from modernsheet import ui_icons as ic
@@ -327,7 +328,7 @@ def bar_width_selector(on_change) -> ft.SegmentedButton:
         on_change=lambda e: on_change(e.control.selected[0]))
 
 
-class App(FileOps, FullView, LookPanel, Setlists):
+class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     """The whole app: three screens (library, settings, editor with preview) on one Flet page.
 
     The engine does the music (parse → layout → DisplayList); this class only shows it, edits the
@@ -458,6 +459,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         await self.find_home()
         self.apply_language()
         self.set_root(self.library_root())
+        self.open_turn_input()                   # page turns from a MIDI pedal (midi_turn.py)
 
     async def find_home(self):
         """iPad/iPhone: the library goes in the app's Documents folder, which the Files app shows ("On My
@@ -1860,6 +1862,11 @@ class App(FileOps, FullView, LookPanel, Setlists):
                         ft.TextButton(tr("midi.add_name"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
                                       on_click=self.add_midi_name)]),
                                  padding=ft.Padding.only(left=72, right=16, bottom=12)),
+                    ft.ListTile(leading=ic.icon("book-open", 22), title=ft.Text(tr("turn.section")),
+                                subtitle=ft.Column(tight=True, spacing=2, controls=[
+                                    ft.Text(tr("turn.section_help"), color=ft.Colors.BLUE_GREY_600), self.turn_info])),
+                    ft.Container(ft.Column(spacing=6, controls=[self.turn_dd, self.turn_rows]),
+                                 padding=ft.Padding.only(left=72, right=16, bottom=12)),
                     ft.ListTile(leading=ic.icon("sliders-horizontal", 22), title=ft.Text(tr("map.section")),
                                 subtitle=ft.Text(tr("map.section_help"), color=ft.Colors.BLUE_GREY_600)),
                     ft.Container(ft.Column(spacing=4, controls=[
@@ -1960,6 +1967,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
                                 else "" if ports else tr("midi.no_ports"))
         self.midi_info.visible = bool(self.midi_info.value)
         self.draw_midi_names(ports, supported)
+        self.draw_midi_turn()
         self.map_rows.controls = [
             ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(name, weight=ft.FontWeight.W_500, width=180, no_wrap=True,
@@ -2036,7 +2044,11 @@ class App(FileOps, FullView, LookPanel, Setlists):
             start, mapping = tr("map.new_name", n=n), {}
         else:
             start, mapping = name, maps.get(name, {})
-        result = await MappingDialog(self.page, start, mapping, list(maps), self.settings.midi_input).run()
+        self.close_turn_input()                   # the window listens to a device of its own
+        try:
+            result = await MappingDialog(self.page, start, mapping, list(maps), self.settings.midi_input).run()
+        finally:
+            self.open_turn_input()
         if result is None:
             return
         new, mapping = result
@@ -2277,6 +2289,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.pages = ft.ListView(expand=True, spacing=PAGE_GAP, padding=ft.Padding.all(16),
                                  on_scroll=self.on_preview_scroll)
         self.build_full_view()
+        self.build_midi_turn()
         self.preview_view = (0.0, 0.0)        # visible part of the preview: scroll offset and height
         self.error_box = ft.Container(visible=False, bgcolor=ft.Colors.RED_50,
                                       padding=ft.Padding.symmetric(horizontal=12, vertical=6))
@@ -3222,10 +3235,12 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.note_dialog = NoteDialog(self.page, block, dict(self.opts), midi_input=self.settings.midi_input,
                                       on_midi_input=self.set_midi_input, mappings=self.settings.midi_mappings,
                                       mapping=self.settings.midi_mapping, on_mapping=self.set_midi_mapping)
+        self.close_turn_input()                   # the window listens to its MIDI keyboard
         try:
             new_block = await self.note_dialog.run()
         finally:
             self.note_dialog = None
+            self.open_turn_input()
         if new_block is None:
             return
         text = self.text                     # the source may have changed behind the dialog: find the block again
@@ -3293,10 +3308,12 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.toast(tr("ced.no_section"))
             return
         dialog = self.chord_dialog
+        self.close_turn_input()                   # the window listens to its MIDI keyboard
         try:
             new_sec = await dialog.run()
         finally:
             self.chord_dialog = None
+            self.open_turn_input()
         if new_sec is None:
             if dialog.failed:
                 self.toast(tr("ved.apply_failed"))

@@ -12,6 +12,17 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.69.0 — 7 dicembre 2026 {#v0.69.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.69.0) · app per macOS, Windows, Linux e Android
+
+- **Cambio pagina da MIDI**: una pedaliera, un pad o un pulsante MIDI gira le pagine come le frecce, nella modalità dello
+  schermo intero scelta e anche dal vivo nelle setlist. Si imposta in *Impostazioni › MIDI › Cambio pagina*: scegli il
+  dispositivo, tocca *Impara* e premi il pedale ([guida](/it/guida/#comandi-midi)).
+- **Mapping della tastiera** allineato all'editor visuale: i gruppi nell'ordine della palette, e sulle righe di accordi
+  frecce e annulla mappati funzionano ancora.
+- Guida con le schermate nuove: editor visuale su accordi e note, schermo intero.
+
 ## 0.68.1 — 7 dicembre 2026 {#v0.68.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.68.1) · app per macOS, Windows, Linux e Android

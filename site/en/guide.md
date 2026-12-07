@@ -160,7 +160,9 @@ While it works, a badge on the icon at the top says how far it is (`234/500` son
 
 If you play keyboards or sound modules, a song can carry its own **sounds**: in a `{start_of_midi}` block you write the messages (program change, bank, volume, effects, SysEx; the syntax is in [the .chs format](/en/format/#midi-commands)) and the app sends them **when you open the song**. Connect the instrument (USB or a MIDI interface) and choose it under *Settings › MIDI* as the default output device; if you have more than one, give each port a **name** (*Port names*) and use it in the song with `port Name`; a short message confirms the sending or says what went wrong. The **MIDI** button above the sheet sends them again, for example after switching the instrument on. It works on Mac, Windows, Linux and iPad (being tested); not on Android yet.
 
-The MIDI keyboard can also **write notes** in the visual editor, with **mappings** that assign pads and buttons to durations, *Chord*, arrows and undo: see [Notes](#notes) above. Mappings are made under *Settings › MIDI › Keyboard mappings*.
+A **MIDI pedal** (or a pad, a button) can **turn the pages**: under *Settings › MIDI › Page turns* choose the device, tap **Learn** next to *Back* or *On* and press the pedal. From then on it does what the arrow keys do, in the full screen mode you chose, live in setlists too.
+
+The MIDI keyboard can also **write notes** in the visual editor, with **mappings** that assign pads and buttons to durations, *Chord*, arrows and undo: see [Notes](#notes) above. On rows of chords played notes are not written, but mapped arrows and undo still work. Mappings are made under *Settings › MIDI › Keyboard mappings*.
 
 ## On iPad, iPhone and Android
 

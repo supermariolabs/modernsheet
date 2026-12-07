@@ -32,7 +32,7 @@ citato non esiste più, o se la mappa di `main.py` (§5.2) non corrisponde alle 
 | **sincronizzazione** | `sync.py`, `gdrive.py`, SPEC §8.3b |
 | **setlist** e modalità dal vivo | `setlist.py`, `src/setlist_view.py`, SPEC §8.2d |
 | **importazioni** | `chordpro.py`, `chords_over.py`, `chordsheet_com.py`, `ireal.py`, `src/import_dialog.py`, SPEC §9–9e |
-| **MIDI** | `midi.py` (blocco nel brano), `midi_out.py`, `midi_in.py`, `midi_map.py`, `src/midi_mapping.py` |
+| **MIDI** | `midi.py` (blocco nel brano), `midi_out.py`, `midi_in.py`, `midi_map.py`, `src/midi_mapping.py`, `src/midi_turn.py` (cambio pagina) |
 | testi dell'**interfaccia** | `i18n.py` (sempre it + en, usati con `tr()`) |
 | **icone** | `ui_icons.py`, `src/assets/lucide/` (solo Lucide) |
 | sito e documentazione utente | `site/it`, `site/en` → `python tools/build_site.py` → `docs/` |
@@ -216,7 +216,7 @@ Note sul layout:
 Una sola classe `App` (in `main.py`) su una pagina Flet, con **tre schermate**: libreria (`show_library`),
 impostazioni (`show_settings`), editor con anteprima (`show_editor_screen`). `App` eredita da quattro *mixin*, ognuno in
 un file suo: `FileOps` (`file_ops.py`), `FullView` (`full_view.py`), `LookPanel` (`look_panel.py`), `Setlists`
-(`setlist_view.py`). Le finestre di dialogo complesse sono classi a parte (§5.3).
+(`setlist_view.py`), `MidiTurn` (`midi_turn.py`). Le finestre di dialogo complesse sono classi a parte (§5.3).
 
 Avvio: `main(page)` → `App(page)` → `start()` (`load()` legge le impostazioni dalle `SharedPreferences`, chiave
 `PREF_SETTINGS`) → libreria. L'app si avvia anche con `python src/main.py` (stessa cartella dati di `flet run`).
@@ -265,6 +265,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`) |
 | `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog`; la sua palette è anche quella dell'accordo sopra una nota; `with_bass`/`bass_accidental` per l'interruttore / Basso |
 | `midi_mapping.py` | finestra di un mapping MIDI (MIDI learn, monitor) |
+| `midi_turn.py` | cambio pagina da MIDI (mixin `MidiTurn`): un ascolto sul dispositivo scelto (`Settings.turn_input`), eventi *Indietro* / *Avanti* imparati in *Impostazioni › MIDI* (`turn_events`, `learn_turn`, `assign_turn`, `turn_action`) che chiamano `turn_page` come le frecce; chiuso mentre è aperto un editor con la sua tastiera (`close_turn_input` / `open_turn_input`) |
 | `report_dialog.py` | finestra *Segnala un problema* |
 | `busy.py` | velo "Un momento…" automatico su ogni azione (`Busy`): **mai chiamarlo a mano** |
 

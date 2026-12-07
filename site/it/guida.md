@@ -160,7 +160,9 @@ Mentre lavora, sull'icona in alto un bollino dice a che punto è (`234/500` bran
 
 Se suoni con tastiere o expander, un brano può portare con sé i suoi **suoni**: in un blocco `{start_of_midi}` scrivi i messaggi (cambio di programma, banco, volume, effetti, SysEx; la sintassi è nel [formato .chs](/it/formato/#comandi-midi)) e l'app li invia **quando apri il brano**. Collega lo strumento (USB o interfaccia MIDI) e sceglilo in *Impostazioni › MIDI* come dispositivo di output predefinito; se ne hai più d'uno, dai un **nome** a ogni porta (*Nomi delle porte*) e usalo nel brano con `port Nome`; un breve messaggio conferma l'invio o dice cosa non va. Il pulsante **MIDI**, sopra lo spartito, li invia di nuovo, per esempio dopo aver acceso lo strumento. Funziona su Mac, Windows, Linux e iPad (in prova); su Android non ancora.
 
-La tastiera MIDI serve anche a **scrivere le note** nell'editor visuale, con i **mapping** che assegnano pad e pulsanti a durate, *Accordo*, frecce e annulla: vedi [Note](#note) qui sopra. I mapping si creano in *Impostazioni › MIDI › Mapping della tastiera*.
+Una **pedaliera MIDI** (o un pad, un pulsante) può **girare le pagine**: in *Impostazioni › MIDI › Cambio pagina* scegli il dispositivo, tocca **Impara** accanto a *Indietro* o *Avanti* e premi il pedale. Da lì fa quello che fanno le frecce, nella modalità dello schermo intero che hai scelto, anche dal vivo nelle setlist.
+
+La tastiera MIDI serve anche a **scrivere le note** nell'editor visuale, con i **mapping** che assegnano pad e pulsanti a durate, *Accordo*, frecce e annulla: vedi [Note](#note) qui sopra. Sulle righe di accordi le note suonate non entrano, ma frecce e annulla mappati funzionano ancora. I mapping si creano in *Impostazioni › MIDI › Mapping della tastiera*.
 
 ## Su iPad, iPhone e Android
 
