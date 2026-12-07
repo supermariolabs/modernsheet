@@ -52,7 +52,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - **Reference links** in the song (`{link: …}`: a video, a recording), opened with a tap and, if you like, in the PDF too.
 - Library with cards, A–Z groups, sorting, folders (with renaming), search with `A*`, `*text*`, `#tag`, `&`, `|`.
 - **Setlists** for playing live: the order of the songs, the key of the gig, date and notes, and the next song always in view.
-- View mode, full screen with zoom, pages turned with a tap, the keyboard or a pedal.
+- View mode, full screen by page (turned with a tap, the keyboard or a pedal) or continuous (scrolled, with zoom), whole page or width.
 - **Lyrics view**: the words with the chords above, without a staff, also in two columns or without chords for singers.
 - Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
 - **Key found from the chords**, with the key changes: in the editor beside the source, with where it disagrees with the key written and the chords out of the key in red; one tap writes it into songs that have none.

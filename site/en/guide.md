@@ -56,6 +56,9 @@ Tapping a card opens the song in **view mode**: just the sheet, with transpositi
   The **‹ ›** buttons are dimmed when there is nothing more that way. To leave, use the button at the top right or the **Esc** key.
 - Arrow keys, Page Up/Down, the space bar and **Bluetooth pedals** that send those keys turn the pages.
 
+![Full screen by page at width: the blues as wide as the screen and the bar at the top right with ‹ ›, By page | Continuous, Whole page | Width and Exit](/assets/img/app-fullscreen-en.jpg){ .shot }
+
+
 ## Setlists: playing live
 
 The magenta **Setlists** folder holds the running orders of your gigs. With **New setlist** you give a name and choose the songs; with *Add songs* the new ones go right after the selected song; from the library you can also use *Add to a setlist* in a song's ⋮ menu. A setlist can have a **date**, picked from the calendar, and **notes**.
@@ -70,7 +73,7 @@ The **pencil** opens the editor next to the sheet:
 
 - the **guided editor**: the **+ Insert** button above the text (or ⌘I / Ctrl+I) opens the list of blocks, grouped as *Structure* (section, reference, header), *Bars* (chord, repeat, notes, text) and *Directions* (key and time, signs, layout, guitar); those that cannot go where the caret is are greyed, with the reason. Each block opens a dialog with the options and shows the source that will be written; *Insert* puts it in the right place, at the caret. Where it makes sense you can ask for **example content** (chords, notes, lyrics in the song's key): it sits between two comment lines, `# ▼ EXAMPLE…` and `# ▲ end of the example`, reminding you to replace it with the real content;
 - the **key found** from the chords, with its **key changes**, at the right of the bar above the text (*Key found: C → D*; hover over it to see from which line): it works itself out when you open the editor and as you type. If the song has no key, the **Accept** button beside it writes them in the right place (in the header, and the changes before the line where they start). If it disagrees with a `{key}` you wrote, an orange box (*Line 2: G ≠ C*: written G, found C) takes you to that line: the chords suggest another key, but sometimes it is right as it is. If it is, the box's ✕ **ignores** it: it writes `{key_check: off}` before the line where it starts, and that disagreement does not come back (at the top of the song, `{key_check: off}` turns the check off for the whole song). After a `{key}` is written, chords with a note out of that key are **red**: only *potentially* out (a secondary dominant, like D7 in C, is red and perfectly fine);
-- the **chord editor** and the **note editor**, to change chords and notes right on the sheet: see [Editing on the sheet](#editing-on-the-sheet);
+- the **visual editor**, to change chords, notes and syllables right on the sheet: see [Editing on the sheet](#editing-on-the-sheet);
 - **syntax highlighting** and **suggestions** for directives when you type `{` (Enter or Tab to choose); a section, notes or MIDI commands chosen this way come as from the *Insert* menu, with example content to replace;
 - what you changed since the last save has a **green background** (brighter on the text you wrote), which goes away when you save;
 - **Undo** and **Redo** step by step (a word at a time) with the ↶ ↷ buttons at the top or with ⌘Z / Ctrl+Z and ⌘⇧Z / Ctrl+Y;
@@ -86,9 +89,9 @@ The app writes the `{created}` and `{modified}` dates into the file by itself.
 
 ## Editing on the sheet
 
-Chords and notes can also be changed **right on the sheet**, with mouse, touch and keyboard, without writing the syntax. They are not there in the **lyrics view** (`{view: lyrics}`, or chosen in *Appearance*), which has no bars to edit: switch back to the *Lead sheet* view to use them. Both dialogs are labelled *experimental*: they are new and may still have bugs or change. What you do in the dialog becomes text in the song only when you press **Apply**, and it is undone in one step (⌘Z / Ctrl+Z); **Cancel** closes without touching anything and, if you had changed something, asks first.
+Chords and notes can also be changed **right on the sheet**, with mouse, touch and keyboard, without writing the syntax. They are not there in the **lyrics view** (`{view: lyrics}`, or chosen in *Appearance*), which has no bars to edit: switch back to the *Lead sheet* view to use them. What you do in the dialog becomes text in the song only when you press **Apply**, and it is undone in one step (⌘Z / Ctrl+Z); **Cancel** closes without touching anything and, if you had changed something, asks first.
 
-With the caret inside a section the **Visual edit** button appears above the text (or ⌘⇧A / Ctrl+Shift+A): it opens **one window** with the whole section. **Tap a chord** (or a bar of chords) and the chord palette is below; **tap a note** of a `{start_of_notes}` block and the palette becomes the note one; **tap a chord written over the notes** and the chord palette, the same as on the rows of chords, acts on that note's chord. The **/ Bass** button switches on and off: while on, the root you tap becomes the chosen chord's bass (C → C/E), ♯ and ♭ alter the bass and ⌫ removes it (the buttons that make no sense there, like durations and symbols, are off): root, ♯ ♭, quality, ⌫ to remove it, and the name and **annotation** fields (Esc goes back to the notes). On the notes **Space** goes to the next note with its chord to choose: an empty frame a root fills. If the caret was in a notes block, the window opens on the notes. *Undo*, *Redo* and *Apply* work on the whole section, chords and notes together. Under the palette there are always the same two fields, **Syllable** and **Annotation**, for the chord or note chosen; chords are chosen with the palette. Over a note without a chord there is an **empty frame**: a tap on it goes to that note's chord, as a tap on a chord does. A notes block outside any section still has its own **Notes** button (⌘⇧N / Ctrl+Shift+N).
+With the caret inside a section the **Visual edit** button appears above the text (or ⌘⇧A / Ctrl+Shift+A): it opens **one window**, as wide as the screen, with the whole section. **Tap a chord** (or a bar of chords) and the chord palette is below; **tap a note** of a `{start_of_notes}` block and the palette becomes the note one; **tap a chord written over the notes** and the same chord palette acts on that note's chord (the buttons that make no sense there, like durations and symbols, are off; Esc goes back to the notes). Over a note without a chord there is an **empty frame**: tap it to choose its chord; on the notes **Space** goes to the next note with its chord to choose. If the caret was in a notes block, the window opens on the notes. *Undo*, *Redo* and *Apply* work on the whole section, chords and notes together. Next to the palette there are always the same two fields, **Syllable** and **Annotation**, for the chord or note chosen (the ⓘ icon explains them). A notes block outside any section still has its own **Notes** button (⌘⇧N / Ctrl+Shift+N).
 
 In the whole window:
 
@@ -103,12 +106,13 @@ In the whole window:
 
 Tap a chord, or a bar of chords, and the chord palette is below.
 
-![The chord editor: the verse of the demo song, with the Dm7 chord picked and the palette below](/assets/img/app-chords-editor-en.jpg){ .shot }
+![The visual editor on the chords: the verse of lesson 018, with a chord picked and the chord palette below](/assets/img/app-chords-editor-en.jpg){ .shot }
 
-- `A`–`G` (or the note buttons) **change the chosen chord**: it takes the new root and keeps quality and bass (with D7 chosen, G gives G7); a space or a symbol chosen becomes a chord. To **add** a chord press **Space** first (the `_` button or the space bar): an empty beat appears, already chosen, and the root turns it into a chord. The rest of the name goes in the *Chord* field (`m7`, `7b9`, `/E`) with the green **✓** (or Enter); in songs in the old format v1 a root still adds a chord after the cursor;
+- `A`–`G` (or the note buttons) **change the chosen chord**: it takes the new root and keeps quality and bass (with D7 chosen, G gives G7); a space or a symbol chosen becomes a chord. To **add** a chord press **Space** first (the `_` button or the space bar): an empty beat appears, already chosen, and the root turns it into a chord. In songs in the old format v1 a root still adds a chord after the cursor;
+- **/ Bass** switches on and off: while on, the root you tap becomes the chosen chord's bass (C → C/E), ♯ and ♭ alter the bass and ⌫ removes it;
 - the **quality** menu (major, minor, 7, maj7, m7(♭5), sus4, 6/9, 7(♯9)…) changes the chosen chord keeping root and bass; ♯ and ♭ alter the root; the **symbols** beside the roots take the place of a chord with the chosen duration: `/` a slash, `%` a repeat, `_` a space that is not printed (C, slash, slash, G is *C / / G*); with a symbol chosen a root replaces it with the chord; **N.C.** is the stop;
 - **duration** in beats: *Auto* (the bar is shared evenly), ½, 1, 1½, 2, 3, 4, or the keys `1`–`9` (`0` = auto);
-- the **marks**: optional, push, tie, fermata, diamond; in the fields the **annotation** and the **lyrics**;
+- the **marks**: optional, push, tie, fermata, diamond; in the fields the **syllable** and the **annotation**;
 - **+ Bar**, **Duplicate**, **− Bar**, and `|:` `:|` `||` on the cursor's bar; Enter adds a bar;
 - deleting a chord keeps its lyrics in the bar. Only the rows you change are rewritten: comments, directives and the rest of the section stay as they were. Grey bars (notes, MusicXML, special rows) are edited as text.
 
@@ -116,7 +120,7 @@ Tap a chord, or a bar of chords, and the chord palette is below.
 
 Tap a note of a `{start_of_notes}` block, and the note palette is below.
 
-![The note editor: a riff on the staff, with an irregular group being written (three notes tinted purple, "3" above)](/assets/img/app-notes-editor-en.jpg){ .shot }
+![The visual editor on the notes: the melody of lesson 018 with the lyrics under it, a syllable being typed and the note palette](/assets/img/app-notes-editor-en.jpg){ .shot }
 
 - `A`–`G` adds a note (with the key signature's accidental: in F, `B` is B flat), in the octave nearest to the previous one; with ⇧ it adds it above the chosen note, on the same stem;
 - **duration** `1 2 4 8 6 3 5` (6 = 1/16, 3 = 1/32, 5 = 1/64), `.` the dot, `L` the tie, `R` the rest (⇧R a whole-bar rest);
@@ -156,7 +160,7 @@ While it works, a badge on the icon at the top says how far it is (`234/500` son
 
 If you play keyboards or sound modules, a song can carry its own **sounds**: in a `{start_of_midi}` block you write the messages (program change, bank, volume, effects, SysEx; the syntax is in [the .chs format](/en/format/#midi-commands)) and the app sends them **when you open the song**. Connect the instrument (USB or a MIDI interface) and choose it under *Settings › MIDI* as the default output device; if you have more than one, give each port a **name** (*Port names*) and use it in the song with `port Name`; a short message confirms the sending or says what went wrong. The **MIDI** button above the sheet sends them again, for example after switching the instrument on. It works on Mac, Windows, Linux and iPad (being tested); not on Android yet.
 
-The MIDI keyboard can also **write notes** in the note editor, with **mappings** that assign pads and buttons to durations, *Chord*, arrows and undo: see [Notes](#notes) above. Mappings are made under *Settings › MIDI › Keyboard mappings*.
+The MIDI keyboard can also **write notes** in the visual editor, with **mappings** that assign pads and buttons to durations, *Chord*, arrows and undo: see [Notes](#notes) above. Mappings are made under *Settings › MIDI › Keyboard mappings*.
 
 ## On iPad, iPhone and Android
 

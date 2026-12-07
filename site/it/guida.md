@@ -56,6 +56,9 @@ Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con
   I bottoni **‹ ›** si spengono quando da quella parte non c'è altro. Per uscire c'è il pulsante in alto a destra, oppure il tasto **Esc**.
 - Le frecce, Pagina su/giù, lo spazio e le **pedaliere Bluetooth** girano le pagine.
 
+![Lo schermo intero in modalità Pagina con la Larghezza: il blues a tutta larghezza e la barra in alto a destra con ‹ ›, Pagina | Continua, Pagina intera | Larghezza ed Esci](/assets/img/app-fullscreen-it.jpg){ .shot }
+
+
 ## Setlist: suonare dal vivo
 
 La cartella magenta **Setlist** raccoglie le sequenze di brani delle tue serate. Con **Nuova setlist** dai un nome e scegli i brani; con *Aggiungi brani* quelli nuovi entrano subito dopo il brano selezionato; dalla libreria puoi anche usare *Aggiungi a una setlist* nel menu ⋮ di un brano. Una setlist può avere una **data**, scelta dal calendario, e delle **note**.
@@ -70,7 +73,7 @@ La **matita** apre l'editor accanto allo spartito:
 
 - l'**editor guidato**: il pulsante **+ Inserisci** sopra il testo (o ⌘I / Ctrl+I) apre l'elenco dei blocchi, divisi in *Struttura* (sezione, richiamo, intestazione), *Battute* (accordo, ripetizione, note, testo) e *Indicazioni* (tonalità e tempo, segni, impaginazione, chitarra); quelli che non si possono mettere dove sta il cursore sono grigi, con il motivo. Ogni blocco apre una finestra con le opzioni e mostra il codice che verrà scritto; *Inserisci* lo mette nel punto giusto, al cursore. Dove ha senso puoi chiedere un **contenuto di esempio** (accordi, note, testo nella tonalità del brano): è racchiuso fra due righe di commento, `# ▼ ESEMPIO…` e `# ▲ fine dell'esempio`, che ricordano di sostituirlo con il contenuto vero;
 - la **tonalità rilevata** dagli accordi, con i suoi **cambi di tonalità**, a destra nella barra sopra il testo (*Tonalità rilevata: C → D*; tieni il puntatore sopra per sapere da quale riga): si calcola da sola quando apri l'editor e mentre scrivi. Se il brano non dichiara la tonalità, il pulsante **Accetta** accanto la scrive al posto giusto (nell'intestazione, e i cambi prima della riga dove cominciano). Se non coincide con un `{key}` che hai scritto, compare un riquadro arancione (*Riga 2: G ≠ C*: scritta G, rilevata C) che ti porta a quella riga: gli accordi fanno pensare a un'altra tonalità, ma a volte è giusto così. Se lo è, la ✕ del riquadro la **ignora**: scrive `{key_check: off}` prima della riga dove comincia, e quella discordanza non torna più (in cima al brano, `{key_check: off}` spegne il controllo per tutto il brano). Dopo un `{key}` scritto, gli accordi con una nota fuori da quella tonalità sono **rossi**: sono solo *potenzialmente* fuori (una dominante secondaria, come Re7 in Do, è rossa ma va benissimo);
-- l'**editor degli accordi** e l'**editor delle note**, per modificare accordi e note direttamente sullo spartito: vedi [Modificare sullo spartito](#modificare-sullo-spartito);
+- l'**editor visuale**, per modificare accordi, note e sillabe direttamente sullo spartito: vedi [Modificare sullo spartito](#modificare-sullo-spartito);
 - **evidenziazione** della sintassi e **suggerimenti** delle direttive quando scrivi `{` (Invio o Tab per scegliere); una sezione, le note o i comandi MIDI scelti così arrivano come dal menu *Inserisci*, con un contenuto d'esempio da sostituire;
 - quello che hai cambiato dall'ultimo salvataggio ha lo **sfondo verde** (più acceso sul testo scritto), che sparisce quando salvi;
 - **Annulla** e **Ripristina** passo per passo (una parola alla volta) con i pulsanti ↶ ↷ in alto o con ⌘Z / Ctrl+Z e ⌘⇧Z / Ctrl+Y;
@@ -86,9 +89,9 @@ L'app scrive da sola nel file le date `{created}` e `{modified}`.
 
 ## Modificare sullo spartito
 
-Accordi e note si possono modificare anche **direttamente sullo spartito**, con il mouse, il touch e la tastiera, senza scrivere la sintassi. Non ci sono nella **vista Testo** (`{view: lyrics}`, o scelta in *Aspetto*), che non ha battute da modificare: torna alla vista *Spartito* per usarle. Le due finestre hanno l'etichetta *sperimentale*: sono nuove e possono ancora avere errori o cambiare. Quello che fai nella finestra diventa testo nel brano solo quando premi **Applica**, e si annulla con un passo (⌘Z / Ctrl+Z); **Annulla** chiude senza toccare niente e, se avevi cambiato qualcosa, prima chiede conferma.
+Accordi e note si possono modificare anche **direttamente sullo spartito**, con il mouse, il touch e la tastiera, senza scrivere la sintassi. Non ci sono nella **vista Testo** (`{view: lyrics}`, o scelta in *Aspetto*), che non ha battute da modificare: torna alla vista *Spartito* per usarle. Quello che fai nella finestra diventa testo nel brano solo quando premi **Applica**, e si annulla con un passo (⌘Z / Ctrl+Z); **Annulla** chiude senza toccare niente e, se avevi cambiato qualcosa, prima chiede conferma.
 
-Con il cursore dentro una sezione compare il pulsante **Modifica visuale** sopra il testo (o ⌘⇧A / Ctrl+Shift+A): si apre **una sola finestra** con la sezione intera. **Tocca un accordo** (o una battuta di accordi) e sotto compare la palette degli accordi; **tocca una nota** di un blocco `{start_of_notes}` e la palette diventa quella delle note; **tocca un accordo scritto sopra le note** (come in *Inno alla gioia*) e la palette degli accordi, la stessa delle righe di accordi, agisce sull'accordo di quella nota. Il pulsante **/ Basso** si accende e si spegne: da acceso la radice toccata diventa il basso dell'accordo scelto (C → C/E), ♯ e ♭ alterano il basso e ⌫ lo toglie (i pulsanti che lì non servono, come le durate e i simboli, sono spenti): radice, ♯ ♭, qualità, ⌫ per toglierlo, e i campi del nome e dell'**annotazione** (Esc torna alle note). Sulle note **Spazio** va alla nota seguente con il suo accordo da scegliere: una cornice vuota che una radice riempie. Se il cursore era dentro un blocco di note, la finestra si apre già sulle note. *Annulla*, *Ripristina* e *Applica* valgono per tutta la sezione, accordi e note insieme. Sotto la palette ci sono sempre gli stessi due campi, **Sillaba** e **Annotazione**, per l'accordo o la nota scelti; gli accordi si scelgono con la palette. Sopra una nota senza accordo c'è un **riquadro vuoto**: toccandolo si passa all'accordo di quella nota, come toccando un accordo. Un blocco di note fuori da ogni sezione ha ancora il suo pulsante **Note** (⌘⇧N / Ctrl+Shift+N).
+Con il cursore dentro una sezione compare il pulsante **Modifica visuale** sopra il testo (o ⌘⇧A / Ctrl+Shift+A): si apre **una sola finestra**, larga quanto lo schermo, con la sezione intera. **Tocca un accordo** (o una battuta di accordi) e sotto compare la palette degli accordi; **tocca una nota** di un blocco `{start_of_notes}` e la palette diventa quella delle note; **tocca un accordo scritto sopra le note** e la stessa palette degli accordi agisce sull'accordo di quella nota (i pulsanti che lì non servono, come le durate e i simboli, sono spenti; Esc torna alle note). Sopra una nota senza accordo c'è un **riquadro vuoto**: toccandolo scegli il suo accordo; sulle note **Spazio** va alla nota seguente con il suo accordo da scegliere. Se il cursore era dentro un blocco di note, la finestra si apre già sulle note. *Annulla*, *Ripristina* e *Applica* valgono per tutta la sezione, accordi e note insieme. Accanto alla palette ci sono sempre gli stessi due campi, **Sillaba** e **Annotazione**, per l'accordo o la nota scelti (l'icona ⓘ ne spiega l'uso). Un blocco di note fuori da ogni sezione ha ancora il suo pulsante **Note** (⌘⇧N / Ctrl+Shift+N).
 
 In tutta la finestra:
 
@@ -103,12 +106,13 @@ In tutta la finestra:
 
 Toccando un accordo, o una battuta di accordi, sotto c'è la palette degli accordi.
 
-![L'editor degli accordi: la strofa del brano demo, con l'accordo Dm7 scelto e la palette sotto](/assets/img/app-chords-editor-it.jpg){ .shot }
+![L'editor visuale sugli accordi: la strofa della lezione 018, con un accordo scelto e la palette degli accordi sotto](/assets/img/app-chords-editor-it.jpg){ .shot }
 
-- `A`–`G` (o i pulsanti delle note) **cambiano l'accordo scelto**: prende la nuova radice e tiene qualità e basso (con D7 scelto, G dà G7); uno spazio o un simbolo scelto diventa un accordo. Per **aggiungere** un accordo premi prima **Spazio** (il pulsante `_` o la barra spaziatrice): compare un movimento vuoto già scelto, e la radice lo trasforma in accordo. Il resto del nome si scrive nel campo *Accordo* (`m7`, `7b9`, `/E`) con il pulsante verde **✓** (o Invio); nei brani nel vecchio formato v1 la radice aggiunge ancora un accordo dopo il cursore;
+- `A`–`G` (o i pulsanti delle note) **cambiano l'accordo scelto**: prende la nuova radice e tiene qualità e basso (con D7 scelto, G dà G7); uno spazio o un simbolo scelto diventa un accordo. Per **aggiungere** un accordo premi prima **Spazio** (il pulsante `_` o la barra spaziatrice): compare un movimento vuoto già scelto, e la radice lo trasforma in accordo. Nei brani nel vecchio formato v1 la radice aggiunge ancora un accordo dopo il cursore;
+- **/ Basso** si accende e si spegne: da acceso la radice toccata diventa il basso dell'accordo scelto (C → C/E), ♯ e ♭ alterano il basso e ⌫ lo toglie;
 - la tendina della **qualità** (maggiore, minore, 7, maj7, m7(♭5), sus4, 6/9, 7(♯9)…) cambia l'accordo scelto lasciando radice e basso; ♯ e ♭ alterano la radice; i **simboli** accanto alle radici prendono il posto di un accordo con la durata scelta: `/` una barra, `%` una ripetizione, `_` uno spazio non stampato (C, barra, barra, G è *C / / G*); con un simbolo scelto una radice lo sostituisce con l'accordo; **N.C.** è lo stop;
 - **durata** in movimenti: *Auto* (la battuta si divide in parti uguali), ½, 1, 1½, 2, 3, 4, o i tasti `1`–`9` (`0` = auto);
-- i **segni**: opzionale, anticipo, legatura, corona, rombo; nei campi l'**annotazione** e il **testo** cantato;
+- i **segni**: opzionale, anticipo, legatura, corona, rombo; nei campi la **sillaba** e l'**annotazione**;
 - **+ Battuta**, **Duplica**, **− Battuta**, e `|:` `:|` `||` sulla battuta del cursore; Invio aggiunge una battuta;
 - cancellando un accordo il suo testo resta nella battuta. Si riscrivono solo le righe che modifichi: commenti, direttive e il resto della sezione restano com'erano. Le battute grigie (note, MusicXML, righe speciali) si modificano come testo.
 
@@ -116,7 +120,7 @@ Toccando un accordo, o una battuta di accordi, sotto c'è la palette degli accor
 
 Toccando una nota di un blocco `{start_of_notes}`, sotto c'è la palette delle note.
 
-![L'editor delle note: un riff sul pentagramma, con un gruppo irregolare in corso (tre note tinte di viola, «3» sopra)](/assets/img/app-notes-editor-it.jpg){ .shot }
+![L'editor visuale sulle note: la melodia della lezione 018 con il testo sotto, una sillaba in scrittura e la palette delle note](/assets/img/app-notes-editor-it.jpg){ .shot }
 
 - `A`–`G` aggiunge una nota (con l'alterazione dell'armatura: in Fa, `B` è si bemolle), nell'ottava più vicina alla precedente; con ⇧ la aggiunge sopra la nota scelta, sullo stesso gambo;
 - **durata** `1 2 4 8 6 3 5` (6 = 1/16, 3 = 1/32, 5 = 1/64), `.` il punto, `L` la legatura, `R` la pausa (⇧R di battuta intera);
@@ -156,7 +160,7 @@ Mentre lavora, sull'icona in alto un bollino dice a che punto è (`234/500` bran
 
 Se suoni con tastiere o expander, un brano può portare con sé i suoi **suoni**: in un blocco `{start_of_midi}` scrivi i messaggi (cambio di programma, banco, volume, effetti, SysEx; la sintassi è nel [formato .chs](/it/formato/#comandi-midi)) e l'app li invia **quando apri il brano**. Collega lo strumento (USB o interfaccia MIDI) e sceglilo in *Impostazioni › MIDI* come dispositivo di output predefinito; se ne hai più d'uno, dai un **nome** a ogni porta (*Nomi delle porte*) e usalo nel brano con `port Nome`; un breve messaggio conferma l'invio o dice cosa non va. Il pulsante **MIDI**, sopra lo spartito, li invia di nuovo, per esempio dopo aver acceso lo strumento. Funziona su Mac, Windows, Linux e iPad (in prova); su Android non ancora.
 
-La tastiera MIDI serve anche a **scrivere le note** nell'editor delle note, con i **mapping** che assegnano pad e pulsanti a durate, *Accordo*, frecce e annulla: vedi [Note](#note) qui sopra. I mapping si creano in *Impostazioni › MIDI › Mapping della tastiera*.
+La tastiera MIDI serve anche a **scrivere le note** nell'editor visuale, con i **mapping** che assegnano pad e pulsanti a durate, *Accordo*, frecce e annulla: vedi [Note](#note) qui sopra. I mapping si creano in *Impostazioni › MIDI › Mapping della tastiera*.
 
 ## Su iPad, iPhone e Android
 

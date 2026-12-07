@@ -51,7 +51,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - **Link di riferimento** nel brano (`{link: …}`: un video, una registrazione), da aprire con un tocco e, se vuoi, anche nel PDF.
 - Libreria con card, gruppi A–Z, ordinamenti, cartelle (con rinomina), ricerca con `A*`, `*testo*`, `#tag`, `&`, `|`.
 - **Setlist** per suonare dal vivo: ordine dei brani, tonalità della serata, data e note, e il prossimo brano sempre in vista.
-- Modalità vista, schermo intero con zoom, pagine girate con un tocco, la tastiera o la pedaliera.
+- Modalità vista, schermo intero per pagina (si gira con un tocco, la tastiera o la pedaliera) o continuo (si scorre, con lo zoom), a pagina intera o in larghezza.
 - **Vista Testo**: le parole con gli accordi sopra, senza pentagramma, anche in due colonne o senza accordi per chi canta.
 - Editor scuro con evidenziazione, parti modificate in verde fino al salvataggio, annulla/ripristina, suggerimenti delle direttive, schede per i MusicXML in sola lettura (con conversione in note nel `.chs`), anteprima dal vivo con il blocco del cursore incorniciato.
 - **Tonalità rilevata dagli accordi**, con i cambi di tonalità: nell'editor accanto al sorgente, con le discordanze da quella scritta e gli accordi fuori tonalità in rosso; un tocco la scrive nei brani che non ce l'hanno.
