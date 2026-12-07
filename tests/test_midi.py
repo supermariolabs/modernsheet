@@ -100,7 +100,7 @@ def test_midi_block_warnings():
 
 def test_midi_example_reads_cleanly():
     from helpers import EX
-    song = parse((EX / "comandi_midi.chs").read_text(encoding="utf-8"))
+    song = parse((EX / "023_comandi_midi.chs").read_text(encoding="utf-8"))
     assert song.warnings == [] and len(song.midi) == 8 and song.midi[-1].wait == 100
 
 
@@ -245,7 +245,7 @@ def test_decoder_events():
 
 def test_midi_mapping_model():
     from modernsheet import midi_map as mm
-    assert len(mm.ACTIONS) == len(set(mm.ACTIONS)) == 27 and "chord" in mm.ACTIONS and "fig8" in mm.ACTIONS
+    assert len(mm.ACTIONS) == len(set(mm.ACTIONS)) == 28 and "chord" in mm.ACTIONS and "fig8" in mm.ACTIONS
     m = mm.assign({}, "fig8", "note 36 ch10")
     m = mm.assign(m, "chord", "cc 20=127 ch1")
     m = mm.assign(m, "fig4", "note 36 ch10")        # an event used again moves to the new action

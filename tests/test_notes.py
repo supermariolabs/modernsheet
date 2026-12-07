@@ -116,8 +116,8 @@ def test_notes_from_musicxml_round_trip(path):
 
 
 def test_notes_example_matches_musicxml_example():
-    a = parse((EX / "blues_con_melodia.chs").read_text(encoding="utf-8"), base_dir=EX)
-    b = parse((EX / "note_nel_chs.chs").read_text(encoding="utf-8"), base_dir=EX)
+    a = parse((EX / "019_note_da_musicxml.chs").read_text(encoding="utf-8"), base_dir=EX)
+    b = parse((EX / "017_note_nel_brano.chs").read_text(encoding="utf-8"), base_dir=EX)
     assert a.warnings == b.warnings == []
     assert [[_note_sig(n) for n in x.notation.notes] if x.notation else None for x in a.bars] == \
            [[_note_sig(n) for n in x.notation.notes] if x.notation else None for x in b.bars]
@@ -125,7 +125,7 @@ def test_notes_example_matches_musicxml_example():
 
 def test_notes_editor_support():
     from modernsheet import syntax
-    text = (EX / "note_nel_chs.chs").read_text(encoding="utf-8")
+    text = (EX / "017_note_nel_brano.chs").read_text(encoding="utf-8")
     toks = syntax.tokens(text)
     assert "".join(s for _, s in toks) == text
     kinds = {k for k, _ in toks}
@@ -165,7 +165,7 @@ def _rewrite_blocks(src):
     return "".join(out), count
 
 
-@pytest.mark.parametrize("name", ["note_nel_chs.chs", "riff_drop_d.chs", "riff_per_chitarra.chs"])
+@pytest.mark.parametrize("name", ["017_note_nel_brano.chs", "022_accordatura_drop_d.chs", "021_tablatura_per_chitarra.chs"])
 def test_note_editor_roundtrip_examples(name):
     src = (EX / name).read_text(encoding="utf-8")
     new, count = _rewrite_blocks(src)
@@ -380,3 +380,64 @@ def test_note_editor_group_starts_from_the_chosen_note():
     ed.note("A")
     ed.note("B")
     assert ed.group_notes() == [(0, 0), (0, 1)]
+
+
+def test_notes_sixty_fourths():
+    """64 = semibiscroma (1/16 of a beat): read and written back; alone it has 4 flags (32nds 3), in a group 4 beams;
+    a 64th rest has its own glyph; the note palette has its button (key 5)."""
+    from modernsheet.layout import FragmentLayout
+    from helpers import nokey
+    s = notes_song("| C8 R8 D32 R32 R16 E64 R64 R32 R16 R4 R4 | C32 D E F G64 A B C D C B A R2. |", key="C")
+    assert nokey(s.warnings) == []
+    b0, b1 = s.bars[0].notation.notes, s.bars[1].notation.notes
+    assert [n.type for n in b0[:6]] == ["eighth", "eighth", "32nd", "32nd", "16th", "64th"]
+    assert b0[5].dur == 0.0625 and b0[6].step is None and b0[6].type == "64th"
+    texts = [o[3] for page in FragmentLayout(s, width=900).run().pages for o in page if o[0] == "text"]
+    assert any(t in ("", "") for t in texts)              # the 32nd's flag (it had none before)
+    assert any(t in ("", "") for t in texts)              # the 64th's flag
+    assert "" in texts                                          # the 64th rest
+    beams = [o for page in FragmentLayout(notes_song("| C64 D E F G A B C R2. R8 R16 |", key="C"),
+                                          width=900).run().pages for o in page if o[0] == "path"]
+    assert len(beams) >= 4                                            # one primary beam and three more
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    import note_editor
+    assert (64, "5") in note_editor.FIGS and 64 in note_editor.GLYPHS
+
+
+def test_musicxml_parts(tmp_path):
+    """A MusicXML with several parts (SPEC §2.12, format 2): | part=N or part="Name" chooses the part (also with a
+    range); a part without chord symbols takes them from the part that has them; with none chosen the first is read,
+    with a warning naming the others; an unknown part is a warning. Format 1 reads the first part, as it always did.
+    The conversion to notes writes the part chosen."""
+    import shutil
+    from helpers import nokey
+    from modernsheet import library
+    from modernsheet.musicxml import musicxml_parts, split_options
+    shutil.copy(EX / "due_parti.musicxml", tmp_path / "due_parti.musicxml")
+    assert [name for _, name in musicxml_parts(tmp_path / "due_parti.musicxml")] == ["Accordi", "Voce"]
+    assert split_options('3-4 part="Voce"') == ("3-4", "Voce") and split_options("part=2") == ("", 2)
+    assert split_options("2-3") == ("2-3", None)
+
+    def song(ref, fmt="{format: v2}\n"):
+        return parse(f"{fmt}{{key: C}}\n{{time: 4/4}}\n{{start_of_verse}}\n{{musicxml: {ref}}}\n{{end_of_verse}}\n",
+                     base_dir=tmp_path)
+    for ref in ('due_parti.musicxml | part="Voce"', "due_parti.musicxml | part=2", "due_parti.musicxml | part=voce"):
+        s = song(ref)
+        assert nokey(s.warnings) == [] and len(s.bars) == 4
+        assert s.bars[0].notation.notes[0].lyric == "Due"                       # the melody of "Voce"
+        assert [(e.chord, e.start) for e in s.bars[0].events] == [("C", 0.0), ("Am", 2.0)]   # chords from "Accordi"
+    s = song("due_parti.musicxml | 2-3 part=2")
+    assert len(s.bars) == 2 and s.bars[0].events[0].chord == "Dm7"
+    first = song("due_parti.musicxml")
+    assert any("2 parts" in w and "Voce" in w for w in first.warnings)
+    assert first.bars[0].notation.notes[0].step is None                          # the rests of "Accordi"
+    assert any("no part 'Basso'" in w for w in song('due_parti.musicxml | part="Basso"').warnings)
+    old = song("due_parti.musicxml", fmt="")                                     # format 1: as before, silently
+    assert not any("parts" in w for w in old.warnings) and old.bars[0].notation.notes[0].step is None
+    text = "{format: v2}\n{key: C}\n{time: 4/4}\n{start_of_verse}\n{musicxml: due_parti.musicxml}\n{end_of_verse}\n"
+    assert library.refs_without_part(text, "due_parti.musicxml")
+    conv = library.convert_musicxml(text, "due_parti.musicxml", tmp_path, part=2)
+    assert conv.count == 1 and conv.exact and "w: Due par- ti nel" in conv.text and "| [C] E D" in conv.text
+    assert "# {musicxml: due_parti.musicxml | part=2}" in conv.text              # the part chosen, as a trace

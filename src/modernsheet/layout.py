@@ -605,9 +605,12 @@ class Layout:
     # -- notated zones (MusicXML) ---------------------------------------------------
     NOTE_GLYPHS = {"whole": "", "half": ""}
     REST_GLYPHS = {"whole": "", "half": "", "quarter": "", "eighth": "",
-                   "16th": "", "32nd": ""}
+                   "16th": "", "32nd": "", "64th": ""}
     FLAGS = {("eighth", "up"): "", ("eighth", "down"): "",
-             ("16th", "up"): "", ("16th", "down"): ""}
+             ("16th", "up"): "", ("16th", "down"): "",
+             ("32nd", "up"): "", ("32nd", "down"): "",
+             ("64th", "up"): "", ("64th", "down"): ""}
+    LEVELS = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4}     # flags, or beams, of a short note
     NOTATION_ABOVE = 26     # extra room above the staff in rows with notation (chord symbols)
     NOTATION_BELOW = 22     # extra room below the staff (lyrics, low notes)
     TAB_SP = 6.0            # guitar tablature: space between its six lines
@@ -1019,7 +1022,9 @@ class Layout:
             s["stem_x"] = s["x"] + (hw - 0.45 if up else 0.45)
             s["base_y"] = (min(s["ys"]) if up else max(s["ys"]))
             far = max(s["ys"]) if up else min(s["ys"])
-            s["tip"] = far + (3.5 * sp if up else -3.5 * sp)
+            # longer for the 3rd and 4th flag (32nd, 64th): the flags must not reach the head
+            extra = 0.75 * sp * max(0, self.LEVELS.get(s["n"].type, 0) - 2)
+            s["tip"] = far + ((3.5 * sp + extra) if up else -(3.5 * sp + extra))
 
         # beams: straight line between end tips, slope limited, every stem >= 2.75 spaces.
         # The slope follows the first and last note but is capped (0.12): steep beams read badly.
@@ -1032,9 +1037,11 @@ class Layout:
             slope = 0.0 if x1 == x0 else max(-0.12, min(0.12, (y1 - y0) / (x1 - x0)))
             line = lambda x, y0=y0, x0=x0, slope=slope: y0 + slope * (x - x0)
             shift = 0.0
+            # room for every beam of the group: 2.75 spaces up to two beams, 0.75 more for each one after
+            room = 2.75 * sp + 0.75 * sp * max(0, max(self.LEVELS.get(s["n"].type, 0) for s in g) - 2)
             for s in g:
                 far = max(s["ys"]) if up else min(s["ys"])
-                need = far + (2.75 * sp if up else -2.75 * sp)
+                need = far + (room if up else -room)
                 y = line(s["stem_x"]) + shift
                 if up and y < need:
                     shift += need - y
@@ -1114,11 +1121,11 @@ class Layout:
                     c.setLineWidth(0.85)
                     c.line(s["stem_x"], s["base_y"], s["stem_x"], s["tip"])
                     hi, lo = max(hi, s["tip"]), min(lo, s["tip"])
-                    if "beam" not in s and n.type in ("eighth", "16th"):
+                    if "beam" not in s and n.type in self.LEVELS:
                         up = s["up"]
                         self.nglyph(s["stem_x"] - (0.4 if up else 0.45), s["tip"], self.FLAGS[(n.type, "up" if up else "down")])
 
-            # beams (primary + secondary for 16ths)
+            # beams: the primary for the group, then one more level for each shorter figure (16th, 32nd, 64th)
             thick = 0.5 * sp
             for g in groups:
                 up, line, shift = g[0]["beam"]
@@ -1137,21 +1144,23 @@ class Layout:
                     c.drawPath(p, stroke=0, fill=1)
 
                 beam(g[0]["stem_x"] - 0.4, g[-1]["stem_x"] + 0.4, 0)
-                # second beam for sixteenths: joined between neighbouring sixteenths; a lone one in
-                # an eighth group gets a short stub (a "broken beam") pointing to its beat partner
-                for i, s in enumerate(g):
-                    if s["n"].type != "16th":
-                        continue
-                    nxt = g[i + 1] if i + 1 < len(g) else None
-                    prv = g[i - 1] if i > 0 else None
-                    if nxt and nxt["n"].type == "16th":
-                        beam(s["stem_x"] - 0.4, nxt["stem_x"] + 0.4, 1)
-                    elif not (prv and prv["n"].type == "16th"):
-                        stub = 1.1 * sp
-                        if nxt:
-                            beam(s["stem_x"], s["stem_x"] + stub, 1)
-                        else:
-                            beam(s["stem_x"] - stub, s["stem_x"], 1)
+                # beam k (2nd for 16ths, 3rd for 32nds, 4th for 64ths): joined between neighbours that
+                # both have it; a lone one gets a short stub (a "broken beam") pointing to its partner
+                deep = lambda s: self.LEVELS.get(s["n"].type, 0)        # noqa: E731
+                for level in range(1, max(deep(s) for s in g)):
+                    for i, s in enumerate(g):
+                        if deep(s) <= level:
+                            continue
+                        nxt = g[i + 1] if i + 1 < len(g) else None
+                        prv = g[i - 1] if i > 0 else None
+                        if nxt and deep(nxt) > level:
+                            beam(s["stem_x"] - 0.4, nxt["stem_x"] + 0.4, level)
+                        elif not (prv and deep(prv) > level):
+                            stub = 1.1 * sp
+                            if nxt:
+                                beam(s["stem_x"], s["stem_x"] + stub, level)
+                            else:
+                                beam(s["stem_x"] - stub, s["stem_x"], level)
 
             # ---- tuplets: SMuFL digit over the beam, or a bracket when not all beamed together
             # A group runs from a tuplet start to its stop. Many MusicXML exports mark only the time
@@ -1231,11 +1240,11 @@ class Layout:
             # an annotation alone (["rit."]) has no chord, only its text
             k = next((i for i, s in enumerate(stems) if abs(s["n"].start - e.start) < 1e-6), -1)
             self.row_chords.append((xs[e.start] - 1, e.chord, size, b, k, e))
-        for s in stems:
+        for k, s in enumerate(stems):
             n = s["n"]
             if n.lyric:
                 w = self.text_width(n.lyric, th.text, th.lyric_size)
-                self.row_lyrics.append((s["x"] + hw / 2 - w / 2, n.lyric))
+                self.row_lyrics.append((s["x"] + hw / 2 - w / 2, n.lyric, b, k, w))
         self.row_hi = max(self.row_hi, hi)
         self.row_lo = min(self.row_lo, lo)
 
@@ -1312,8 +1321,8 @@ class Layout:
                     c.setFillColorRGB(*th.ink)
                     for k in range(n.dots):
                         c.circle(cx + 2.6 + 2.2 * k, bottom - 3 - length + 1.6, 0.85, stroke=0, fill=1)
-                if "beam" not in s and n.type in ("eighth", "16th", "32nd"):
-                    levels = {"eighth": 1, "16th": 2, "32nd": 3}[n.type]
+                if "beam" not in s and n.type in self.LEVELS:
+                    levels = self.LEVELS[n.type]
                     for k in range(levels):
                         yy = bottom - 3 - length + 2.6 * k
                         c.line(cx, yy, cx + 4, yy + 3.5)
@@ -1324,17 +1333,19 @@ class Layout:
             xs = [s["x"] + hw / 2 for s in g]
             c.setFillColorRGB(*th.ink)
             c.rect(xs[0] - 0.4, y_end, xs[-1] - xs[0] + 0.8, 1.9, stroke=0, fill=1)
-            for i, s in enumerate(g):
-                if s["n"].type not in ("16th", "32nd"):
-                    continue
-                nxt = g[i + 1] if i + 1 < len(g) else None
-                prv = g[i - 1] if i > 0 else None
-                if nxt and nxt["n"].type in ("16th", "32nd"):
-                    c.rect(xs[i] - 0.4, y_end + 3, xs[i + 1] - xs[i] + 0.8, 1.9, stroke=0, fill=1)
-                elif not (prv and prv["n"].type in ("16th", "32nd")):
-                    stub = 4.5
-                    x0 = xs[i] if nxt else xs[i] - stub
-                    c.rect(x0, y_end + 3, stub, 1.9, stroke=0, fill=1)
+            deep = lambda s: self.LEVELS.get(s["n"].type, 0)            # noqa: E731
+            for level in range(1, max(deep(s) for s in g)):            # one more beam per shorter figure
+                for i, s in enumerate(g):
+                    if deep(s) <= level:
+                        continue
+                    nxt = g[i + 1] if i + 1 < len(g) else None
+                    prv = g[i - 1] if i > 0 else None
+                    if nxt and deep(nxt) > level:
+                        c.rect(xs[i] - 0.4, y_end + 3 * level, xs[i + 1] - xs[i] + 0.8, 1.9, stroke=0, fill=1)
+                    elif not (prv and deep(prv) > level):
+                        stub = 4.5
+                        x0 = xs[i] if nxt else xs[i] - stub
+                        c.rect(x0, y_end + 3 * level, stub, 1.9, stroke=0, fill=1)
             low = min(low, y_end)
         run: list = []                               # tuplet numbers under the rhythm
         for s in stems + [None]:
@@ -1785,8 +1796,10 @@ class Layout:
                          chord_y + size * 0.9 + (self.NOTE_SIZE + 4 if annotated else 0))
         lyric_y = min(top - self.STAFF_H - 14, self.row_lo - 11)
         if self.row_lyrics:
-            for lx, lyr in self.row_lyrics:
+            for lx, lyr, b, k, w in self.row_lyrics:
                 self.text(lx, lyric_y, lyr, self.th.text, self.th.lyric_size, self.th.lyric_ink)
+                # the syllable of stem k (DisplayList.hits "lyric": the visual editor edits it there)
+                self.hit("lyric", b, k, lx - 2, lyric_y - 3, lx + w + 2, lyric_y + self.th.lyric_size + 1)
         if self.row_tabs:                  # "both": the tablature under the staff and its lyrics
             tab_top = (lyric_y - self.TAB_GAP) if self.row_lyrics else (self.row_lo - self.TAB_GAP)
             self.draw_row_tab(row, spans, left, tab_top)
@@ -1856,8 +1869,8 @@ class Layout:
                 self.row_events.append((e, ex, xr, mid + size * 0.55))
                 if e.strokes:                            # rhythm slashes on the following beats
                     step = (e.dur or b.beats) / (e.strokes + 1)
-                    for k in range(1, e.strokes + 1):
-                        self.slash(ax + (e.start + k * step) * cell, mid)
+                    for j in range(1, e.strokes + 1):     # (not k: the event's index, for its hits)
+                        self.slash(ax + (e.start + j * step) * cell, mid)
                 above = top + (17 if self.cur_row_lyrics else 6)   # annotation: over the lyrics, if any
                 if e.note:
                     nxt = [o for o in chords if o.start > e.start and o.note]
@@ -1877,8 +1890,11 @@ class Layout:
             if e.lyric:
                 nxt = [o for o in b.events if o.start > e.start and (o.lyric or o.chord)]
                 room = (ax + nxt[0].start * cell - 1 if nxt else bx1) - ex - 4
-                self.text(ex, top + 6, self.fit(e.lyric, th.text, th.lyric_size, room),
-                          th.text, th.lyric_size, th.lyric_ink)
+                shown = self.fit(e.lyric, th.text, th.lyric_size, room)
+                self.text(ex, top + 6, shown, th.text, th.lyric_size, th.lyric_ink)
+                if not alone:                            # the words of event k ("lyric" hit, as above)
+                    w = self.text_width(shown, th.text, th.lyric_size)
+                    self.hit("lyric", b, k, ex - 2, top + 3, ex + w + 2, top + 7 + th.lyric_size)
 
 
 
@@ -1960,6 +1976,24 @@ def layout_class(song: Song, view: str = "auto"):
         from .lyrics_view import LyricsLayout
         return LyricsLayout
     return Layout
+
+
+def layout_sheets(song: Song, columns: str = "1", orientation: str = "portrait", **opts) -> DisplayList:
+    """The Page choices of the view (SPEC §4.2): one or two columns, the sheet upright or sideways. The lyrics view
+    has real columns (the words run from one into the other) on a sheet turned as asked; the lead sheet's two columns
+    are two of its pages side by side on the sheet (in landscape two whole pages of the paper, as the old
+    page_fit "two"; upright two narrow ones), each shrunk by about 1/√2."""
+    w, h = PAGE_SIZES.get(str(opts.get("paper", "A4")).lower(), PAGE_SIZES["a4"])
+    sheet = (h, w) if orientation == "landscape" else (w, h)
+    kind = layout_class(song, opts.pop("view", "auto"))
+    if kind is not Layout:                            # the lyrics view: its own columns, on the sheet as turned
+        return kind(song, page=sheet, columns=columns, **opts).run()
+    if str(columns) != "2":
+        return kind(song, page=sheet, **opts).run()
+    # sideways: each half of the sheet is a whole page of the paper, shrunk to fit it (A4: by 1/√2); upright: by
+    # 1/√2 as well, laid out narrower (√2 × half the sheet) and taller
+    k = h / 2 / w if orientation == "landscape" else 2 ** -0.5
+    return kind(song, page=(sheet[0] / 2 / k, sheet[1] / k), **opts).run().on_sheet(k, sheet, 2)
 
 
 def layout_fitted(song: Song, fit: str, **opts) -> DisplayList:

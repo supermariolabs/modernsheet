@@ -57,13 +57,14 @@ The directives at the top of the file, before the first section, describe the so
 | `tempo` | `{tempo: 96}` | BPM, shown as ♩ = 96. |
 | `capo` | `{capo: 2}` | Capo: shown in the header; in the [tablature](#guitar-tablature) frets count from the capo. |
 | `tags` | `{tags: jazz, ballad}` | Labels for the library (search with `#jazz`); several lines add up. Not printed. |
-| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | How the song is shown: style (`realbook`, `clean`), the style's font (`hand` or `brush` for the Fake Book, `sans`, `engraved` or `legible` for the Clean), chord symbols (`text`, `jazz`), note names (`letters`, `italian`), pages (`none`, `one`, `two`). In the app *Appearance › Save in the song* writes them. |
+| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | How the song is shown: style (`realbook`, `clean`), the style's font (`hand` or `brush` for the Fake Book, `sans`, `engraved` or `legible` for the Clean), chord symbols (`text`, `jazz`), note names (`letters`, `italian`); `page_fit` (`one`, `two`) from versions up to 0.68.0 is still read. In the app *Appearance › Save in the song* writes them. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (equal bars, the app's *Grid*) or `fit`. See [Layout](#layout). |
 | `bars_per_line` | `{bars_per_line: 6}` | Bars per row. See [Layout](#layout). |
 | `row_spacing` | `{row_spacing: wide}` | Space between rows: `compact`, `normal`, `wide`, `extra` or a percentage between 50% and 300% (`120%`). |
 | `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), or `lead`, the lead sheet |
 | `chords` | `{chords: hide}` | Lyrics view without chords, with the words and the annotations: for singers |
-| `columns` | `{columns: 2}` | Lyrics view in two columns: the words run down the left column, then the right one |
+| `columns` | `{columns: 2}` | Two columns: in the lyrics view the words run down the left column, then the right one; on the lead sheet two pages side by side on the sheet |
+| `orientation` | `{orientation: landscape}` | The page sideways (`landscape`) or upright (`portrait`, the default), in both views |
 | `key_check` | `{key_check: off}` | No key check in the editor: in the header for the whole song, before a row for the disagreement starting there (the ✕ of the disagreement writes it) |
 | `link` | `{link: https://youtu.be/… \| Live version $pdf}` | A reference link for the song (a video, a recording): in the app a button over the sheet opens it in the browser; with a name after `\|` it shows that instead of the address; with `$pdf` it is in the PDF too, under the title, clickable. More than one is fine |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | This song's sizes, as a percentage (50%–200%): staff and notes, chord symbols, lyrics, annotations and `{text}` lines. They win over the app's settings; in the app *Appearance › Save in the song* writes them. |
@@ -287,7 +288,7 @@ Parts with notes (intros, riffs, heads) are written **right in the song**, in a 
 | Write | Meaning |
 |---|---|
 | `G` `Bb` `F#` `C##` `Ebb` | notes, as in chords (lower case too); **the accidental is always written**, even when it is in the key signature (in F, B flat is `Bb`); `Bn` = intended natural |
-| `1` `2` `4` `8` `16` `32` | the note value: whole, half, quarter, eighth, sixteenth, thirty-second; `.` or `..` for dots. **It stays until it changes**: `G8 Bb D F` are four eighths (at the start of the block: `4`) |
+| `1` `2` `4` `8` `16` `32` `64` | the note value: whole, half, quarter, eighth, sixteenth, thirty-second, sixty-fourth; `.` or `..` for dots. **It stays until it changes**: `G8 Bb D F` are four eighths (at the start of the block: `4`) |
 | octave | each note goes to the one nearest the previous note (within a fourth); `'` raises it an octave, `,` lowers it (`''` two). The block's first note goes near the staff's middle B |
 | `C@5` | fixed octave: middle C = `C4`; the following notes are relative again from there. After `@N` the duration goes after a slash: `C@5/2` |
 | `R4` `R8.` `R*` | rest; `R*` = whole-bar rest, in any time signature |
@@ -357,8 +358,9 @@ Instead of notes written in the song, a part prepared in a notation editor (Muse
 {end_of_intro}
 ```
 
-- `{musicxml: head.musicxml | 3-6}` uses measures 3 to 6 only (`| 5`: only 5). The path is relative to the song's folder; `.musicxml`, `.xml` and `.mxl` (compressed) are all fine.
-- The **first part**, voice 1, is read: notes, rests, chords, dots, ties, beams, triplets and tuplets, repeats, endings, chord symbols (turned into `.chs` chords) and lyrics. Other parts and voices, grace notes, dynamics, articulations and clefs other than treble are ignored.
+- `{musicxml: head.musicxml | 3-6}` uses measures 3 to 6 only (`| 5`: only 5).
+- A file with **several parts** (instruments): `{musicxml: song.musicxml | part=2}` reads the second one, `part="Voice"` the one with that name; also with measures: `| 3-6 part=2`. Without `part=` the first is read and the song warns that there are others. If the chosen part has no chord symbols, they come from another part that has them (see the *Due parti* example). The path is relative to the song's folder; `.musicxml`, `.xml` and `.mxl` (compressed) are all fine.
+- The **chosen part** (or the first), voice 1, is read: notes, rests, chords, dots, ties, beams, triplets and tuplets, repeats, endings, chord symbols (turned into `.chs` chords) and lyrics. Other voices, grace notes, dynamics, articulations and clefs other than treble are ignored.
 - Each measure becomes a bar of the song, transposed and laid out like the others. A different time signature in the file becomes a time change; the key stays the song's (a different key signature gives a warning).
 - In the app the MusicXML files a song cites are shown in a tab next to it, read only. The **Convert to notes in the song** button turns them into a `{start_of_notes}` block, much easier to edit, and keeps the reference as a comment.
 
@@ -384,7 +386,7 @@ port               # back to the default device
 
 - One command per line, `#` for comments. A wrong line gives a warning with its number and is skipped.
 - The device is chosen in the app under *Settings › MIDI*; with no device nothing is sent. With several instruments on different ports, give each port a **name** in the settings ("Expander") and write `port Expander` in the song: on each computer or tablet the same name can point to a different port, so the song works everywhere. The **MIDI** button above the sheet sends the messages again.
-- The `comandi_midi` example in the examples folder shows an electric piano on the keyboard and strings on a sound module.
+- The *023 · Comandi MIDI* example in the examples folder shows an electric piano on the keyboard and strings on a sound module.
 
 ## Diagnostics
 

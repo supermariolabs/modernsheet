@@ -31,7 +31,7 @@ class DisplayList:
     fonts: dict[str, str] = field(default_factory=dict)       # font name → file path
     warnings: list[str] = field(default_factory=list)
     # where bars and notes landed, for the note editor's clicks and highlights (not drawn by backends):
-    # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1), "note", "chord" or "notechord" (a chord symbol over a stem of notated bars); bar = index in
+    # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1), "note", "chord", "notechord" (a chord symbol over a stem of notated bars) or "lyric" (a syllable: of stem k of notated bars, of event k of a bar of chords); bar = index in
     # song.bars, stem = index of the stem (a note, notes on one stem, or a rest) or of the chord event in the bar
     hits: list[tuple] = field(default_factory=list)
 

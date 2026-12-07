@@ -14,27 +14,33 @@ Typical use:
 from __future__ import annotations
 
 from .display import DisplayList
-from .layout import THEMES, Layout, layout_class, layout_fitted
+from .layout import THEMES, Layout, layout_class, layout_fitted, layout_sheets
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.68.0"
+__version__ = "0.68.1"
 
 
-def layout(song: Song, *, page_fit: str = "none", view: str = "auto", **opts) -> DisplayList:
+def layout(song: Song, *, page_fit: str = "none", view: str = "auto", columns: str = "auto",
+           orientation: str = "auto", **opts) -> DisplayList:
     """Lay out a parsed song. Options: bars_per_line, bar_width (uniform|fit), row_spacing (compact|normal|
     wide|extra or a factor / percentage), notation (staff|both|tab: guitar tablature), paper (A4|Letter),
     theme (realbook|clean), chord_symbols (text|jazz), note_names (letters|italian: Do Re Mi), label_colors (theme|by_type|#RRGGBB).
     view (auto|lead|lyrics): the lead sheet, or words with the chords above; auto: what the song says ({view}).
-    page_fit (none|one|two): one, shrink everything so that the whole song is on one page; two, landscape sheets
-    with two pages side by side."""
+    columns (auto|1|2) and orientation (auto|portrait|landscape): the page (SPEC §4.2); auto: what the song says
+    ({columns}, {orientation}), else 1 and portrait. page_fit (none|one|two), from before 0.68.1 and still read: one,
+    shrink everything so that the whole song is on one page; two, the same as two columns in landscape."""
     for k in ("theme", "font", "chord_symbols", "note_names"):      # the song's own {theme} … over the options (SPEC §2.2)
         if k in song.meta:
             opts[k] = song.meta[k]
     page_fit = song.meta.get("page_fit", page_fit)
-    if page_fit != "none":
+    if page_fit == "one":
         return layout_fitted(song, page_fit, view=view, **opts)
-    return layout_class(song, view)(song, **opts).run()
+    cols = song.meta.get("columns", "1") if columns in ("auto", None, "") else str(columns)
+    turn = song.meta.get("orientation", "portrait") if orientation in ("auto", None, "") else orientation
+    if page_fit == "two":                                           # the old "2 side by side"
+        cols, turn = "2", "landscape"
+    return layout_sheets(song, columns=cols, orientation=turn, view=view, **opts)
 
 
 def render_pdf(song: Song, target, **opts) -> DisplayList:

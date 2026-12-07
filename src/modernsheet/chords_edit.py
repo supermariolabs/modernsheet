@@ -1,4 +1,4 @@
-"""Visual editing of the chord bars of a section (SPEC §8.2e, experimental): the section at the caret read
+"""Visual editing of the chord bars of a section (SPEC §8.2e): the section at the caret read
 into an editable model, changed by small operations (the app's chord editor calls them from keys and
 buttons), and written back.
 

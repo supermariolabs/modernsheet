@@ -18,6 +18,29 @@ class Parser(v1.Parser):
     STOP = "N.C."
     STROKES = False
 
+    def directive(self, body: str) -> None:
+        """{orientation: portrait|landscape} (0.68.1, SPEC §4.2): the sheet upright or sideways, the song's own."""
+        name, value = v1.split_directive(body)
+        if name != "orientation":
+            return super().directive(body)
+        if self.song.sections:
+            self.warn("{orientation} applies to the whole song: write it in the header, before the first section")
+        v = value.strip().lower()
+        if v in ("portrait", "landscape"):
+            self.song.meta["orientation"] = v
+        else:
+            self.warn(f"orientation '{value}': expected portrait or landscape")
+
+    def musicxml_measures(self, path: Path, file: str, opts: str) -> list[dict]:
+        """{musicxml: file | 3-6 part=2} (SPEC §2.12): the part chosen by number or name (part="Voce"), chord
+        symbols from another part when it has none, a warning when the file has several parts and none is chosen."""
+        from ..musicxml import measure_range, read_musicxml, split_options
+        span, part = split_options(opts)
+        measures, warnings = read_musicxml(path, self.files.get(path), part=part, parts_aware=True)
+        for w in warnings:
+            self.warn(f"musicxml '{file}': {w}")
+        return measure_range(measures, span)
+
 
 def parse(text: str, transpose: int = 0, base_dir: Path | str | None = None,
           files: dict[Path, str] | None = None) -> Song:

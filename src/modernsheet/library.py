@@ -995,16 +995,54 @@ def _notated(song) -> list:
              (b.num, b.den, b.repeat_start, b.repeat_end, b.volta, b.volta_end)) for b in song.bars]
 
 
-def convert_musicxml(text: str, ref: str, base_dir: Path, note: str = "") -> Conversion:
+def refs_without_part(text: str, ref: str) -> bool:
+    """Some `{musicxml: ref}` reference of the source names no part (`| part=…`, format 2)."""
+    from .musicxml import split_options
+    for line in text.splitlines():
+        m = DIRECTIVE_LINE_RE.match(line.strip())
+        name, val = split_directive(m.group(1)) if m else ("", "")
+        file, _, opts = val.partition("|")
+        if name == "musicxml" and file.strip() == ref and split_options(opts)[1] is None:
+            return True
+    return False
+
+
+def with_part(text: str, ref: str, part: int | str) -> str:
+    """The source with `part=…` added to its `{musicxml: ref}` references that name none (format 2)."""
+    from .musicxml import split_options
+    value = part if isinstance(part, int) else f'"{part}"'
+    lines = text.splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        m = DIRECTIVE_LINE_RE.match(line.strip())
+        name, val = split_directive(m.group(1)) if m else ("", "")
+        file, bar, opts = val.partition("|")
+        if name == "musicxml" and file.strip() == ref and split_options(opts)[1] is None:
+            indent = line[:len(line) - len(line.lstrip())]
+            end = "\n" if line.endswith("\n") else ""
+            lines[i] = f"{indent}{{musicxml: {ref} | {(opts.strip() + ' ') if opts.strip() else ''}part={value}}}{end}"
+    return "".join(lines)
+
+
+def convert_musicxml(text: str, ref: str, base_dir: Path, note: str = "", part: int | str | None = None) -> Conversion:
     """Write the bars of a MusicXML file as notes in the .chs (SPEC §2.12b): every `{musicxml: ref}`
     line (with or without a measure range) becomes a `{start_of_notes}` block (notes.to_notes_text,
     in the key in force at that line), with a `{time}` line where the file changes the time signature.
     The reference stays above the block as a comment (followed by `note`), as a trace; the MusicXML
-    file is not touched. Raises OSError or SyntaxError if the file cannot be read."""
-    from .formats.v1 import parse as parse_v1
-    from .musicxml import measure_range, read_musicxml
+    file is not touched. Raises OSError or SyntaxError if the file cannot be read.
+    The part read is the one a reference names (`| part=2`, format 2), else `part` (the one the app asked for, when
+    the file has several), else the first; chord symbols as the song reads them (formats.detect)."""
+    from .formats import detect
+    from .formats import parse as parse_song
+    from .musicxml import measure_range, read_musicxml, split_options
     from .notes import to_notes_text
-    measures, _ = read_musicxml((base_dir / ref).resolve())
+    aware = detect(text).version >= 2
+    read: dict = {}
+
+    def measures_of(p):
+        if p not in read:
+            read[p] = read_musicxml((base_dir / ref).resolve(), part=p, parts_aware=aware)[0]
+        return read[p]
+    measures_of(part)                       # a file that cannot be read: the error now, as before
     key, time_sig, out, count = "C", (4, 4), [], 0
     for line in text.splitlines(keepends=True):
         if line.lstrip().startswith("#"):
@@ -1021,23 +1059,27 @@ def convert_musicxml(text: str, ref: str, base_dir: Path, note: str = "") -> Con
             out.append(line)
             continue
         count += 1
-        part = measure_range(measures, opts)
+        span, chosen = split_options(opts) if aware else (opts, None)
+        measures = measure_range(measures_of(chosen if chosen is not None else part), span)
         indent = line[:len(line) - len(line.lstrip())]
-        out.append(f"{indent}# {line.strip()}" + (f"  ({note})" if note else "") + "\n")
+        # the reference stays as a comment, with the part the app asked for (if the line named none)
+        traced = with_part(line, ref, part).strip() if aware and part is not None and chosen is None else line.strip()
+        out.append(f"{indent}# {traced}" + (f"  ({note})" if note else "") + "\n")
         i = 0
-        while i < len(part):                   # one block per run of measures in the same time signature
-            sig = (part[i]["beats"], part[i]["beat_type"])
+        while i < len(measures):               # one block per run of measures in the same time signature
+            sig = (measures[i]["beats"], measures[i]["beat_type"])
             j = i
-            while j < len(part) and (part[j]["beats"], part[j]["beat_type"]) == sig:
+            while j < len(measures) and (measures[j]["beats"], measures[j]["beat_type"]) == sig:
                 j += 1
             if sig != time_sig:
                 out.append(f"{indent}{{time: {sig[0]}/{sig[1]}}}\n")
                 time_sig = sig
-            out.append(to_notes_text(part[i:j], key))
+            out.append(to_notes_text(measures[i:j], key))
             i = j
     new = "".join(out)
     try:
-        exact = _notated(parse_v1(text, base_dir=base_dir)) == _notated(parse_v1(new, base_dir=base_dir))
+        before = with_part(text, ref, part) if part is not None and aware else text
+        exact = _notated(parse_song(before, base_dir=base_dir)) == _notated(parse_song(new, base_dir=base_dir))
     except Exception:                       # noqa: BLE001  a source the engine cannot read: not checked
         exact = False
     return Conversion(new, count, exact)

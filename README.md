@@ -56,7 +56,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 - **Lyrics view**: the words with the chords above, without a staff, also in two columns or without chords for singers.
 - Dark editor with highlighting, changes shown in green until you save, undo/redo, directive suggestions, read-only MusicXML tabs (convertible to notes in the `.chs`), live preview with the block at the caret framed.
 - **Key found from the chords**, with the key changes: in the editor beside the source, with where it disagrees with the key written and the chords out of the key in red; one tap writes it into songs that have none.
-- Guided editor (*Insert* menu) and visual editors, experimental, to change **chords and notes right on the sheet**; notes can be played on a **MIDI keyboard**, with pads and buttons mapped to durations, chords and editing commands (MIDI learn).
+- Guided editor (*Insert* menu) and visual editors to change **chords and notes right on the sheet**; notes can be played on a **MIDI keyboard**, with pads and buttons mapped to durations, chords and editing commands (MIDI learn).
 - Sizes of staff, chords, lyrics and annotations, for every song or for a single one.
 - **Local-first** sync with Google Drive or a folder (iCloud, Dropbox…): works offline, loses nothing.
 - Import of `.chs`, **ChordPro** and **chords-over-words text** files (`.txt`, chords in Do Re Mi too; on the command line with `chordpro_cli.py`), and of songs and playlists from **iReal Pro** (`irealb://` links or the exported HTML page; on the command line too, with `ireal_cli.py`); songs from **chordsheet.com** from a text file or a public link (a whole account with the command line tool `chordsheet_cli.py`).
@@ -84,7 +84,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 {end_of_chorus}
 ```
 
-The full reference is at [modernsheet.app/en/format](https://modernsheet.app/en/format/); the examples in [`src/examples/`](src/examples/) show every feature, with their PDFs in [`examples-pdf/`](examples-pdf/).
+The full reference is at [modernsheet.app/en/format](https://modernsheet.app/en/format/); the examples in [`src/examples/`](src/examples/) are a tutorial of 25 lessons, from `001_primi_accordi.chs` to `025_tutto_insieme.chs`, that show every feature, with their PDFs in [`examples-pdf/`](examples-pdf/).
 
 ## Quick start
 
@@ -105,7 +105,7 @@ Or download the ready-made app for macOS, Windows or Linux from the **[Download]
 From the command line:
 
 ```
-python modernsheet_cli.py src/examples/demo.chs -o out/          # PDF of a song
+python modernsheet_cli.py src/examples/025_tutto_insieme.chs -o out/          # PDF of a song
 python modernsheet_cli.py src/examples/*.chs --theme clean -t 3  # Clean theme, transposed by 3 semitones
 python modernsheet_cli.py --check src/examples/*.chs             # check only
 python chordsheet_cli.py convert --pdf song.txt                  # from a chordsheet.com text

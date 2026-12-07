@@ -40,7 +40,7 @@ def test_screen_ops_stay_on_page(path):
 def test_flet_shapes_build():
     flet = pytest.importorskip("flet")  # noqa: F841
     from modernsheet.flet_view import page_shapes
-    path = EX / "blues_con_melodia.chs"
+    path = EX / "019_note_da_musicxml.chs"
     dl = layout(load(path))
     shapes = page_shapes(dl, 0, registry("realbook"), 1.5)
     assert len(shapes) > 100
@@ -52,7 +52,7 @@ def test_transpose_octave_is_identity():
 
 
 def test_transposed_song_has_no_warnings():
-    song = load(EX / "blues_con_melodia.chs", transpose=-2)
+    song = load(EX / "019_note_da_musicxml.chs", transpose=-2)
     assert song.warnings == []
     assert song.meta["key"] == "Eb"
 
@@ -329,7 +329,7 @@ def test_reference_shown_under_another_label():
     from modernsheet.layout import Layout
     lay = Layout(s)
     assert {lay.label_color(sec) for sec in s.sections} == {(1.0, 0.6, 0.0)}
-    assert "Strofa finale" in str(layout(load(EX / "amazing_grace.chs")).pages)   # the example shows it
+    assert "Strofa finale" in str(layout(load(EX / "024_stile_clean.chs")).pages)   # the example shows it
 
 
 def test_reference_straight_to_one_ending():
@@ -346,7 +346,7 @@ def test_reference_straight_to_one_ending():
     assert nokey(s) == ["line 12: ref: section 'V' has no ending 2: copied whole"]
     assert whole.bars[0].repeat_start and whole.bars[0].repeat_end == 2
     assert [b.volta for b in rit.bars if b.volta] == ["1.", "2."]          # the original is untouched
-    ex = load(EX / "ripetizioni_e_volte.chs")
+    ex = load(EX / "009_ripetizioni_e_volte.chs")
     assert nokey(ex) == [] and any(sec.label == "Ultimo ritornello" for sec in ex.sections)
 
 
@@ -380,7 +380,7 @@ def test_reference_once_without_repeats():
     assert chords(missing) == chords(fin)
     assert nokey(s) == ["line 15: ref: section 'Rit' has no ending 3: the last ending of each repeat"]
     assert intro.bars[0].repeat_start and intro.bars[-1].repeat_end == 3      # the originals are untouched
-    ex = load(EX / "ripetizioni_e_volte.chs")
+    ex = load(EX / "009_ripetizioni_e_volte.chs")
     assert nokey(ex) == [] and any(sec.label == "Chiusura" for sec in ex.sections)
 
 
@@ -396,7 +396,7 @@ def test_short_reference_is_just_the_box():
     assert outro.bars[0].key_change and outro.bars[0].prev_key == "G"
     texts = [op[3] for op in layout(s).pages[0] if op[0] == "text"]
     assert "[R] Rit  x2" in texts and "tutti" in texts and "Key A" in texts and "reprise" not in " ".join(texts)
-    ex = load(EX / "tempi_e_tonalita.chs")
+    ex = load(EX / "005_tempi_e_tonalita.chs")
     assert ex.warnings == [] and any(sec.short and sec.ref_key == "Eb" for sec in ex.sections)
 
 
@@ -631,7 +631,7 @@ def test_fragment_layout_draws_a_window_of_rows():
 def test_layout_sizes():
     """Bigger staff, chords, lyrics and annotations: larger glyphs and taller rows, never overlapping rows."""
     from modernsheet import layout, parse
-    src = (EX / "demo.chs").read_text(encoding="utf-8")
+    src = (EX / "025_tutto_insieme.chs").read_text(encoding="utf-8")
     sizes = {}
     for k in (80, 100, 140):
         dl = layout(parse(src, base_dir=EX), staff_size=k, chord_size=k, lyric_size=k, note_size=k)
@@ -870,8 +870,9 @@ def test_lyrics_view_in_two_columns():
     footer = next(o for o in two.pages[0] if o[0] == "text" and o[3].startswith("Lungo - p."))
     assert abs(footer[1] + layout_width(footer) / 2 - w / 2) < 30   # centred on the page
     assert layout(parse(text + "\n"), columns="2", page_fit="one").pages     # with the pages options too
-    lead = layout(parse(text.replace("{view: lyrics}", "{view: lead}")), columns="2")
-    assert lead.pages == layout(parse(text.replace("{view: lyrics}", "{view: lead}"))).pages    # not for the lead sheet
+    lead = layout(parse(text.replace("{view: lyrics}", "{view: lead}")), columns="2")          # the lead sheet too:
+    alone = layout(parse(text.replace("{view: lyrics}", "{view: lead}")))                     # its pages side by side
+    assert lead.page_size == alone.page_size and len(lead.pages) <= (len(alone.pages) + 1) // 2
     bad = parse(text.replace("{view: lyrics}", "{view: lyrics}\n{columns: 3}"))
     assert any("columns '3'" in w for w in bad.warnings)
 
@@ -1080,4 +1081,29 @@ def test_beat_symbols_v2():
     assert "%" not in drawn("| [_] |")[1] and drawn("| [%] |")[0].bars[0].events[0].symbol == "%"
     v1 = drawn("| [C] [/] [G:2] |", version=1)
     assert v1[0].bars[0].events[1].chord == "/" and "N.C." in v1[1]                 # v1: [/] is the stop
+
+
+def test_page_columns_and_orientation():
+    """Page options of both views (SPEC §4.2): {orientation: landscape} turns the sheet; two columns put two lead-sheet
+    pages side by side (in landscape exactly as the old page_fit "two"), the lyrics view has real columns on the
+    turned sheet; the options win over nothing, the song's directives over the app's (auto)."""
+    from modernsheet import parse, layout
+    body = "\n".join(f"{{start_of_verse: S{n}}}\n| [C] | [G] | [Am] | [F] |\n| [C] | [G] | [F] | [C] |\n{{end_of_verse}}"
+                     for n in range(12))
+    lead = "{format: v2}\n{title: P}\n{key: C}\n" + body + "\n"
+    w, h = layout(parse(lead)).page_size
+    land = layout(parse(lead.replace("{key: C}", "{key: C}\n{orientation: landscape}")))
+    assert land.page_size == (h, w) and land.pages
+    assert layout(parse(lead), orientation="landscape").page_size == (h, w)
+    two_land = layout(parse(lead), columns="2", orientation="landscape")
+    assert two_land.pages == layout(parse(lead), page_fit="two").pages                  # = the old "2 side by side"
+    two_up = layout(parse(lead), columns="2")
+    assert two_up.page_size == (w, h) and len(two_up.pages) <= len(layout(parse(lead)).pages)
+    lyr = "{format: v2}\n{title: P}\n{view: lyrics}\n{orientation: landscape}\n{columns: 2}\n" + \
+        "\n".join(f"{{start_of_verse}}\n[C]riga {n} [G]di parole\n{{end_of_verse}}" for n in range(40)) + "\n"
+    turned = layout(parse(lyr))
+    assert turned.page_size == (h, w)
+    assert any(o[0] == "line" and abs(o[1] - h / 2) < 1 and o[1] == o[3] for o in turned.pages[0])   # real columns
+    bad = parse("{format: v2}\n{orientation: sideways}\n")
+    assert any("orientation 'sideways'" in x for x in bad.warnings)
 

@@ -20,7 +20,7 @@ renderli come lead sheet in stile Fake Book (PDF e schermo). Possibile futuro pr
 ```
 source .venv/bin/activate                                   # ambiente (pip install -r requirements.txt)
 pytest                                                      # test di regressione (devono passare sempre)
-python modernsheet_cli.py src/examples/demo.chs -o out/            # PDF di un brano
+python modernsheet_cli.py src/examples/025_tutto_insieme.chs -o out/            # PDF di un brano
 python modernsheet_cli.py src/examples/*.chs -o examples-pdf/      # rigenera i PDF di esempio
 python modernsheet_cli.py --check src/examples/*.chs              # solo validazione
 python chordsheet_cli.py convert --pdf examples-import/esempio_chordsheet_com.txt  # import chordsheet.com (fuori dall'app)
@@ -54,7 +54,7 @@ mai salvata; login fuori dall'app dalla 0.49 per le regole degli store, SPEC §9
 
 Altro: `library.py` (cartella di brani per
 l'app), `settings.py` (impostazioni dell'app), `syntax.py` (evidenziazione e completamento del `.chs`), `edits.py` (sfondo delle parti modificate e annulla/ripristina dell'editor) / `xml_syntax.py` (evidenziazione e indentazione dei MusicXML, in sola lettura), `sync.py` / `gdrive.py` (sincronizzazione
-local-first della libreria, cartella o Google Drive), `blocks.py` (editor guidato: blocchi del `.chs` scritti da finestre di opzioni, SPEC §8.2), `notes_edit.py` (editor visuale delle note: modello e operazioni di un blocco `{start_of_notes}`, SPEC §2.12c; la finestra è `src/note_editor.py`), `chords_edit.py` (editor visuale degli accordi, sperimentale: righe di battute della sezione del cursore, riscritte solo se toccate, SPEC §8.2; la finestra è `src/chord_editor.py`), `midi.py` (blocco `{start_of_midi}`: comandi leggibili → messaggi MIDI, SPEC §2.12d) / `midi_out.py` (invio con le API
+local-first della libreria, cartella o Google Drive), `blocks.py` (editor guidato: blocchi del `.chs` scritti da finestre di opzioni, SPEC §8.2), `notes_edit.py` (editor visuale delle note: modello e operazioni di un blocco `{start_of_notes}`, SPEC §2.12c; la finestra è `src/note_editor.py`), `chords_edit.py` (editor visuale degli accordi: righe di battute della sezione del cursore, riscritte solo se toccate, SPEC §8.2; la finestra è `src/chord_editor.py`), `midi.py` (blocco `{start_of_midi}`: comandi leggibili → messaggi MIDI, SPEC §2.12d) / `midi_out.py` (invio con le API
 di sistema via ctypes, senza dipendenze: CoreMIDI macOS/iPad, WinMM, ALSA raw; SPEC §8.2b) / `midi_in.py` (lettura delle
 note da una tastiera MIDI per l'editor delle note, stesse API; SPEC §2.12c) / `midi_map.py` (mapping eventi MIDI → azioni della
 palette; la finestra è `src/midi_mapping.py`), `ui_icons.py` (icone Lucide dell'app, SVG in `src/assets/lucide/`:
@@ -125,7 +125,7 @@ font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/exa
 - Icona: disegno `MS icon.jpeg` → `python tools/make_icons.py` → `src/assets/icon*.png` e `src/assets/icons/` (+ `icon_background` in
   `pyproject.toml`); non modificare a mano le PNG generate (SPEC §8.3). `src/assets/manifest.json` dà nome e icona
   all'anteprima nell'app Flet del dispositivo (`flet run --ios`).
-- Esempi: solo brani originali o di pubblico dominio (niente testi protetti da copyright).
+- Esempi: solo brani originali o di pubblico dominio (niente testi protetti da copyright). Sono un percorso a lezioni (dalla 0.68.1): `NNN_nome.chs` e titolo "NNN · Nome", dal più semplice al più completo, con un commento iniziale "Lezione N di M — …" che dice cosa aggiunge; una funzione nuova va nella lezione giusta (o in una nuova, rinumerando), e la cartella Esempi dell'app li mostra in ordine di numero.
 
 ## Stato e prossimi passi
 

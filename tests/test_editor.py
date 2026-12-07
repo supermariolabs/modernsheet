@@ -76,7 +76,7 @@ def test_completion_apply():
         src, _, _ = syntax.apply("{", 1, c)
         if c.name in ("ref", "musicxml", "key"):
             continue                                             # need a real value
-        song = parse("{title: T}\n" + src + "\n{start_of_verse}\n| [C] |\n{end_of_verse}\n")
+        song = parse("{format: v2}\n{title: T}\n" + src + "\n{start_of_verse}\n| [C] |\n{end_of_verse}\n")   # current format
         assert not [w for w in song.warnings if "unknown directive" in w], c.name
 
 
@@ -479,7 +479,7 @@ def test_guided_insert_menu_groups_and_availability():
     assert all(B.unavailable(B.BY_ID[i], between) is None for i in ("section", "header", "repeat", "notes", "text"))
 
 
-# ---- visual chord editor: the section model and its operations (chords_edit.py, experimental)
+# ---- visual chord editor: the section model and its operations (chords_edit.py)
 from modernsheet import chords_edit as ce  # noqa: E402
 
 
@@ -691,8 +691,13 @@ def full_screen_app(pages=3, zoom=1.0, turn="single", window=(1000, 800)):
     import main
     app = object.__new__(main.App)
     app.page, app.live, app.fullscreen, app.zoom, app.current_page = NS(width=window[0], height=window[1]), None, True, zoom, 0
-    app.dl, app.settings = NS(pages=[0] * pages, page_size=(595, 842)), NS(page_turn=turn)
+    app.dl, app.settings = NS(pages=[0] * pages, page_size=(595, 842), hits=[]), NS(page_turn=turn, full_fit="page")
     app.build_full_view()
+
+    async def save_settings():
+        pass
+    app.save_settings = save_settings
+    app.run = lambda coro: coro.close()
     app.full_room = window                                            # as Flet measured it
     at = [0.0, 0.0]
 
@@ -706,6 +711,11 @@ def full_screen_app(pages=3, zoom=1.0, turn="single", window=(1000, 800)):
 
     def draw():
         app.scale = 784 / 842 * app.zoom                              # 100%: the whole page
+        if app.page_mode():                                           # by page: the fit, never the zoom
+            app.scale = app.fit_scale(app.full_fit)
+        elif not app.zoom_custom and app.full_fit == "width":
+            app.follow_fit()
+            app.scale = 784 / 842 * app.zoom
         app.page_views = [ft.Container(width=595 * app.scale, height=842 * app.scale) for _ in range(pages)]
         app.draw_full(main.PAGE_GAP)
     app.draw = draw
@@ -717,7 +727,7 @@ def full_screen_app(pages=3, zoom=1.0, turn="single", window=(1000, 800)):
 def test_full_screen_moves_by_dragging_and_zooms_with_buttons():
     import asyncio
     import main
-    app, at = full_screen_app(zoom=1.25)
+    app, at = full_screen_app(zoom=1.25, turn="scroll")
     real = object.__new__(main.App)
     real.build_full_view()
     assert real.viewer.pan_enabled and not real.viewer.scale_enabled          # two fingers never zoom
@@ -745,15 +755,16 @@ def test_full_screen_moves_by_dragging_and_zooms_with_buttons():
 
 
 def test_enlarged_it_always_scrolls():
-    """The pages follow one another, a tap turns nothing, keys and pedal go on by a screen."""
+    """Continuous and enlarged: the pages follow one another, a tap turns nothing, keys and pedal go on by a screen."""
     import asyncio
     from types import SimpleNamespace as NS
-    app, at = full_screen_app()
+    app, at = full_screen_app(turn="scroll")
     app.current_page = 1
     app.draw()
     tap = NS(global_position=NS(y=700), local_position=None)
 
     async def scene():
+        await app.scroll_to_page(1, 0)                                         # continuous: on the second page
         await app.set_zoom(1.5)
         assert not app.single_mode() and app.full_size[1] > 3 * 1100
         assert (await app.middle())[0] == 1                                    # still on the second page
@@ -766,7 +777,7 @@ def test_enlarged_it_always_scrolls():
             await app.turn_page(1)
         assert at[1] == app.full_size[1] - 800 and not await app.full_scroll(1)
         await app.set_zoom(1.0)
-        assert app.single_mode() and app.current_page == 2 and at == [0, 0]     # the page reached, whole again
+        assert not app.single_mode() and (await app.middle())[0] == 2           # the page reached, whole again
     asyncio.run(scene())
 
 
@@ -788,7 +799,7 @@ def test_continuous_full_screen_stops_between_two_pages():
         assert app.current_page in (1, 2) and abs(at[1] - app.current_page * (page + gap)) < 1
         await app.turn_page(-1)
         app.live = object()
-        assert app.single_mode()                                               # live, always one at a time
+        assert not app.single_mode()                                           # live follows the mode chosen too
     asyncio.run(scene())
 
 
@@ -880,7 +891,7 @@ def test_full_screen_waits_for_the_new_size():
     """Right after a drawing Flet's viewer still stops at the edges of the old content: the move is repeated."""
     import asyncio
     from types import SimpleNamespace as NS
-    app, at = full_screen_app(zoom=1.25)
+    app, at = full_screen_app(zoom=1.25, turn="scroll")
     edge = [100.0]
 
     class Late:
@@ -971,7 +982,7 @@ def test_appearance_panel_tabs_and_lyrics_view():
     for view in ("lyrics", "lead"):
         p.look_for_view(view)
         assert {p.width_row.visible, p.notation_row.visible, p.staff_stepper.visible} == {view == "lead"}
-        assert p.columns_row.visible == p.hide_row.visible == (view == "lyrics")
+        assert p.hide_row.visible == (view == "lyrics")                    # columns and page: in both views
 
 
 def DEFAULT_SHOW(p):
@@ -1006,7 +1017,7 @@ def test_appearance_every_option_is_a_trial_saved_in_one_go():
     assert p.look_value("chord_symbols") == "text" and p.look_value("columns") == "1" and p.look_value("row_spacing") == 100
     assert p.look_save.disabled and not p.look_drop.visible
     for seg, value in ((p.theme_seg, "realbook"), (p.jazz_seg, "jazz"), (p.columns_seg, "2"), (p.view_seg, "lead"),
-                       (p.fit_seg, "one"), (p.notation_seg, "tab"), (p.colors_seg, "by_type"), (p.names_seg, "italian"),
+                       (p.orient_seg, "landscape"), (p.notation_seg, "tab"), (p.colors_seg, "by_type"), (p.names_seg, "italian"),
                        (p.width_seg, "fit")):
         seg.on_change(NS(control=NS(selected=[value])))
     p.hide_seg.on_change(NS(control=NS(selected=["hide"])))
@@ -1015,13 +1026,13 @@ def test_appearance_every_option_is_a_trial_saved_in_one_go():
     p.step_look("row_spacing", 30)
     p.step_look("staff_size", 10)
     p.step_look("staff_size", -10)                                             # back to what the song shows: no change
-    assert p.trial == {"theme": "realbook", "chord_symbols": "jazz", "columns": "2", "view": "lead", "page_fit": "one",
+    assert p.trial == {"theme": "realbook", "chord_symbols": "jazz", "columns": "2", "view": "lead", "orientation": "landscape",
                        "notation": "tab", "label_colors": "by_type", "note_names": "italian", "bar_width": "fit",
                        "chord_size": 110, "row_spacing": 130}
     assert not p.look_save.disabled and p.look_drop.visible and "11" in p.look_note.value
     assert all(t.content.value.endswith(" •") for t in p.look_tabs.values())
     assert p.header_values() == {"theme": "realbook", "chord_symbols": "jazz", "columns": "2", "view": "",
-                                 "page_fit": "one", "notation": "tab", "label_colors": "by_type",
+                                 "orientation": "landscape", "notation": "tab", "label_colors": "by_type",
                                  "note_names": "italian", "bar_width": "fit", "chord_size": "110%", "row_spacing": "wide"}
     assert p.trial_meta()["row_spacing"] == "130%"
     p.jazz_seg.on_change(NS(control=NS(selected=["text"])))                    # the song's own again
@@ -1234,7 +1245,7 @@ def test_visual_editor_turns_pages_from_any_choice():
 
         def update(self, *a):
             pass
-    text = (EX / "accordi_e_note.chs").read_text(encoding="utf-8")
+    text = (EX / "018_accordi_e_note.chs").read_text(encoding="utf-8")
     lines = text.splitlines()
     start = next(i for i, ln in enumerate(lines) if ln.startswith("{start_of_verse"))
     found = chords_edit.find_section(text, start + 1)
@@ -1416,3 +1427,232 @@ def test_visual_editor_one_chord_palette():
     d.refresh()
     assert c.mark_buttons["fermata"].bgcolor != c.mark_buttons["diamond"].bgcolor
 
+
+
+def test_visual_editor_bass_switch():
+    """The Bass switch of the chord palette: while on, a root is the chosen chord's bass, ♯ ♭ alter it, ⌫ removes it;
+    on the chords of the rows and on the chord over a note alike. Off, the roots change the root again."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from chord_editor import bass_accidental, with_bass
+    from visual_editor import VisualDialog
+
+    assert with_bass("Am7", "G") == "Am7/G" and with_bass("Am7/G", "E") == "Am7/E" and with_bass("C/E", None) == "C"
+    assert bass_accidental("C/E", "b") == "C/Eb" and bass_accidental("C/Eb", "b") == "C/E"
+    assert bass_accidental("C", "#") == "C" and with_bass("_", "E") == "_"
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n| [C] [G] |\n"
+            "{start_of_notes}\n| [Am]A4 C E C |\n{end_of_notes}\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 6)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1)
+    d.draw()
+    c = d.chords
+    c.ed.select(0, 0)
+    c.toggle_bass()
+    c.new_chord("E")
+    c.do(lambda: c.accidental("b"))
+    assert c.ed.current().chord.name == "C/Eb"
+    c.do(c.erase)
+    assert c.ed.current().chord.name == "C"
+    c.toggle_bass()
+    c.new_chord("D")
+    assert c.ed.current().chord.name == "D"
+    assert d.to_notes(0, 0)
+    d.notes.ed.select(0, 0)
+    d.on_chord = True
+    c.toggle_bass()
+    d.nc_root("C")
+    assert d.nc_chord() == "Am/C"
+    d.nc_accidental("#")
+    assert d.nc_chord() == "Am/C#"
+    d.nc_erase()
+    assert d.nc_chord() == "Am"
+    c.toggle_bass()
+    d.nc_root("F")
+    assert d.nc_chord() == "Fm"                                # a new root keeps the quality
+
+
+def test_visual_editor_quality_menu():
+    """The chord quality is a menu: it shows the chosen chord's quality (empty, with the written one as a hint, when it
+    is not in the menu) and changes it keeping root and bass, on the rows and on the chord over a note."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit, theory
+    from chord_editor import QUALITIES
+    from visual_editor import VisualDialog
+
+    for q, _ in QUALITIES:                                     # every quality of the menu is a chord the engine reads
+        assert theory.CHORD_RE.match("C" + q) and theory.CHORD_RE.match("C" + q + "/E")
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n| [C/E] [G7alt] |\n"
+            "{start_of_notes}\n| [Am]A4 C E C |\n{end_of_notes}\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 6)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1)
+    d.draw()
+    c, label = d.chords, d.chords.quality_label
+    c.ed.select(0, 0)
+    d.refresh()
+    assert label.value == "maggiore"
+    c.pick_quality("6/9")
+    assert c.ed.current().chord.name == "C6/9/E"
+    c.ed.select(0, 1)
+    d.refresh()
+    assert label.value == "7alt" and label.color is not None
+    assert d.to_notes(0, 0)
+    d.notes.ed.select(0, 0)
+    d.on_chord = True
+    d.refresh()
+    assert label.value == "minore"
+    c.pick_quality("")
+    assert d.nc_chord() == "A"
+
+
+def test_visual_editor_arrows_walk_all_the_bars():
+    """← → walk the section's bars in order: from the chords into a notes block and out of it, onto the next page
+    and back, to the first and the last bar (SPEC §8.2)."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+
+    class Key:
+        def __init__(self, k):
+            self.key, self.shift, self.meta, self.ctrl, self.alt = k, False, False, False, False
+    text = (Path(__file__).resolve().parents[1] / "src/examples/018_accordi_e_note.chs").read_text()
+    lines = text.splitlines()
+    start = next(k for k, ln in enumerate(lines) if ln.startswith("{start_of_verse"))
+    found = chords_edit.find_section(text, start + 1)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1)
+    d.draw()
+    seen = []
+    for _ in range(40):
+        d.key(Key("Arrow Right"))
+        seen.append((d.mode, d.first))
+    assert ("notes", 0) in seen and seen[-1] == ("chords", 2)          # through the notes, onto the next page
+    assert d.chords.ed.cur.bar == len(d.drawn_bar_lines) - 1           # it stops at the last bar
+    back = []
+    for _ in range(40):
+        d.key(Key("Arrow Left"))
+        back.append((d.mode, d.first))
+    assert ("notes", 0) in back and back[-1] == ("chords", 0)
+    assert (d.chords.ed.cur.bar, d.chords.ed.cur.index) == (0, 0)
+
+
+def test_visual_editor_syllables_one_after_the_other():
+    """Syllables as chords: a syllable tapped chooses its note and puts the typing in the Syllable field; Space or →
+    writes it and goes to the next note (rests skipped), ← to the one before; a Space alone skips a syllable; the
+    walk goes on from the notes to the chords of the rows. The layout records where every syllable is ("lyric")."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+
+    class Change:
+        def __init__(self, control, value):
+            control.value = value
+            self.control = control
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n"
+            "{start_of_notes}\n| [C]C4 D R E |\nw: la li lu\n{end_of_notes}\n| [F]uno [G]due |\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 6)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1)
+    d.draw()
+    assert sorted(h[2] for h in d.all_hits if h[0] == "lyric" and h[1] == 0) == [0, 1, 3]   # la li (rest) lu
+    assert any(h[0] == "lyric" and h[1] == 1 for h in d.all_hits)                          # "uno" under F
+    assert d.to_notes(0, 0)
+    d.notes.ed.select(0, 0)
+    d.refresh()
+    d.type_syllable()
+    d.f_lyric.on_change(Change(d.f_lyric, "do "))              # typed over "la", then Space
+    assert d.notes.ed.current().lyric == "li" and d.f_lyric.value == "li"
+    d.f_lyric.on_change(Change(d.f_lyric, " "))                # Space alone: "li" stays
+    assert d.notes.ed.current().lyric == "lu"                  # the rest skipped
+    d.f_lyric.value = "mi"
+    d.next_syllable(1)                                        # →: from the last note to the chord F of the row
+    assert d.mode == "chords" and d.chords.ed.current().chord.name == "F" and d.f_lyric.value == "uno"
+    d.next_syllable(-1)                                       # ←: back to the last note
+    assert d.mode == "notes" and d.notes.ed.current().lyric == "mi"
+    assert "w: do li mi" in "\n".join(d.current_lines())
+
+
+def test_full_screen_by_page_as_wide_as_the_screen():
+    """By page, as wide as the screen (SPEC §8.2): on and back go by portions of a screen, cut after the last row of
+    bars that fits whole, page after page; no zoom by page; a tap's half says back or on; continuous with the width fit
+    starts its zoom from the width, and − + go on from there."""
+    import asyncio
+    from types import SimpleNamespace as NS
+    app, at = full_screen_app(turn="single")
+    rows = [(0, "bar", b, -1, 40, 790 - 70 * b - 30, 550, 790 - 70 * b) for b in range(11)]   # 11 rows, 70 pt apart
+    rows += [(p, "bar", 11 + b, -1, 40, 790 - 70 * b - 30, 550, 790 - 70 * b) for p in (1, 2) for b in range(11)]
+    app.dl.hits = rows
+    app.full_fit = "width"
+    app.draw()
+    k, h = app.scale, app.viewport()[1]
+    assert abs(k - app.fit_scale("width")) < 1e-9 and app.page_views[0].height > h        # taller than the screen
+    starts = app.full_portions()
+    page0 = [s for s in starts if s < app.page_corner(1)[1]]
+    assert len(page0) >= 2 and all(b - a <= h + 1e-6 for a, b in zip(page0, page0[1:]))
+    top0 = app.page_corner(0)[1]
+    for s in page0[1:]:                                   # every cut just after a row: never through one
+        y = (s - top0) / k
+        assert not any(842 - y1 < y < 842 - y0 for _, _, _, _, _, y0, _, y1 in rows[:11])
+
+    async def scene():
+        await app.full_go(None, starts[0])
+        await app.turn_page(1)
+        assert at[1] == starts[1]
+        await app.on_single_tap(NS(global_position=NS(y=100), local_position=None))     # upper half: back
+        assert at[1] == starts[0]
+        await app.on_single_tap(NS(global_position=NS(y=700), local_position=None))     # lower half: on
+        assert at[1] == starts[1]
+        before = app.zoom
+        await app.step_zoom(1)
+        assert app.zoom == before                                                      # by page: no zoom
+        await app.set_full_mode("scroll")                                              # continuous, as wide
+        assert not app.page_mode() and abs(app.zoom - app.fit_scale("width") / app.fit_scale("page")) < 1e-9
+        await app.step_zoom(1)
+        assert app.zoom_custom and app.zoom > app.fit_scale("width") / app.fit_scale("page")
+        await app.choose_fit("page")
+        assert app.zoom == 1.0 and not app.zoom_custom and app.settings.full_fit == "page"
+    asyncio.run(scene())

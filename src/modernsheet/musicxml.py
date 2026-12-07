@@ -14,7 +14,7 @@ from .theory import *  # noqa: F401,F403
 
 STEPS = "CDEFGAB"
 STEP_PC = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
-NOTE_TYPES = {"whole": 4.0, "half": 2.0, "quarter": 1.0, "eighth": 0.5, "16th": 0.25, "32nd": 0.125}
+NOTE_TYPES = {"whole": 4.0, "half": 2.0, "quarter": 1.0, "eighth": 0.5, "16th": 0.25, "32nd": 0.125, "64th": 0.0625}
 HARMONY_KINDS = {
     "major": "", "minor": "m", "augmented": "aug", "diminished": "dim", "dominant": "7",
     "major-seventh": "maj7", "minor-seventh": "m7", "diminished-seventh": "dim7",
@@ -70,20 +70,37 @@ def _text(el, path, default=None):
     return found.text.strip() if found is not None and found.text else default
 
 
+PART_RE = re.compile(r'\bpart\s*=\s*(?:"([^"]*)"|(\S+))', re.I)
+
+
+def split_options(spec: str) -> tuple[str, int | str | None]:
+    """What follows the `|` of a `{musicxml: file | …}` reference: (the measure range, the part). The part is
+    `part=2` (its number, from 1) or `part="Voce"` / `part=Voce` (its name); None: not given."""
+    m = PART_RE.search(spec or "")
+    if not m:
+        return spec or "", None
+    value = m.group(1) if m.group(1) is not None else m.group(2)
+    rest = (spec[:m.start()] + spec[m.end():]).strip()
+    return rest, int(value) if value.isdigit() else value
+
+
 def measure_range(measures: list[dict], spec: str) -> list[dict]:
     """The measures a `{musicxml: file | N-M}` reference asks for: `spec` is what follows the `|`
-    ("3-6", "5"; empty or without a number: all of them)."""
+    ("3-6", "5"; empty or without a number: all of them). From format 2 the `|` may also hold a part: the
+    range is then split_options(spec)[0]."""
     m = re.search(r"(\d+)\s*(?:-\s*(\d+))?", spec)
     return measures[int(m.group(1)) - 1:int(m.group(2) or m.group(1))] if m else measures
 
 
-def read_musicxml(path: Path, text: str | None = None) -> tuple[list[dict], list[str]]:
-    """Read the first part of a MusicXML (.musicxml/.xml) or compressed (.mxl) file.
-    `text`: the file's content, if already in memory (e.g. unsaved in the app's editor).
-    Returns one dict per measure: {notes, harmonies [(start, chord)], beats, beat_type, fifths}."""
+def score_parts(root) -> list[tuple[str, str]]:
+    """The parts of a partwise score, in order: (id, name)."""
+    names = {sp.get("id"): (_text(sp, "part-name") or "").strip() for sp in root.findall("part-list/score-part")}
+    return [(p.get("id"), names.get(p.get("id")) or p.get("id") or "") for p in root.findall("part")]
+
+
+def _root(path: Path, text: str | None):
     import xml.etree.ElementTree as ET
     import zipfile
-    warnings: list[str] = []
     if text is not None:
         root = ET.fromstring(text)
     elif path.suffix.lower() == ".mxl":
@@ -95,7 +112,57 @@ def read_musicxml(path: Path, text: str | None = None) -> tuple[list[dict], list
         root = ET.parse(path).getroot()
     if root.tag != "score-partwise":
         raise ValueError("only partwise MusicXML is supported")
-    part = root.find("part")
+    return root
+
+
+def musicxml_parts(path: Path, text: str | None = None) -> list[tuple[str, str]]:
+    """The parts of a MusicXML file: (id, name), in order (the app asks which one, when there are several)."""
+    return score_parts(_root(path, text))
+
+
+def read_musicxml(path: Path, text: str | None = None, part: int | str | None = None,
+                  parts_aware: bool = False) -> tuple[list[dict], list[str]]:
+    """Read one part of a MusicXML (.musicxml/.xml) or compressed (.mxl) file: `part` is its number (from 1) or
+    its name (or id); None: the first. With `parts_aware` (format 2, SPEC §2.12): if the part has no chord symbols
+    they are taken from the first part that has some (scores often keep them in a part of their own), and a file
+    with several parts and none chosen gives a warning naming them (format 1 read the first part alone, silently). `text`: the file's content, if already in memory (e.g. unsaved in the app's editor).
+    Returns one dict per measure: {notes, harmonies [(start, chord)], beats, beat_type, fifths}, and the warnings."""
+    warnings: list[str] = []
+    root = _root(path, text)
+    parts = root.findall("part")
+    info = score_parts(root)
+    if not parts:
+        raise ValueError("no part in the file")
+    if part is None:
+        k = 0
+        if len(parts) > 1 and parts_aware:
+            others = ", ".join(f"{i + 1} {name}" for i, (_, name) in enumerate(info[1:], 1))
+            warnings.append(f"{len(parts)} parts: read the first ({info[0][1]}), not {others} "
+                            f"(choose one with | part=N)")
+    elif isinstance(part, int):
+        if not 1 <= part <= len(parts):
+            raise ValueError(f"no part {part}: the file has {len(parts)}")
+        k = part - 1
+    else:
+        want = part.strip().casefold()
+        k = next((i for i, (pid, name) in enumerate(info) if want in (name.casefold(), (pid or "").casefold())), -1)
+        if k < 0:
+            raise ValueError(f"no part '{part}': the parts are " + ", ".join(name for _, name in info))
+    measures = _read_part(parts[k])
+    if parts_aware and not any(ms["harmonies"] for ms in measures):
+        for j, other in enumerate(parts):
+            if j == k:
+                continue
+            chords = _read_part(other)
+            if any(ms["harmonies"] for ms in chords):
+                for ms, src in zip(measures, chords):
+                    ms["harmonies"] = src["harmonies"]
+                break
+    return measures, warnings
+
+
+def _read_part(part) -> list[dict]:
+    """The measures of one <part>: voice 1 (grace notes and other voices are skipped)."""
     divisions, beats, beat_type, fifths = 1, 4, 4, 0
     measures = []
     for m in part.findall("measure"):
@@ -193,7 +260,7 @@ def read_musicxml(path: Path, text: str | None = None) -> tuple[list[dict], list
         measures.append(dict(notes=notes, harmonies=sorted(harmonies), beats=beats, beat_type=beat_type,
                              fifths=fifths, length=t, number=m.get("number"), repeat_start=repeat_start,
                              repeat_end=repeat_end, volta=volta, volta_end=volta_end, double_bar=double_bar))
-    return measures, warnings
+    return measures
 
 
 def transpose_notes(notes: list[Note], semis: int, key: str) -> None:

@@ -28,6 +28,7 @@ CHOICES = {
     "note_names": ("letters", "italian"),
     "label_colors": ("theme", "by_type"),
     "page_turn": ("scroll", "single"),
+    "full_fit": ("page", "width"),
     "library_view": ("cards", "list"),
     "sort_by": ("title", "artist", "key", "tempo", "modified"),
     "language": ("it", "en"),
@@ -51,7 +52,8 @@ class Settings:
     chord_size: int = 100               # chord symbols, %
     lyric_size: int = 100               # lyrics, %
     note_size: int = 100                # annotations and {text} lines, %
-    page_turn: str = "scroll"           # full screen: pages one under the other, or one at a time turned with a tap
+    page_turn: str = "scroll"           # full screen: "scroll" continuous (scrolled, zoom), "single" by page (turned)
+    full_fit: str = "page"              # full screen: the whole page on the screen, or as wide as the screen
     library_view: str = "cards"         # library screen: cards or list
     sort_by: str = "title"
     sort_desc: bool = False

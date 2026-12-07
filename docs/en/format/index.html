@@ -247,7 +247,7 @@
 <tr>
 <td><code>theme</code>, <code>font</code>, <code>chord_symbols</code>, <code>note_names</code>, <code>page_fit</code></td>
 <td><code>{theme: clean}</code></td>
-<td>How the song is shown: style (<code>realbook</code>, <code>clean</code>), the style's font (<code>hand</code> or <code>brush</code> for the Fake Book, <code>sans</code>, <code>engraved</code> or <code>legible</code> for the Clean), chord symbols (<code>text</code>, <code>jazz</code>), note names (<code>letters</code>, <code>italian</code>), pages (<code>none</code>, <code>one</code>, <code>two</code>). In the app <em>Appearance › Save in the song</em> writes them.</td>
+<td>How the song is shown: style (<code>realbook</code>, <code>clean</code>), the style's font (<code>hand</code> or <code>brush</code> for the Fake Book, <code>sans</code>, <code>engraved</code> or <code>legible</code> for the Clean), chord symbols (<code>text</code>, <code>jazz</code>), note names (<code>letters</code>, <code>italian</code>); <code>page_fit</code> (<code>one</code>, <code>two</code>) from versions up to 0.68.0 is still read. In the app <em>Appearance › Save in the song</em> writes them.</td>
 </tr>
 <tr>
 <td><code>bar_width</code></td>
@@ -277,7 +277,12 @@
 <tr>
 <td><code>columns</code></td>
 <td><code>{columns: 2}</code></td>
-<td>Lyrics view in two columns: the words run down the left column, then the right one</td>
+<td>Two columns: in the lyrics view the words run down the left column, then the right one; on the lead sheet two pages side by side on the sheet</td>
+</tr>
+<tr>
+<td><code>orientation</code></td>
+<td><code>{orientation: landscape}</code></td>
+<td>The page sideways (<code>landscape</code>) or upright (<code>portrait</code>, the default), in both views</td>
 </tr>
 <tr>
 <td><code>key_check</code></td>
@@ -1305,8 +1310,8 @@
 <td>notes, as in chords (lower case too); <strong>the accidental is always written</strong>, even when it is in the key signature (in F, B flat is <code>Bb</code>); <code>Bn</code> = intended natural</td>
 </tr>
 <tr>
-<td><code>1</code> <code>2</code> <code>4</code> <code>8</code> <code>16</code> <code>32</code></td>
-<td>the note value: whole, half, quarter, eighth, sixteenth, thirty-second; <code>.</code> or <code>..</code> for dots. <strong>It stays until it changes</strong>: <code>G8 Bb D F</code> are four eighths (at the start of the block: <code>4</code>)</td>
+<td><code>1</code> <code>2</code> <code>4</code> <code>8</code> <code>16</code> <code>32</code> <code>64</code></td>
+<td>the note value: whole, half, quarter, eighth, sixteenth, thirty-second, sixty-fourth; <code>.</code> or <code>..</code> for dots. <strong>It stays until it changes</strong>: <code>G8 Bb D F</code> are four eighths (at the start of the block: <code>4</code>)</td>
 </tr>
 <tr>
 <td>octave</td>
@@ -1586,8 +1591,9 @@
 {end_of_intro}
 </code></pre>
 <ul>
-<li><code>{musicxml: head.musicxml | 3-6}</code> uses measures 3 to 6 only (<code>| 5</code>: only 5). The path is relative to the song's folder; <code>.musicxml</code>, <code>.xml</code> and <code>.mxl</code> (compressed) are all fine.</li>
-<li>The <strong>first part</strong>, voice 1, is read: notes, rests, chords, dots, ties, beams, triplets and tuplets, repeats, endings, chord symbols (turned into <code>.chs</code> chords) and lyrics. Other parts and voices, grace notes, dynamics, articulations and clefs other than treble are ignored.</li>
+<li><code>{musicxml: head.musicxml | 3-6}</code> uses measures 3 to 6 only (<code>| 5</code>: only 5).</li>
+<li>A file with <strong>several parts</strong> (instruments): <code>{musicxml: song.musicxml | part=2}</code> reads the second one, <code>part="Voice"</code> the one with that name; also with measures: <code>| 3-6 part=2</code>. Without <code>part=</code> the first is read and the song warns that there are others. If the chosen part has no chord symbols, they come from another part that has them (see the <em>Due parti</em> example). The path is relative to the song's folder; <code>.musicxml</code>, <code>.xml</code> and <code>.mxl</code> (compressed) are all fine.</li>
+<li>The <strong>chosen part</strong> (or the first), voice 1, is read: notes, rests, chords, dots, ties, beams, triplets and tuplets, repeats, endings, chord symbols (turned into <code>.chs</code> chords) and lyrics. Other voices, grace notes, dynamics, articulations and clefs other than treble are ignored.</li>
 <li>Each measure becomes a bar of the song, transposed and laid out like the others. A different time signature in the file becomes a time change; the key stays the song's (a different key signature gives a warning).</li>
 <li>In the app the MusicXML files a song cites are shown in a tab next to it, read only. The <strong>Convert to notes in the song</strong> button turns them into a <code>{start_of_notes}</code> block, much easier to edit, and keeps the reference as a comment.</li>
 </ul>
@@ -1610,7 +1616,7 @@ port               # back to the default device
 <ul>
 <li>One command per line, <code>#</code> for comments. A wrong line gives a warning with its number and is skipped.</li>
 <li>The device is chosen in the app under <em>Settings › MIDI</em>; with no device nothing is sent. With several instruments on different ports, give each port a <strong>name</strong> in the settings ("Expander") and write <code>port Expander</code> in the song: on each computer or tablet the same name can point to a different port, so the song works everywhere. The <strong>MIDI</strong> button above the sheet sends the messages again.</li>
-<li>The <code>comandi_midi</code> example in the examples folder shows an electric piano on the keyboard and strings on a sound module.</li>
+<li>The <em>023 · Comandi MIDI</em> example in the examples folder shows an electric piano on the keyboard and strings on a sound module.</li>
 </ul>
 <h2 id="diagnostics">Diagnostics<a class="headerlink" href="#diagnostics">#</a></h2>
 <p>The app never stops on an error: it shows the sheet with what it can read and, under the editor, the <strong>warnings</strong> with their line number (tapping one jumps to the line). What is reported:</p>

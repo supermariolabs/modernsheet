@@ -9,7 +9,7 @@ as the MusicXML reader, so that layout and rendering do not change:
 Notes: name A–G (accidental #, b, ##, bb, n = explicit natural; always the real pitch, also when it is
 in the key signature), octave relative to the previous note (nearest, within a fourth) with ' and , to
 move it, or absolute with @N (C4 = middle C; the duration then follows a slash: C@5/2), duration as a
-figure (1 2 4 8 16 32, dots), kept until it changes; R = rest, R* = whole-bar rest; - = tie to the
+figure (1 2 4 8 16 32 64, dots), kept until it changes; R = rest, R* = whole-bar rest; - = tie to the
 next note; <C E G>2 = notes on one stem; 3( … ) = triplet, N:M( … ) = N notes in the time of M.
 
 Standard library only. The parser (formats/v1.py) owns bar lines, chords and directives; this module
@@ -23,7 +23,7 @@ from fractions import Fraction
 from .musicxml import NOTE_TYPES, STEP_PC, STEPS, Note
 from .theory import key_signature
 
-FIGURES = {1: "whole", 2: "half", 4: "quarter", 8: "eighth", 16: "16th", 32: "32nd"}
+FIGURES = {1: "whole", 2: "half", 4: "quarter", 8: "eighth", 16: "16th", 32: "32nd", 64: "64th"}
 TYPE_FIGURE = {v: k for k, v in FIGURES.items()}
 ALTERS = {None: 0, "": 0, "n": 0, "#": 1, "##": 2, "b": -1, "bb": -2}
 B4 = 4 * 7 + STEPS.index("B")          # the middle line of the treble staff: first note of a block
@@ -45,8 +45,8 @@ TOKEN_RE = re.compile(
 # (octave 5, quarter… written without the slash) was read as octave 54. A duration after @N needs a
 # slash (C@5/4), which keeps the two numbers apart and lets read() warn about the ambiguous form.
 NOTE_RE = re.compile(r"(?P<step>[A-Ga-g])(?P<acc>##|bb|#|b|n)?(?P<oct>[',]+|@-?\d)?"
-                     r"(?P<slash>/)?(?P<fig>32|16|1|2|4|8)?(?P<dots>\.{0,2})(?P<tie>-)?(?:~(?P<string>[1-9]))?")
-REST_RE = re.compile(r"[Rr](?:(?P<star>\*)|(?P<fig>32|16|1|2|4|8)?(?P<dots>\.{0,2}))")
+                     r"(?P<slash>/)?(?P<fig>64|32|16|1|2|4|8)?(?P<dots>\.{0,2})(?P<tie>-)?(?:~(?P<string>[1-9]))?")
+REST_RE = re.compile(r"[Rr](?:(?P<star>\*)|(?P<fig>64|32|16|1|2|4|8)?(?P<dots>\.{0,2}))")
 
 
 def tokenize(line: str) -> list[str]:
@@ -171,7 +171,7 @@ class NoteReader:
             return [n], d
         if tok.startswith("<"):
             inner, _, after = tok[1:].partition(">")
-            m = re.fullmatch(r"(?P<fig>32|16|1|2|4|8)?(?P<dots>\.{0,2})(?P<tie>-)?", after)
+            m = re.fullmatch(r"(?P<fig>64|32|16|1|2|4|8)?(?P<dots>\.{0,2})(?P<tie>-)?", after)
             heads = inner.split()
             if not m or not heads:
                 self.warn(f"unrecognised notes '{tok}'")

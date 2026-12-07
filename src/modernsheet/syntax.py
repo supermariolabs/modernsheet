@@ -24,7 +24,7 @@ _NOTES_RE = re.compile(                # a row of bars inside {start_of_notes} �
     r"|(?P<brace>[<>])"
     r"|(?P<rest>[Rr]\*?)"
     r"|(?P<note>[A-Ga-g](?:##|bb|#|b|n)?(?:[',]+|@-?\d*)?)"
-    r"|(?P<duration>/?(?:32|16|[1248])\.{0,2}|/|\.+)"
+    r"|(?P<duration>/?(?:64|32|16|[1248])\.{0,2}|/|\.+)"
     r"|(?P<text>\s+|.)"
 )
 _PIECE_RE = re.compile(
@@ -189,7 +189,7 @@ _PLAIN = [
     ("theme", "theme: ‹clean›}"),
     ("chord_symbols", "chord_symbols: ‹jazz›}"),
     ("note_names", "note_names: ‹italian›}"),
-    ("page_fit", "page_fit: ‹one›}"),
+    ("orientation", "orientation: ‹landscape›}"),
     ("chords", "chords: ‹hide›}"),
     ("font", "font: ‹brush›}"),
     ("row_spacing", "row_spacing: ‹wide›}"),

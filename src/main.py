@@ -47,7 +47,7 @@ from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
 from modernsheet.settings import SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
-from note_editor import NoteDialog, experimental_badge
+from note_editor import NoteDialog
 from visual_editor import VisualDialog, notes_blocks
 from import_dialog import CHORDSHEET, IREAL, ImportDialog
 from midi_mapping import MappingDialog
@@ -58,6 +58,7 @@ PAGE_GAP = 18
 MAX_SCALE = 2.2
 
 
+FULL_BAR_OPACITY = 0.25         # the full screen's buttons over the music, as the report button
 SINGLE_MARGIN = 8              # free points around the page in single page full screen
 
 
@@ -349,7 +350,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
         # "Report a problem": a round button over every screen, bottom right. Published apps show it only once the
         # service is active (report.URL); in development it is always there
         self.report_on = bool(report.service_url() or COMMIT)
-        self.report_btn = self.round_report(right=20, bottom=16, visible=self.report_on)
+        # in full screen semi-transparent over the music, whole with the mouse over it (as the full screen's buttons)
+        self.report_btn = self.round_report(right=20, bottom=16, visible=self.report_on, animate_opacity=150,
+                                            on_hover=lambda e: self.hover_report(e.data in (True, "true")))
         page.overlay.append(self.report_btn)
         logging.getLogger().addHandler(report.ErrorLog(level=logging.ERROR))
         self.busy.waits_for_user(self.picker)
@@ -1025,7 +1028,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
     def old_examples(self) -> bool:
         """The library has the "examples" folder that versions up to 0.63 copied into it."""
         old = self.root / "examples"
-        return self.root != EXAMPLES and (old / "demo.chs").is_file() and (old / "amazing_grace.chs").is_file()
+        return self.root != EXAMPLES and (old / "demo.chs").is_file() and (old / "amazing_grace.chs").is_file()     # their old names
 
     def examples_notice(self) -> ft.Control:
         def done(e):
@@ -1153,6 +1156,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         Rows are filled lazily."""
         n, w = self.fit_cards()
         flat = [(s, letter, i == 0) for letter, group in groups for i, s in enumerate(group)]
+        lettered = any(letter for letter, _ in groups)     # without A–Z groups (other orders, the examples): no strips
         rows = []
         for i in range(0, len(flat), n):
             part = flat[i:i + n]
@@ -1160,6 +1164,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
             def build(part=part):
                 cards = ft.Row(spacing=CARD_GAP, controls=[ft.Container(width=w, height=CARD_H, content=card(s))
                                                            for s, _, _ in part])
+                if not lettered:
+                    return cards
                 runs = []                         # [letter, goes on from the row before, cards] per strip segment
                 for _, letter, first in part:
                     if first or not runs:
@@ -1170,7 +1176,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
                                  content=self.letter_header(letter, going_on))
                     for letter, going_on, k in runs])
                 return ft.Column(spacing=0, controls=[strip, cards])
-            row = ft.Container(height=CARD_H + LETTER_H)
+            row = ft.Container(height=CARD_H + (LETTER_H if lettered else 0))
             if self._lazy:
                 self._unfilled[id(row)] = build
             else:
@@ -1289,6 +1295,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
             folders = []
         else:
             songs = library.sort_songs(folder.songs, st.sort_by, st.sort_desc)
+            if in_examples:                       # the examples are lessons: always in their order (001, 002…)
+                songs = sorted(folder.songs, key=lambda s: s.path.name)
             self.crumbs.controls = self.breadcrumbs(folder)
             folders = [f for f in folder.folders if not self.only_setlists(f)]
         self._lazy, self._unfilled = len(songs) > MANY_SONGS, {}
@@ -1298,7 +1306,8 @@ class App(FileOps, FullView, LookPanel, Setlists):
         at_home = not searching and folder is self.tree and self.root != EXAMPLES
         show_examples = at_home and st.show_examples
         # A–Z groups when sorted by title or artist (by that field's initial); folders always first
-        field = library.GROUPED_SORTS.get(st.sort_by)
+        # A–Z groups (and their index) — not for the examples outside a search: they keep their lesson order
+        field = None if in_examples and not searching else library.GROUPED_SORTS.get(st.sort_by)
         groups = library.group_by_letter(songs, field, st.sort_desc) if field else [(None, songs)]
         starts: dict[str, int] = {}               # A–Z group → index of the row where it starts (draw_letter_index)
         if cards:
@@ -1770,6 +1779,10 @@ class App(FileOps, FullView, LookPanel, Setlists):
             selected=["scroll"], show_selected_icon=False,
             segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.turn.{v}"))) for v in ("scroll", "single")],
             on_change=lambda e: self.set_default("page_turn", e.control.selected[0]))
+        self.set_fit = ft.SegmentedButton(
+            selected=["page"], show_selected_icon=False,
+            segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.fit.{v}"))) for v in ("page", "width")],
+            on_change=lambda e: self.set_default("full_fit", e.control.selected[0]))
         self.midi_dd = ft.Dropdown(width=340, dense=True, on_select=self.set_midi_port)
         self.midi_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
         self.midi_names = ft.Column(spacing=8)
@@ -1827,6 +1840,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
                     option(tr("set.note_names"), tr("set.note_names_help"), self.set_names),
                     option(tr("set.colors"), tr("set.colors_help"), self.set_colors),
                     option(tr("set.page_turn"), tr("set.page_turn_help"), self.set_turn),
+                    option(tr("set.full_fit"), tr("set.full_fit_help"), self.set_fit),
                     ft.Divider(height=24),
                     heading(tr("midi.section")),
                     ft.Container(ft.Text(tr("midi.help"), size=12, color=ft.Colors.BLUE_GREY_600),
@@ -1921,6 +1935,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.set_chords.selected = [st.chord_symbols]
         self.set_names.selected = [st.note_names]
         self.set_turn.selected = [st.page_turn]
+        self.set_fit.selected = [st.full_fit]
         self.set_examples.value = st.show_examples
         self.set_colors.value = st.label_colors == "by_type"
         self.set_lang.selected = [st.language]
@@ -2231,8 +2246,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
             padding=ft.Padding.only(left=10, right=10, top=6, bottom=6), border_radius=6, bgcolor="#2F3340",
             content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("music", ic.SMALL, "#D8DEE9"),
-                ft.Text(tr("ned.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
-                experimental_badge(10)]))
+                ft.Text(tr("ned.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500)]))
         self.note_dialog: NoteDialog | None = None
         # visual editor of a section (visual_editor.py: its chords and notes): shown while the caret is in a section
         self.chords_btn = ft.Container(
@@ -2240,8 +2254,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
             padding=ft.Padding.only(left=10, right=10, top=6, bottom=6), border_radius=6, bgcolor="#2F3340",
             content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", ic.SMALL, "#D8DEE9"),
-                ft.Text(tr("ved.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500),
-                experimental_badge(10)]))
+                ft.Text(tr("ved.button"), size=13, color="#D8DEE9", weight=ft.FontWeight.W_500)]))
         self.chord_dialog: VisualDialog | None = None   # the visual editor of a section: chords and notes
         # the key found from the chords (keyfind.check), at the right of the bar: what was found, and where it
         # disagrees with the {key} written (a tap goes to that line). Worked out when the editor shows, and after edits
@@ -2313,9 +2326,11 @@ class App(FileOps, FullView, LookPanel, Setlists):
         self.ed_body = ft.Row(expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH,
                               controls=[self.editor_panel, self.divider, self.preview_panel])
         # full screen: only the pages, plus an always visible way out (also Esc)
+        # semi-transparent over the music, as the report button; the mouse over it makes it whole
         self.exit_fullscreen_btn = ft.Container(
-            right=16, top=12,
-            content=ft.Row(tight=True, spacing=10, controls=[self.turn_bar, self.zoom_bar, ft.FilledTonalButton(
+            right=16, top=12, opacity=FULL_BAR_OPACITY, animate_opacity=150,
+            on_hover=lambda e: self.hover_full_bar(e.data in (True, "true")),
+            content=ft.Row(tight=True, spacing=10, controls=[self.turn_bar, self.view_bar, self.zoom_bar, ft.FilledTonalButton(
                 tr("ed.exit_fullscreen"), icon=ic.icon("minimize", ic.SMALL + 2, ft.Colors.ON_SECONDARY_CONTAINER),
                 tooltip=tr("ed.exit_fullscreen_tip"),
                 on_click=lambda e: self.set_fullscreen(False),
@@ -2455,12 +2470,26 @@ class App(FileOps, FullView, LookPanel, Setlists):
         d = self.doc
         if d.kind != "xml" or not d.path or not self.base_dir:
             return
-        if await self.ask(tr("xml.convert_title", name=d.name), ft.Text(tr("xml.convert_text", name=d.name)),
+        # a file with several parts, referenced without part=…: which one to write as notes (SPEC §2.12)
+        try:
+            from modernsheet.musicxml import musicxml_parts
+            parts = await asyncio.to_thread(musicxml_parts, (self.base_dir / d.name).resolve())
+        except Exception:                           # noqa: BLE001  unreadable: the conversion says it below
+            parts = []
+        choose = (len(parts) > 1 and formats.detect(self.text).version >= 2
+                  and library.refs_without_part(self.text, d.name))
+        part_dd = ft.Dropdown(label=tr("xml.part"), dense=True, width=320, value="1", options=[
+            ft.DropdownOption(key=str(i + 1), text=f"{i + 1}. {name}") for i, (_, name) in enumerate(parts)])
+        body = ft.Column(tight=True, spacing=14, controls=[ft.Text(tr("xml.convert_text", name=d.name)),
+                                                            *([ft.Text(tr("xml.parts_text", n=len(parts))), part_dd]
+                                                              if choose else [])])
+        if await self.ask(tr("xml.convert_title", name=d.name), body,
                           [(tr("cancel"), None), (tr("xml.convert_ok"), "ok")]) != "ok":
             return
+        part = int(part_dd.value or "1") if choose else None
         try:
             result = await asyncio.to_thread(library.convert_musicxml, self.text, d.name, self.base_dir,
-                                             tr("xml.converted_note"))
+                                             tr("xml.converted_note"), part)
         except Exception as err:                    # noqa: BLE001  unreadable or broken file
             self.toast(tr("xml.convert_failed", name=d.name, err=err))
             return
@@ -2546,7 +2575,26 @@ class App(FileOps, FullView, LookPanel, Setlists):
 
     def set_fullscreen(self, on: bool, redraw: bool = True):
         """Full screen: no app bar, toolbar, editor or status, just the pages (window full screen on
-        desktop); the "Exit full screen" button stays in the corner, Esc does the same."""
+        desktop); the "Exit full screen" button stays in the corner, Esc does the same. Leaving it always
+        completes: an error on the way out is remembered, and the editor comes back anyway."""
+        try:
+            self._set_fullscreen(on, redraw)
+        except Exception as err:                    # noqa: BLE001 — never stuck in full screen
+            report.remember(err)
+            if on:
+                raise
+            self.fullscreen = False
+            self.toolbar_box.visible = True
+            self.report_btn.opacity = 1
+            if self.page.platform in DESKTOP:
+                self.page.window.full_screen = False
+            self.preview_panel.controls[-1] = self.pages
+            if self.screen == "editor":
+                self.page.appbar = self.ed_appbar
+                self.page.controls = [ft.SafeArea(expand=True, content=self.ed_body)]
+            self.draw()
+
+    def _set_fullscreen(self, on: bool, redraw: bool = True):
         if on == self.fullscreen and redraw:
             return
         if not on and self.live:
@@ -2558,13 +2606,14 @@ class App(FileOps, FullView, LookPanel, Setlists):
         if self.live:                             # on stage nothing to press by mistake over the music
             self.report_btn.visible = False
         self.toolbar_box.visible = not on
-        self.report_btn.opacity = 0.25 if on else 1          # over the music: there, but out of the way
+        self.report_btn.opacity = FULL_BAR_OPACITY if on else 1          # over the music: there, but out of the way
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
         if on:
             self.full_x, self.full_y, self.full_room = 0.0, 0.0, None
-            self.zoom = 1.0                       # every time from the size that fits
-            self.show_zoom()
+            self.full_fit = self.settings.full_fit
+            self.zoom, self.zoom_custom = 1.0, False     # every time from the fit chosen (whole page or width)
+            self.show_full_bar()
         if on and self.dl and not self.live:      # start from the page on screen
             self.current_page = visible_page(*self.preview_view, self.dl.page_size[1] * self.scale, len(self.dl.pages))
         self.full_start = self.current_page if on else None
@@ -2584,10 +2633,34 @@ class App(FileOps, FullView, LookPanel, Setlists):
             self.draw()
             self.run(self.show_current_page())
 
+    def page_mode(self) -> bool:
+        """Full screen by page (SPEC §8.2): turned with keys, pedal and taps (upper half back, lower half on), never
+        scrolled nor zoomed. Otherwise continuous: scrolled, with the zoom. Live in a setlist the same."""
+        return self.fullscreen and self.settings.page_turn == "single"
+
+    def fit_scale(self, fit: str) -> float:
+        """Full screen: the scale of a page shown whole ("page") or as wide as the screen ("width")."""
+        pw, ph = self.dl.page_size
+        w, h = self.viewport()
+        return single_page_scale((pw, ph), w, h) if fit == "page" else max(0.2, (w - 2 * SINGLE_MARGIN) / pw)
+
+    def hover_report(self, over: bool):
+        if self.fullscreen:
+            self.report_btn.opacity = 1.0 if over else FULL_BAR_OPACITY
+            with contextlib.suppress(RuntimeError):      # not on the screen (any more)
+                self.report_btn.update()
+
+    def hover_full_bar(self, over: bool):
+        """The mouse over the full screen's buttons, or leaving them. Leaving the full screen (Esc) takes them away
+        while the mouse is on them: the "left" that comes after must not touch them (it broke the way out)."""
+        self.exit_fullscreen_btn.opacity = 1.0 if over and self.fullscreen else FULL_BAR_OPACITY
+        if self.fullscreen:
+            with contextlib.suppress(RuntimeError):
+                self.exit_fullscreen_btn.update()
+
     def single_mode(self) -> bool:
-        """Full screen with one whole page at a time, turned with taps, keys and pedal: if the Settings say so, and always
-        live. Only at 100%: enlarged, one always scrolls, so that a touch can mean one thing."""
-        return self.fullscreen and self.zoom == 1 and (self.live is not None or self.settings.page_turn == "single")
+        """By page with the whole page on the screen: one page alone at a time."""
+        return self.page_mode() and self.full_fit == "page"
 
     async def show_current_page(self):
         """In and out of full screen one stays on the same page."""
@@ -2610,7 +2683,7 @@ class App(FileOps, FullView, LookPanel, Setlists):
 
     async def on_single_tap(self, e: ft.TapEvent):
         at = e.global_position or e.local_position
-        if at is not None and self.single_mode():
+        if at is not None and self.page_mode():          # by page: upper half back, lower half on
             await self.turn_page(tap_turn(at.y, self.page.height or 800))
 
     async def turn_page(self, d: int):
@@ -2621,11 +2694,12 @@ class App(FileOps, FullView, LookPanel, Setlists):
         if self.live:
             await self.live_turn(d)
             return
-        if self.fullscreen and self.zoom != 1:
-            await self.full_scroll(d)
+        if self.fullscreen and self.page_mode() and not self.single_mode():     # by page, as wide as the screen
+            await self.full_portion(d)
             return
-        if self.fullscreen and not self.single_mode():       # from the page really in view, however one got there
-            self.current_page = (await self.middle())[0]
+        if self.fullscreen and not self.single_mode():       # continuous: a page, or a screen if enlarged
+            await self.continuous_step(d)
+            return
         at = max(0, min(len(self.dl.pages) - 1, self.current_page + d))
         if self.single_mode():
             if at != self.current_page:
@@ -2640,8 +2714,9 @@ class App(FileOps, FullView, LookPanel, Setlists):
     async def scroll_to_page(self, page: int, duration: int):
         """By offset, not by key: the list builds only the pages near the visible ones, so it does not know the
         key of a page further on."""
-        if self.fullscreen:                                  # the page in the middle of the screen
-            await self.full_go(None, self.page_corner(page)[1] - (self.viewport()[1] - self.page_views[page].height) / 2)
+        if self.fullscreen:                                  # the page in the middle of the screen, or from its top
+            gap = self.viewport()[1] - self.page_views[page].height     # if it is taller than the screen
+            await self.full_go(None, self.page_corner(page)[1] - max(0.0, gap / 2))
             return
         await self.pages.scroll_to(offset=page * (self.dl.page_size[1] * self.scale + PAGE_GAP), duration=duration)
 
@@ -3371,10 +3446,14 @@ class App(FileOps, FullView, LookPanel, Setlists):
             if self.show_editor and not self.fullscreen:
                 width = (width - 1) / 2
             self.scale = max(0.3, min(MAX_SCALE, (width - 2 * 16 - 8) / pw))
-            if self.fullscreen:
+            if self.fullscreen:                  # SPEC §8.2: whole page or screen width; continuous: times the zoom
                 self.scale = single_page_scale((pw, ph), *self.viewport())
-            if self.fullscreen:
-                self.scale *= self.zoom
+                if self.page_mode():
+                    self.scale = self.fit_scale(self.full_fit)
+                else:
+                    self.follow_fit()
+                    self.show_zoom()
+                    self.scale *= self.zoom
             # the same metrics the layout measured with: page_shapes positions text by them
             metrics = registry(self.opts["theme"])
             self.page_views = [

@@ -57,7 +57,7 @@ Ritornelli, volte, Segno e Coda, D.C. e D.S., richiami di sezioni già scritte. 
 </div>
 <div markdown="1">
 ### Note e tablatura dove servono
-Intro, riff e temi scritti nel brano, sulla stessa pagina delle sigle; per la chitarra anche in tablatura, calcolata dall'app. Le note si scrivono anche sul pentagramma o da una tastiera MIDI (in prova).
+Intro, riff e temi scritti nel brano, sulla stessa pagina delle sigle; per la chitarra anche in tablatura, calcolata dall'app. Le note si scrivono anche sul pentagramma o da una tastiera MIDI.
 </div>
 <div markdown="1">
 ### Pronto per il palco

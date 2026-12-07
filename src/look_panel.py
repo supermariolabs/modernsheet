@@ -21,11 +21,11 @@ ROW_H = 40
 NAME_W = 88
 TABS = ("page", "chords", "sizes")
 # the options of each tab; each one is a directive of the song's header with the same name
-TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "page_fit"),
+TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "orientation"),
             "chords": ("chords", "chord_symbols", "note_names", "label_colors", "notation"),
             "sizes": (*SIZE_KEYS, "row_spacing")}
 LOOK_KEYS = tuple(k for keys in TAB_KEYS.values() for k in keys)
-DEFAULTS = {"view": "lead", "columns": "1", "page_fit": "none", "chords": "show"}     # not preferences: what a song is without them
+DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show"}     # not preferences: what a song is without them
 ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
 SIZE_STEP = 10
 EDGE_COLOR = ft.Colors.OUTLINE_VARIANT
@@ -67,15 +67,15 @@ class LookPanel:
         self.width_seg = choice([("uniform", tr("opt.grid"), None), ("fit", tr("opt.fill"), None)], opt("bar_width"))
         # the fonts of the style shown: the segments change with it
         self.font_seg = choice(font_options("realbook"), opt("font"))
-        # how the song sits on the sheet: a choice for this view only, never saved
-        self.fit_seg = choice([(v, tr(f"ed.fit.{v}"), tr(f"ed.fit_tip.{v}")) for v in ("none", "one", "two")], opt("page_fit"))
-        # words in one or two columns: the lyrics view only; the song may say it ({columns: 2}), this is for the view
+        # the page, in both views (SPEC §4.2): one or two columns ({columns}), the sheet upright or sideways ({orientation})
         self.columns_seg = choice([("1", tr("ed.columns.1"), None), ("2", tr("ed.columns.2"), tr("ed.columns_tip"))],
                                   opt("columns"))
+        self.orient_seg = choice([(v, tr(f"ed.orientation.{v}"), None) for v in ("portrait", "landscape")],
+                                 opt("orientation"))
         self.width_row = option(tr("ed.look.bars"), self.width_seg)
-        self.columns_row = option(tr("ed.look.columns"), self.columns_seg)
         page = [option(tr("ed.look.view"), self.view_seg), option(tr("ed.look.style"), self.theme_seg),
-                option(tr("ed.look.font"), self.font_seg), self.width_row, self.columns_row, option(tr("ed.fit"), self.fit_seg)]
+                option(tr("ed.look.font"), self.font_seg), self.width_row, option(tr("ed.look.columns"), self.columns_seg),
+                option(tr("ed.look.orientation"), self.orient_seg)]
 
         # chords and notes
         self.notation_seg = choice([(v, tr(f"opt.notation.{v}"), tr(f"opt.notation.{v}_tip")) for v in ("staff", "both", "tab")],
@@ -151,10 +151,10 @@ class LookPanel:
             self.look_panel.update()
 
     def look_for_view(self, view: str):
-        """No staff and no bar grid in the lyrics view: the options that only act on them go away; the columns are
-        only there."""
+        """No staff and no bar grid in the lyrics view: the options that only act on them go away; hiding the chords
+        is only there (columns and orientation are in both views)."""
         self.width_row.visible = self.notation_row.visible = self.staff_stepper.visible = view != "lyrics"
-        self.columns_row.visible = self.hide_row.visible = view == "lyrics"
+        self.hide_row.visible = view == "lyrics"
 
     def toggle_look(self, e=None):
         """Show or hide the display options under the transposition (kept while the app is open)."""
@@ -241,7 +241,7 @@ class LookPanel:
     def show_look(self):
         """Every control as the sheet is shown, the tabs and the footer as the trial is."""
         segs = {"view": self.view_seg, "theme": self.theme_seg, "bar_width": self.width_seg, "columns": self.columns_seg,
-                "page_fit": self.fit_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
+                "orientation": self.orient_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
                 "label_colors": self.colors_seg, "notation": self.notation_seg, "chords": self.hide_seg}
         theme = str(self.look_value("theme"))
         if [s.value for s in self.font_seg.segments] != list(fonts.THEME_FONTS[theme]):

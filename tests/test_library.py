@@ -184,16 +184,16 @@ def test_new_installation_library_and_merge(tmp_path):
     root = main.default_library(str(tmp_path / "data"))
     assert root.name == "Modern Sheet" and list(root.iterdir()) == []        # empty: the examples are the app's own
     (root / "examples").mkdir()                                              # a library made by a version up to 0.63
-    (root / "examples" / "demo.chs").write_text("old copy", encoding="utf-8")
+    (root / "examples" / "025_tutto_insieme.chs").write_text("old copy", encoding="utf-8")
     (root / "mine.chs").write_text("x", encoding="utf-8")
     assert main.default_library(str(tmp_path / "data")) == root and (root / "mine.chs").exists()  # made once
     # joining a synced library that already has examples/ (and other songs): only what it lacks is copied
     synced = tmp_path / "synced"
     (synced / "examples").mkdir(parents=True)
-    (synced / "examples" / "demo.chs").write_text("remote version", encoding="utf-8")
+    (synced / "examples" / "025_tutto_insieme.chs").write_text("remote version", encoding="utf-8")
     (synced / "import").mkdir()
     added = L.merge_into(root, synced, lambda rel: rel.endswith(".chs"))
-    assert "examples/demo.chs" not in added and (synced / "examples" / "demo.chs").read_text() == "remote version"
+    assert "examples/025_tutto_insieme.chs" not in added and (synced / "examples" / "025_tutto_insieme.chs").read_text() == "remote version"
     assert "mine.chs" in added and not [p for p in synced.glob("*.chs") if p.name != "mine.chs"]   # no strays
     assert L.merge_into(root, synced, lambda rel: rel.endswith(".chs")) == []                      # idempotent
 
@@ -371,8 +371,8 @@ def test_built_in_examples_are_read_only(tmp_path):
     from modernsheet import library as L
     app = object.__new__(main.App)
     app._examples, app.root, app.cwd, app.query, app.tree = None, tmp_path, main.EXAMPLES, "", L.scan(tmp_path)
-    demo = main.EXAMPLES / "demo.chs"
-    assert app.is_example(demo) and not app.is_example(tmp_path / "demo.chs") and not app.is_example(None)
+    demo = main.EXAMPLES / "025_tutto_insieme.chs"
+    assert app.is_example(demo) and not app.is_example(tmp_path / "025_tutto_insieme.chs") and not app.is_example(None)
     assert app.find_folder(main.EXAMPLES).count() == len(list(main.EXAMPLES.glob("*.chs")))
     assert app.target_folder() == tmp_path                                   # never into the examples
     sub = tmp_path / "Jazz"
@@ -380,8 +380,8 @@ def test_built_in_examples_are_read_only(tmp_path):
     app.cwd = sub
     assert app.target_folder() == sub
     before = demo.read_bytes()
-    result = L.import_song(tmp_path, "demo", demo.read_text(encoding="utf-8"), main.EXAMPLES)
-    assert result.path == tmp_path / "demo.chs" and result.copied == ["demo_intro.musicxml"] and not result.missing
+    result = L.import_song(tmp_path, "025_tutto_insieme", demo.read_text(encoding="utf-8"), main.EXAMPLES)
+    assert result.path == tmp_path / "025_tutto_insieme.chs" and result.copied == ["demo_intro.musicxml"] and not result.missing
     assert demo.read_bytes() == before
     app.root = main.EXAMPLES                                                 # development: the examples as the library
     assert not app.is_example(demo)

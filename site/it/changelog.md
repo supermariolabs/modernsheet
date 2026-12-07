@@ -12,13 +12,45 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.68.1 — 7 dicembre 2026 {#v0.68.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.68.1) · app per macOS, Windows, Linux e Android
+
+**Schermo intero** ([guida](/it/guida/#leggere-un-brano))
+- Due modalità: **Pagina**, che si gira con frecce, pedaliera, ‹ › o un tocco (metà alta indietro, metà bassa avanti),
+  senza scorrimento né zoom; **Continua**, da scorrere, con lo zoom − % +.
+- Ognuna con **Pagina intera** o **Larghezza**; per pagina a larghezza si va avanti a porzioni, tagliate sempre fra una
+  riga di battute e l'altra. Si scelgono nella barra in alto, ora semitrasparente, e nelle Impostazioni.
+- Le stesse scelte valgono **dal vivo nelle setlist**, dalla striscia in alto ([guida](/it/guida/#setlist-suonare-dal-vivo)).
+
+**Aspetto**
+- *Pagina* ha due opzioni per spartito e testo: **Colonne** (una o due) e **Pagina** verticale o orizzontale
+  (`{orientation: landscape}`). *Una pagina* non c'è più.
+
+**Modificare sullo spartito** ([guida](/it/guida/#modificare-sullo-spartito))
+- Non più sperimentale. Interruttore **/ Basso**, qualità dell'accordo da un menu, palette e campi tutti dello stesso
+  aspetto, finestra larga quanto lo schermo.
+- Le frecce scorrono tutte le battute della sezione, passando fra accordi e note e da una pagina all'altra.
+- **Sillabe una dopo l'altra**: tocca una sillaba e scrivi, Spazio o → per la seguente; il riquadro mostra dove sei.
+
+**Note e MusicXML**
+- La **semibiscroma** (`64`); la biscroma da sola ora ha le sue codette.
+- MusicXML con **più parti**: `| part=2` o `part="Voce"`, sigle prese da un'altra parte se mancano
+  ([formato](/it/formato/#note-da-musicxml)).
+
+**Esempi**
+- Sono un **percorso in 25 lezioni**, da *001 · Primi accordi* a *025 · Tutto insieme*, mostrate in ordine.
+
+**Libreria**
+- Le card degli ordinamenti senza gruppi non hanno più strisce vuote.
+
 ## 0.68.0 — 7 dicembre 2026 {#v0.68.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.68.0) · app per macOS, Windows, Linux e Android
 
 **Modificare sullo spartito**
 - Un solo **editor visuale per la sezione**: tocca un accordo per modificare gli accordi, una nota per le note, un
-  accordo sopra una nota per quell'accordo; annulla e *Applica* comuni ([guida](/it/guida/#modificare-sullo-spartito-sperimentale)).
+  accordo sopra una nota per quell'accordo; annulla e *Applica* comuni ([guida](/it/guida/#modificare-sullo-spartito)).
 - Una sola **palette degli accordi**, uguale sulle righe di accordi e sopra le note, con *Modifica* per primo come nella
   palette delle note: i pulsanti che lì non servono sono spenti.
 - Una radice cambia l'accordo scelto (tiene qualità e basso); **Spazio** aggiunge un posto vuoto da trasformare in

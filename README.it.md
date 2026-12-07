@@ -55,7 +55,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 - **Vista Testo**: le parole con gli accordi sopra, senza pentagramma, anche in due colonne o senza accordi per chi canta.
 - Editor scuro con evidenziazione, parti modificate in verde fino al salvataggio, annulla/ripristina, suggerimenti delle direttive, schede per i MusicXML in sola lettura (con conversione in note nel `.chs`), anteprima dal vivo con il blocco del cursore incorniciato.
 - **Tonalità rilevata dagli accordi**, con i cambi di tonalità: nell'editor accanto al sorgente, con le discordanze da quella scritta e gli accordi fuori tonalità in rosso; un tocco la scrive nei brani che non ce l'hanno.
-- Editor guidato (menu *Inserisci*) ed editor visuali, sperimentali, per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
+- Editor guidato (menu *Inserisci*) ed editor visuali per modificare **accordi e note direttamente sullo spartito**; le note si possono suonare su una **tastiera MIDI**, con pad e pulsanti assegnati a durate, accordi e comandi di modifica (MIDI learn).
 - Dimensioni di pentagramma, accordi, testo e annotazioni regolabili, per tutti i brani o per un singolo brano.
 - Sincronizzazione **local-first** con Google Drive o con una cartella (iCloud, Dropbox…): funziona offline, non perde nulla.
 - Importazione di file `.chs`, **ChordPro** e **testo con gli accordi sopra** (`.txt`, anche con gli accordi in Do Re Mi; a riga di comando con `chordpro_cli.py`), e di brani e playlist di **iReal Pro** (link `irealb://` o pagina HTML esportata; anche a riga di comando con `ireal_cli.py`); brani di **chordsheet.com** da un file di testo o da un link pubblico (tutto l'account con lo strumento a riga di comando `chordsheet_cli.py`).
@@ -83,7 +83,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 {end_of_chorus}
 ```
 
-Il riferimento completo è su [modernsheet.app/it/formato](https://modernsheet.app/it/formato/); gli esempi in [`src/examples/`](src/examples/) mostrano tutte le funzioni, con i PDF in [`examples-pdf/`](examples-pdf/).
+Il riferimento completo è su [modernsheet.app/it/formato](https://modernsheet.app/it/formato/); gli esempi in [`src/examples/`](src/examples/) sono un percorso di 25 lezioni, da `001_primi_accordi.chs` a `025_tutto_insieme.chs`, che mostrano tutte le funzioni, con i PDF in [`examples-pdf/`](examples-pdf/).
 
 ## Avvio rapido
 
@@ -104,7 +104,7 @@ Oppure scarica l'app già pronta per macOS, Windows o Linux dalla pagina **[Down
 Dalla riga di comando:
 
 ```
-python modernsheet_cli.py src/examples/demo.chs -o out/          # PDF di un brano
+python modernsheet_cli.py src/examples/025_tutto_insieme.chs -o out/          # PDF di un brano
 python modernsheet_cli.py src/examples/*.chs --theme clean -t 3  # tema Clean, trasposto di 3 semitoni
 python modernsheet_cli.py --check src/examples/*.chs             # solo controllo
 python chordsheet_cli.py convert --pdf brano.txt                 # da un testo di chordsheet.com

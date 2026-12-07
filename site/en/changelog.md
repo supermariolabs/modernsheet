@@ -12,13 +12,45 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.68.1 — December 7, 2026 {#v0.68.1}
+
+[GitHub release]({{repo}}/releases/tag/v0.68.1) · apps for macOS, Windows, Linux and Android
+
+**Full screen** ([guide](/en/guide/#reading-a-song))
+- Two modes: **By page**, turned with the arrows, the pedal, ‹ › or a tap (upper half back, lower half on), with no
+  scrolling nor zoom; **Continuous**, to scroll, with the − % + zoom.
+- Each with **Whole page** or **Width**; by page at width it goes on by portions, always cut between one row of bars
+  and the next. Chosen in the bar at the top, now semi-transparent, and in the Settings.
+- The same choices work **live in setlists**, from the strip at the top ([guide](/en/guide/#setlists-playing-live)).
+
+**Appearance**
+- *Page* has two options for lead sheet and lyrics: **Columns** (one or two) and **Page** portrait or landscape
+  (`{orientation: landscape}`). *One page* is gone.
+
+**Editing on the sheet** ([guide](/en/guide/#editing-on-the-sheet))
+- No longer experimental. A **/ Bass** switch, the chord quality from a menu, palette and fields all alike, a window as
+  wide as the screen.
+- The arrows walk all the section's bars, across chords and notes and from one page to the next.
+- **Syllables one after another**: tap a syllable and type, Space or → for the next; a frame shows where you are.
+
+**Notes and MusicXML**
+- The **sixty-fourth note** (`64`); a lone thirty-second now has its flags.
+- MusicXML with **several parts**: `| part=2` or `part="Voice"`, chord symbols taken from another part if missing
+  ([format](/en/format/#notes-from-musicxml)).
+
+**Examples**
+- They are a **path of 25 lessons**, from *001 · Primi accordi* to *025 · Tutto insieme*, shown in order.
+
+**Library**
+- Cards in orders without groups no longer have empty strips.
+
 ## 0.68.0 — December 7, 2026 {#v0.68.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.68.0) · apps for macOS, Windows, Linux and Android
 
 **Editing on the sheet**
 - One **visual editor for the section**: tap a chord to edit the chords, a note for the notes, a chord over a note for
-  that chord; shared undo and *Apply* ([guide](/en/guide/#editing-on-the-sheet-experimental)).
+  that chord; shared undo and *Apply* ([guide](/en/guide/#editing-on-the-sheet)).
 - One **chord palette**, the same on chord rows and over notes, with *Edit* first as in the note palette: the buttons
   that make no sense there are off.
 - A root changes the chosen chord (keeping quality and bass); **Space** adds an empty slot to turn into a chord, and on

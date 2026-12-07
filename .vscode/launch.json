@@ -14,7 +14,7 @@
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/modernsheet_cli.py",
-      "args": ["src/examples/demo.chs", "-o", "out/demo.pdf"],
+      "args": ["src/examples/025_tutto_insieme.chs", "-o", "out/demo.pdf"],
       "cwd": "${workspaceFolder}",
       "console": "integratedTerminal"
     },

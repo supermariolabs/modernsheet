@@ -753,16 +753,21 @@ class Parser:
             out.append(nb)
         return out, found
 
+    def musicxml_measures(self, path: Path, file: str, opts: str) -> list[dict]:
+        """The measures of a {musicxml} reference: the file's first part, the range after the `|` (format 2 reads
+        a part=… option too: formats/v2.py)."""
+        measures, _ = read_musicxml(path, self.files.get(path))
+        return measure_range(measures, opts)
+
     def musicxml(self, value: str) -> None:
         """{musicxml: file.musicxml} or {musicxml: file.musicxml | 3-6}: notated bars from MusicXML."""
         file, _, opts = value.partition("|")
         path = (self.base_dir / file.strip()).resolve()
         try:
-            measures, _ = read_musicxml(path, self.files.get(path))
+            measures = self.musicxml_measures(path, file.strip(), opts)
         except Exception as e:                      # missing file, bad XML…
             self.warn(f"musicxml '{file.strip()}': {e}")
             return
-        measures = measure_range(measures, opts)
         if self.section is None:
             self.warn("musicxml outside a section: opening an untitled one")
             self.start_section("instrumental", "")

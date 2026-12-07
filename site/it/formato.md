@@ -57,13 +57,14 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `tempo` | `{tempo: 96}` | BPM, mostrato come ♩ = 96. |
 | `capo` | `{capo: 2}` | Capotasto: mostrato in intestazione; nella [tablatura](#tablatura-per-chitarra) i tasti si contano dal capotasto. |
 | `tags` | `{tags: jazz, ballad}` | Etichette per la libreria (ricerca con `#jazz`); più righe si sommano. Non stampate. |
-| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`), font dello stile (`hand` o `brush` per il Fake Book, `sans`, `engraved` o `legible` per il Clean), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`), pagine (`none`, `one`, `two`). Nell'app li scrive *Aspetto › Salva nel brano*. |
+| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`), font dello stile (`hand` o `brush` per il Fake Book, `sans`, `engraved` o `legible` per il Clean), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`); `page_fit` (`one`, `two`) delle versioni fino alla 0.68.0 si legge ancora. Nell'app li scrive *Aspetto › Salva nel brano*. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (battute uguali, la *Griglia* dell'app) o `fit` (*Riempi*). Vedi [Impaginazione](#impaginazione). |
 | `bars_per_line` | `{bars_per_line: 6}` | Battute per riga. Vedi [Impaginazione](#impaginazione). |
 | `row_spacing` | `{row_spacing: wide}` | Spazio fra le righe: `compact`, `normal`, `wide`, `extra` o una percentuale fra 50% e 300% (`120%`). |
 | `view` | `{view: lyrics}` | Come si apre il brano: `lyrics`, testo con gli accordi sopra (ammette righe di sole parole), o `lead`, lo spartito |
 | `chords` | `{chords: hide}` | Vista Testo senza accordi, con le parole e le annotazioni: per chi canta |
-| `columns` | `{columns: 2}` | Vista Testo in due colonne: il testo scorre nella colonna sinistra e poi nella destra |
+| `columns` | `{columns: 2}` | Due colonne: nella vista Testo il testo scorre nella colonna sinistra e poi nella destra, nello spartito due pagine affiancate sul foglio |
+| `orientation` | `{orientation: landscape}` | La pagina orizzontale (`landscape`) o verticale (`portrait`, predefinita), in entrambe le viste |
 | `key_check` | `{key_check: off}` | Niente controllo della tonalità nell'editor: nell'intestazione per tutto il brano, prima di una riga per la discordanza che comincia lì (la scrive la ✕ della discordanza) |
 | `link` | `{link: https://youtu.be/… \| Versione live $pdf}` | Un link di riferimento del brano (un video, una registrazione): nell'app è un pulsante sopra lo spartito che lo apre nel browser; con un nome dopo `\|` mostra quello al posto dell'indirizzo; con `$pdf` compare anche nel PDF, sotto il titolo, cliccabile. Se ne possono mettere più d'uno |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | Dimensioni di questo brano, in percentuale (50%–200%): pentagramma e note, sigle, testo, annotazioni e righe `{text}`. Valgono sopra le impostazioni dell'app; nell'app le scrive *Aspetto › Salva nel brano*. |
@@ -287,7 +288,7 @@ Le parti con le note (intro, riff, temi) si scrivono **direttamente nel brano**,
 | Scrivi | Significa |
 |---|---|
 | `G` `Bb` `F#` `C##` `Ebb` | le note, come negli accordi (anche minuscole); **l'alterazione si scrive sempre**, anche se è in armatura (in Fa il si bemolle è `Bb`); `Bn` = bequadro voluto |
-| `1` `2` `4` `8` `16` `32` | la figura: semibreve, minima, semiminima, croma, semicroma, biscroma; `.` o `..` per il punto. **Vale finché non cambia**: `G8 Bb D F` sono quattro crome (all'inizio del blocco: `4`) |
+| `1` `2` `4` `8` `16` `32` `64` | la figura: semibreve, minima, semiminima, croma, semicroma, biscroma, semibiscroma; `.` o `..` per il punto. **Vale finché non cambia**: `G8 Bb D F` sono quattro crome (all'inizio del blocco: `4`) |
 | ottava | ogni nota va alla più vicina alla precedente (entro una quarta); `'` la alza di un'ottava, `,` la abbassa (`''` due). La prima nota del blocco va vicino al si centrale del rigo |
 | `C@5` | ottava fissa: do centrale = `C4`; le note dopo tornano relative da lì. Dopo `@N` la durata va dopo una barra: `C@5/2` |
 | `R4` `R8.` `R*` | pausa; `R*` = pausa di battuta intera, in qualunque metro |
@@ -357,8 +358,9 @@ In alternativa alle note scritte nel brano, una parte preparata in un editor di 
 {end_of_intro}
 ```
 
-- `{musicxml: tema.musicxml | 3-6}` usa solo le misure dalla 3 alla 6 (`| 5`: solo la 5). Il percorso è relativo alla cartella del brano; vanno bene `.musicxml`, `.xml` e `.mxl` (compresso).
-- Si legge la **prima parte**, voce 1: note, pause, accordi, punti, legature, travature, terzine e gruppi irregolari, ritornelli, case di volta, sigle (tradotte negli accordi del `.chs`) e testo. Si ignorano le altre parti e voci, abbellimenti, dinamiche, articolazioni e chiavi diverse da quella di violino.
+- `{musicxml: tema.musicxml | 3-6}` usa solo le misure dalla 3 alla 6 (`| 5`: solo la 5).
+- Un file con **più parti** (strumenti): `{musicxml: brano.musicxml | part=2}` legge la seconda, `part="Voce"` quella che si chiama così; anche insieme alle misure: `| 3-6 part=2`. Senza `part=` si legge la prima e il brano avvisa che ce ne sono altre. Se la parte scelta non ha sigle, vengono da un'altra parte che le ha (vedi l'esempio *Due parti*). Il percorso è relativo alla cartella del brano; vanno bene `.musicxml`, `.xml` e `.mxl` (compresso).
+- Si legge la **parte scelta** (o la prima), voce 1: note, pause, accordi, punti, legature, travature, terzine e gruppi irregolari, ritornelli, case di volta, sigle (tradotte negli accordi del `.chs`) e testo. Si ignorano le altre voci, abbellimenti, dinamiche, articolazioni e chiavi diverse da quella di violino.
 - Ogni misura diventa una battuta del brano, trasposta e impaginata come le altre. Se il metro del file è diverso diventa un cambio di metro; la tonalità resta quella del brano (un'armatura diversa dà un avviso).
 - Nell'app i MusicXML citati si vedono in una scheda accanto al brano, in sola lettura. Il pulsante **Converti in note nel brano** li trasforma in un blocco `{start_of_notes}`, molto più comodo da modificare, e lascia il riferimento come commento.
 
@@ -384,7 +386,7 @@ port               # di nuovo il dispositivo predefinito
 
 - Un comando per riga, `#` per i commenti. Una riga sbagliata dà un avviso con il suo numero e si salta.
 - Il dispositivo si sceglie nell'app in *Impostazioni › MIDI*; senza dispositivo non si invia nulla. Con più strumenti su porte diverse, nelle impostazioni dai un **nome** a ogni porta («Expander») e nel brano scrivi `port Expander`: su ogni computer o tablet lo stesso nome può indicare una porta diversa, così il brano funziona ovunque. Il pulsante **MIDI** sopra lo spartito invia di nuovo i messaggi.
-- L'esempio `comandi_midi` nella cartella degli esempi mostra un piano elettrico sulla tastiera e degli archi su un expander.
+- L'esempio *023 · Comandi MIDI* nella cartella degli esempi mostra un piano elettrico sulla tastiera e degli archi su un expander.
 
 ## Diagnostica
 

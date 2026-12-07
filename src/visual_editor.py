@@ -1,4 +1,4 @@
-"""The visual editor of a section (SPEC §8.2, experimental): one dialog for its chords and its written notes.
+"""The visual editor of a section (SPEC §8.2): one dialog for its chords and its written notes.
 
 The section at the caret is drawn in large; a tap on a note (a bar of a {start_of_notes} block) shows the note
 palette under the sheet and edits that block, a tap on a chord or on a bar of chords shows the chord palette. The two
@@ -27,9 +27,9 @@ from modernsheet.fonts import registry
 from modernsheet.i18n import tr
 from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
-from chord_editor import QUALITIES, SELECT, ChordDialog, split_name
-from note_editor import (GLYPHS, PAGE_ROWS, SCALE, NoteDialog, Pager, editor_actions, experimental_badge, paged_layout,
-                         palette_layout, show_clear, text_field, tool, tool_group)
+from chord_editor import SELECT, ChordDialog, bass_accidental, split_name, with_bass
+from note_editor import (GLYPHS, PAGE_ROWS, SCALE, NoteDialog, Pager, editor_actions, field_group,
+                         paged_layout, palette_layout, show_clear, text_field, tool, tool_group)
 
 HEAD = ce.Section.HEAD                 # lines before the section in a preview: {format}, {key} and {time}
 # what is inside the brackets of a chord on a note: anticipations and "(" before the name, then the name, then
@@ -53,6 +53,8 @@ def chord_text(pre: str, name: str, post: str, words: list[str], note: str) -> s
         return f'"{note}"' if note else ""
     return " ".join([pre + name + post, *words] + ([f'"{note}"'] if note else []))
 
+
+DIALOG_INSET = 16                # the dialog's margin from the window's edges (Flutter's default is 40 × 24)
 
 def off(control: ft.Control, disabled: bool) -> None:
     """A palette button switched off (faded) or on: a button that has no sense on what is chosen."""
@@ -95,13 +97,16 @@ class VisualDialog:
         self.keys: ft.KeyboardListener | None = None    # the dialog's keyboard focus (hold_keys), made by run()
         self.failed = False                              # Apply could not write the section (a bug): said by the app
         self.empty_frame: tuple | None = None            # where the empty chord of the chosen note is drawn
+        self.lyric_frame: tuple | None = None            # where the empty syllable of the chosen note (or chord) is
         self.dd_shown: dict[int, bool] = {}              # the MIDI menus the notes panel shows (fill_midi)
         self.fut: asyncio.Future | None = None
         self.first, self.rows, self.bar_rows = 0, 0, {}
         self.all_hits: list[tuple] = []
         self.drawn_bar_lines: list[int] = []             # section line of each drawn bar
         self.drawn_blocks: list[tuple[int, int]] = []
-        self.width = max(320, min(1000, (page.width or 900) - 120))
+        # as wide as the window allows (less the dialog's margins): on a desktop or a tablet held sideways the palette's
+        # groups then sit side by side, in fewer rows, and the window needs no scrolling
+        self.width = max(320, (page.width or 900) - 2 * DIALOG_INSET - 2 * 24 - 16)
         self.sheet = cv.Canvas(width=self.width, height=120)
         self.overlay = cv.Canvas(width=self.width, height=120)
         self.sheet_box = ft.Container(
@@ -114,7 +119,6 @@ class VisualDialog:
         self.pager = Pager(self.turn)
         self.undo_btn = ic.button("undo-2", tr("ned.k_undo"), lambda e: self.step(self.undo))
         self.redo_btn = ic.button("redo-2", tr("ned.k_redo"), lambda e: self.step(self.redo))
-        self.hint = ft.Text(tr("ved.hint"), size=11, color=ft.Colors.BLUE_GREY_500)
 
         # the two panels, sharing this dialog's sheet, status and undo
         sec = self.section(self.lines)
@@ -129,15 +133,31 @@ class VisualDialog:
             panel.undo_action, panel.redo_action = self.undo, self.redo
         self.notes.action_buttons.update(undo=self.undo_btn, redo=self.redo_btn)
         self.notes.undo_btn, self.notes.redo_btn = self.undo_btn, self.redo_btn
-        self.chord_palette = ft.Container(self.chords.palette())
-        self.note_palette = ft.Container(self.notes.palette(), visible=False)
+        # the palettes' groups and the fields flow in one row that wraps (bottom): on a wide window the fields sit
+        # beside the buttons instead of in a row of their own. chord_palette / note_palette say which palette is
+        # shown (their groups follow them, show_palettes)
+        self.chord_groups = self.chords.palette().controls[0].controls
+        self.note_groups = self.notes.palette().controls[0].controls
+        self.chord_palette = ft.Container(visible=True)
+        self.note_palette = ft.Container(visible=False)
         # the fields, common to the three palettes: the chosen chord (or note) — its chord, syllable, annotation
-        self.f_lyric = text_field(self, tr("ved.f_lyric"), 160, self.apply_lyric)
-        self.f_note = text_field(self, tr("ved.f_note"), 150, self.apply_note)
-        self.fields = ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            self.f_lyric, self.f_note,
-            ft.Text(tr("ved.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, width=260)])
+        self.f_lyric = text_field(self, None, 160, self.apply_lyric)
+        self.f_note = text_field(self, None, 150, self.apply_note)
+        self.bottom = ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
+                             controls=[*self.chord_groups, *self.note_groups,
+                                       field_group(tr("ved.f_lyric"), self.f_lyric),
+                                       field_group(tr("ved.f_note"), self.f_note),
+                                       # the fields' help: an icon with it as tooltip (a paragraph took a row of its own)
+                                       ft.Container(ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400,
+                                                            tooltip=tr("ved.fields_help")),
+                                                    padding=ft.Padding.only(top=8))])
+        self.show_palettes()
         self.typing = False
+        # syllable mode (SPEC §8.2): a syllable tapped on the sheet, or the Syllable field clicked, puts the typing in
+        # the field; Space and → go to the next syllable, ← to the one before, Esc back to the sheet
+        self.lyric_mode = False
+        self.f_lyric.on_focus = self.lyric_focus
+        self.f_lyric.on_change = self.lyric_change
         if block is not None and not self.to_notes(block, measure):
             self.chords.message = self.notes_problem
 
@@ -147,6 +167,73 @@ class VisualDialog:
 
     def focus_out(self, e):
         self.typing = False
+        if self.lyric_mode:                     # out of the Syllable field: its place on the sheet is no longer lit
+            self.lyric_mode = False
+            self.draw()
+            self.page.update()
+
+    # ---- syllables, one after the other, as chords are (SPEC §8.2)
+    def lyric_focus(self, e):
+        """The Syllable field got the focus: syllable mode, and its place lit on the sheet (a tap on a syllable gives
+        the focus back to the sheet first, which turns the mode off: without this redraw the first tap showed no
+        frame)."""
+        self.focus_in(e)
+        self.lyric_mode = True
+        self.draw()
+        self.page.update()
+
+    def lyric_spot(self) -> tuple:
+        """Where the choice is: (mode, block, bar, index)."""
+        cur = self.panel.ed.cur
+        return self.mode, self.block_k if self.mode == "notes" else -1, cur.bar, cur.index
+
+    def syllable_here(self) -> bool:
+        """The choice can have a syllable: a chord of a row, or a note (not a rest)."""
+        if self.mode == "chords":
+            it = self.chords.ed.current()
+            return bool(it and it.chord)
+        ev = self.notes.ed.current()
+        return bool(ev and ev.heads)
+
+    def next_syllable(self, step: int, value: str | None = None) -> None:
+        """Write the field's syllable (or `value`) on the choice, then choose the next (step 1) or previous (-1) chord
+        or note, across bars, blocks and pages; the field shows its syllable, ready to be typed over."""
+        text = (self.f_lyric.value if value is None else value).strip()
+        # a Space alone over the chosen syllable (all of it selected) skips it, leaving it as it is
+        if self.syllable_here() and not (value is not None and not text):
+            current = self.chords.ed.current().text.strip() if self.mode == "chords" else \
+                (self.notes.ed.current().lyric or "")
+            if text != current:
+                self.apply_lyric(text)
+        self.on_chord = False
+        for _ in range(400):
+            at = self.lyric_spot()
+            (self.go_right if step > 0 else self.go_left)()
+            if self.lyric_spot() == at or self.syllable_here():
+                break
+        self.refresh()
+        self.type_syllable()
+
+    def type_syllable(self) -> None:
+        """The typing in the Syllable field, all its text chosen (a new syllable replaces it)."""
+        self.lyric_mode = True
+        self.draw()                             # its place on the sheet, lit
+        self.page.update()
+        f = self.f_lyric
+
+        async def focus():
+            await asyncio.sleep(0.15)       # after the focus a tap gives back to the sheet (hold_keys): this one wins
+            await f.focus()
+            f.selection = ft.TextSelection(base_offset=0, extent_offset=len(f.value or ""))
+            self.typing, self.lyric_mode = True, True
+            self.page.update()
+        self.page.run_task(focus)
+
+    def lyric_change(self, e):
+        """A space typed after a syllable: it is written, and the next note (or chord) is chosen."""
+        value = e.control.value or ""
+        if self.lyric_mode and value.endswith(" "):
+            self.next_syllable(1, value)
 
     def do(self, action):
         """A field's ✓ or Enter (and the chord-on-note palette): then the keys are the sheet's again."""
@@ -165,7 +252,7 @@ class VisualDialog:
     def key_down(self, e):
         """An arrow reached the dialog: Flutter may move the focus to a field or a button with it (directional
         focus); take it back, so that the next arrow too moves the cursor on the sheet (the app's on_key does)."""
-        if e.key in self.NAV_KEYS:
+        if e.key in self.NAV_KEYS and not self.lyric_mode:
             self.hold_keys()
 
     # ---- the common fields: what they change depends on what is chosen
@@ -218,7 +305,12 @@ class VisualDialog:
         self.nc_set(chord_text(pre, name, post, words, note.replace('"', "").strip()) or None)
 
     def nc_root(self, letter: str):
-        """A new root, keeping the quality and the bass (or a chord on that root, if the note has none)."""
+        """A new root, keeping the quality and the bass (or a chord on that root, if the note has none); with the
+        Bass switch on, the chord's bass."""
+        if self.chords.bass:
+            if split_name(self.nc_name())[0]:
+                self.nc_set_name(with_bass(self.nc_name(), letter))
+            return
         root, q, bass = split_name(self.nc_name())
         self.nc_set_name(letter + q + bass if root else letter)
 
@@ -228,9 +320,19 @@ class VisualDialog:
             self.nc_set_name(root + q + bass)
 
     def nc_accidental(self, acc: str):
+        if self.chords.bass:
+            self.nc_set_name(bass_accidental(self.nc_name(), acc))
+            return
         root, q, bass = split_name(self.nc_name())
         if root:
             self.nc_set_name((root[0] if root[1:] == acc else root[0] + acc) + q + bass)
+
+    def nc_erase(self):
+        """⌫ on the chord over the note: its bass with the Bass switch on, else the whole chord."""
+        if not self.chords.bass:
+            self.nc_set(None)
+        elif split_name(self.nc_name())[2]:
+            self.nc_set_name(with_bass(self.nc_name(), None))
 
     def on_note_chord(self) -> bool:
         """The chord palette is on the chord over a note (not on a chord of a row)."""
@@ -258,11 +360,62 @@ class VisualDialog:
             self.notes.ed.right()                       # the cursor before the first note: that note
         self.on_chord = True
 
-    def notes_left(self):
-        self.notes.ed.left()
+    # ---- ← → walk the section's bars in order (SPEC §8.2): through chords and notes, across pages
+    def block_bars(self) -> tuple[int, int]:
+        """The section bars of the notes block being edited: (first, count)."""
+        a, b = self.drawn_blocks[self.block_k]
+        first = next((i for i, ln in enumerate(self.drawn_bar_lines) if a < ln < b), 0)
+        return first, len(self.notes.ed.block.measures)
 
-    def notes_right(self):
-        self.notes.ed.right()
+    def enter_bar(self, bar: int, at_end: bool) -> None:
+        """Move the choice to section bar `bar`, at its start or its end, with its palette (chords or notes)."""
+        kind, a, m = self.region(bar)
+        if kind == "notes" and (self.mode == "notes" and a == self.block_k or self.to_notes(a, m)):
+            ed = self.notes.ed
+            ed.cur = ne.Cursor(m, len(ed.block.measures[m].events) if at_end else 0)
+            return
+        self.on_chord = False
+        if self.mode != "chords":
+            self.to_chords(bar)
+        ed = self.chords.ed
+        ed.cur = ce.Cursor(bar, ed.count(bar) if at_end else 0)
+
+    def go_left(self) -> None:
+        """← : the previous chord or note; from the start of a bar to the end of the one before, also when it is
+        of the other kind (chords ↔ notes) or on the page before."""
+        if self.mode == "notes":
+            ed = self.notes.ed
+            if ed.cur.bar == 0 and ed.cur.index == 0:
+                first, _ = self.block_bars()
+                if first > 0:
+                    self.enter_bar(first - 1, at_end=True)
+                return
+            ed.left()
+            return
+        ed = self.chords.ed
+        before = ed.cur.bar
+        ed.left()
+        if ed.cur.bar != before and self.region(ed.cur.bar)[0] == "notes":
+            self.enter_bar(ed.cur.bar, at_end=True)
+
+    def go_right(self) -> None:
+        """→ : the next chord or note; from the end of a bar to the start of the next one, also when it is of the
+        other kind (chords ↔ notes) or on the next page."""
+        if self.mode == "notes":
+            ed = self.notes.ed
+            last = len(ed.block.measures) - 1
+            if ed.cur.bar == last and ed.cur.index >= len(ed.block.measures[last].events):
+                first, count = self.block_bars()
+                if first + count < len(self.drawn_bar_lines):
+                    self.enter_bar(first + count, at_end=False)
+                return
+            ed.right()
+            return
+        ed = self.chords.ed
+        before = ed.cur.bar
+        ed.right()
+        if ed.cur.bar != before and self.region(ed.cur.bar)[0] == "notes":
+            self.enter_bar(ed.cur.bar, at_end=False)
 
     # ---- the models, read from the section's text
     def section(self, lines: list[str]) -> ce.Section:
@@ -409,6 +562,9 @@ class VisualDialog:
                 self.overlay.shapes.append(cv.Rect(*self.empty_frame, border_radius=4, paint=ft.Paint(
                     color=SELECT if on_chord else ft.Colors.BLUE_GREY_300, stroke_width=1.5,
                     style=ft.PaintingStyle.STROKE)))
+        self.draw_lyric_frame(panel, on_chord)
+        if not self.status.value:               # nothing to say: how the window works
+            self.status.value, self.status.color = tr("ved.hint"), ft.Colors.BLUE_GREY_500
         if on_chord:                            # the status line
             chord = self.nc_chord()
             self.status.value = tr("ved.notechord_status", chord=chord) if chord else tr("ved.notechord_none")
@@ -417,6 +573,7 @@ class VisualDialog:
         # one chord palette: on a chord of a row, or on the chord over a note (what has no sense there is off)
         self.chord_palette.visible = self.mode == "chords" or on_chord
         self.note_palette.visible = self.mode == "notes" and not on_chord
+        self.show_palettes()
         it = self.chords.ed.current() if self.mode == "chords" else None
         symbol = bool(it) and it.chord.name in ("_", "/", "%", "N.C.")
         for c in self.chords.row_only:
@@ -430,11 +587,57 @@ class VisualDialog:
                 btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if state.get(m) else ft.Colors.SURFACE
             for btn in self.chords.dur_buttons.values():
                 btn.bgcolor = ft.Colors.SURFACE
+            self.chords.show_quality(self.nc_name())
+        self.chords.show_bass()
         self.notes.legend.visible = self.notes.legend.visible and self.mode == "notes"
+        # the MIDI keyboard and its mapping stay where they are on the chords too (nothing in the title moves), only off
         for dd in (self.notes.midi_dd, self.notes.map_dd):
-            dd.visible = self.dd_shown.get(id(dd), False) and self.mode == "notes"
+            dd.visible = self.dd_shown.get(id(dd), False)
+            dd.disabled = self.mode != "notes"
         ic.set_enabled(self.undo_btn, bool(self.undos))
         ic.set_enabled(self.redo_btn, bool(self.redos))
+
+    def show_palettes(self) -> None:
+        """The groups of the palette shown (chord_palette or note_palette visible), the others hidden."""
+        for g in self.chord_groups:
+            g.visible = self.chord_palette.visible
+        for g in self.note_groups:
+            g.visible = self.note_palette.visible
+
+    def draw_lyric_frame(self, panel, on_chord: bool) -> None:
+        """The syllable of the chosen note (or chord of a row), as the chord over a note: while it is being typed
+        (syllable mode) its place is filled; without a syllable an empty frame shows where it goes (grey, blue in
+        syllable mode), and a tap on it starts typing it."""
+        self.lyric_frame = None
+        pos = panel.ed.current_pos()
+        if on_chord or pos is None or not self.syllable_here():
+            return
+        lyric = next((h for h in panel.hits if h[0] == "lyric" and (h[1], h[2]) == pos), None)
+        if lyric is not None:
+            if self.lyric_mode:
+                _, _, _, x, y, w, hh = lyric
+                self.overlay.shapes.append(cv.Rect(x - 2, y - 2, w + 4, hh + 4, border_radius=4, paint=ft.Paint(
+                    color=ft.Colors.with_opacity(0.18, SELECT), style=ft.PaintingStyle.FILL)))
+            return
+        item = next((h for h in panel.hits if h[0] in ("note", "chord") and (h[1], h[2]) == pos), None)
+        staff = next((h for h in panel.hits if h[0] == "bar" and h[1] == pos[0]), None)
+        if item is None or staff is None:
+            return
+        top, bottom = staff[4], staff[4] + staff[6]
+        # on the line of the row's other syllables, if any: under the staff for notes, over it for chords
+        notes = self.mode == "notes"
+        row = [h for h in self.all_hits if h[0] == "lyric" and (top < h[4] < bottom + 90 if notes else
+                                                                    top - 40 < h[4] < top)]
+        if row:
+            y = min(h[4] for h in row) - 2
+        elif notes:
+            y = max(bottom + 4, item[4] + item[6] + 2)
+        else:
+            y = top - 18 * SCALE
+        self.lyric_frame = (item[3] - 2, y, 30, 12 * SCALE + 2)
+        self.overlay.shapes.append(cv.Rect(*self.lyric_frame, border_radius=4, paint=ft.Paint(
+            color=SELECT if self.lyric_mode else ft.Colors.BLUE_GREY_300, stroke_width=1.5,
+            style=ft.PaintingStyle.STROKE)))
 
     def refresh(self):
         try:
@@ -471,7 +674,13 @@ class VisualDialog:
     # ---- clicks: the bar tapped says which palette
     def tap(self, e: ft.TapEvent):
         self.hold_keys()                        # out of a field: the keys move the cursor again
+        self.lyric_mode = False
         x, y = e.local_position.x, e.local_position.y
+        if self.lyric_frame:                    # the empty syllable of the chosen note: type it
+            fx, fy, fw, fh = self.lyric_frame
+            if fx - 4 <= x <= fx + fw + 4 and fy - 4 <= y <= fy + fh + 4:
+                self.type_syllable()
+                return
         if self.empty_frame:                    # the empty chord over the chosen note: its chord palette
             fx, fy, fw, fh = self.empty_frame
             if fx - 4 <= x <= fx + fw + 4 and fy - 4 <= y <= fy + fh + 4:
@@ -480,7 +689,7 @@ class VisualDialog:
                 return
         bar, best, what, stem = None, None, None, -1
         for kind, b, s, hx, hy, w, h in self.all_hits:
-            if kind in ("note", "chord", "notechord") and hx - 4 <= x <= hx + w + 4 and hy - 10 <= y <= hy + h + 10:
+            if kind in ("note", "chord", "notechord", "lyric") and hx - 4 <= x <= hx + w + 4 and hy - 10 <= y <= hy + h + 10:
                 d = abs(x - (hx + w / 2)) + abs(y - (hy + h / 2)) * 0.5
                 if best is None or d < best:
                     best, bar, what, stem = d, b, kind, s
@@ -504,10 +713,25 @@ class VisualDialog:
             self.notes.ed.select(m, stem)       # the chord's note: its chord is what the palette changes
             self.refresh()
             return
+        if what == "lyric" and stem >= 0:       # a syllable: its note (or chord), and the typing in its field
+            if kind == "notes":
+                self.notes.ed.select(m, stem)
+            else:
+                self.chords.ed.select(bar, stem)
+            self.refresh()
+            self.type_syllable()
+            return
         self.panel.tap(e)
 
     # ---- keyboard
     def key(self, e: ft.KeyboardEvent) -> bool:
+        if self.lyric_mode and e.key in ("Arrow Left", "Arrow Right", "Escape") and not (e.meta or e.ctrl or e.shift):
+            if e.key == "Escape":
+                self.lyric_mode = False
+                self.hold_keys()
+            else:
+                self.next_syllable(1 if e.key == "Arrow Right" else -1)
+            return True
         if self.panel.typing or self.typing:
             return False
         up = e.key.upper() if len(e.key) == 1 else e.key
@@ -517,9 +741,11 @@ class VisualDialog:
         if self.mode == "notes" and up in (" ", "Space") and not (e.meta or e.ctrl):
             self.do(self.next_note_chord)               # as Space makes room for a chord among chords
             return True
+        if up in ("Arrow Left", "Arrow Right") and not (e.meta or e.ctrl or e.alt or e.shift):
+            self.do(self.go_left if up == "Arrow Left" else self.go_right)
+            return True
         if self.mode == "notes" and self.on_chord and not (e.meta or e.ctrl):
-            acts = {"Backspace": lambda: self.nc_set(None), "Delete": lambda: self.nc_set(None),
-                    "Arrow Left": self.notes_left, "Arrow Right": self.notes_right}
+            acts = {"Backspace": self.nc_erase, "Delete": lambda: self.nc_set(None)}
             if len(up) == 1 and up in "ABCDEFG":
                 self.do(lambda: self.nc_root(up))
                 return True
@@ -553,14 +779,16 @@ class VisualDialog:
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
                     self.sheet_box,
+                    # status, the hint (on the same line: one row less to scroll), pages
+                    # the status line: the hint, or what there is to say (a bar not full, the chord of a note…)
                     ft.Row([self.status, self.notes.legend, self.pager.row],
                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                    self.hint, self.chord_palette, self.note_palette, self.fields])))
+                    self.bottom])))
         dialog = ft.AlertDialog(
-            modal=True,
+            modal=True, inset_padding=ft.Padding.all(DIALOG_INSET),
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("music", 22, ft.Colors.PRIMARY),
-                ft.Text(tr("ved.title", label=self.found.label)), experimental_badge(), ft.Container(expand=True),
+                ft.Text(tr("ved.title", label=self.found.label)), ft.Container(expand=True),
                 self.notes.midi_dd, self.notes.map_dd, self.undo_btn, self.redo_btn]),
             content=self.keys,
             actions_alignment=ft.MainAxisAlignment.END)

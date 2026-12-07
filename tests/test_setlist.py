@@ -151,6 +151,7 @@ def test_live_goes_through_the_songs_that_are_there(root):
     app.root, app.sl, app.tree, app.page = root, s, L.scan(root), NS(update=lambda: None)
     app.sl_songs = {x.path: x for x in app.tree.walk()}
     app.live, app.dl, app.current_page, app.zoom = Live([0, 2], 0), NS(pages=[1, 2]), 0, 1
+    app.fullscreen, app.full_fit, app.settings = True, "page", NS(page_turn="single")       # by page, whole pages
     app.draw_single = lambda: None
 
     async def full_go(x, y):
@@ -170,16 +171,25 @@ def test_live_goes_through_the_songs_that_are_there(root):
     assert shown == [(1, False), (0, True)]
     app.current_page = 1
     asyncio.run(app.live_turn(1))                                     # the end: stays there
-    app.zoom, app.live.at, room = 1.5, 0, [True, False]                # enlarged: first the rest of the song, then the next
-
-    async def full_scroll(d):
+    app.full_fit, app.live.at, room = "width", 0, [True, False]        # as wide as the screen: first the rest of the
+                                                                       # song, by portions, then the next one
+    async def full_portion(d):
         return room.pop(0)
-    app.full_scroll = full_scroll
+    app.full_portion = full_portion
     asyncio.run(app.live_turn(1))
     assert len(shown) == 2
     asyncio.run(app.live_turn(1))
     assert shown.pop() == (1, False)
-    app.zoom, app.live.at = 1, 1
+    app.settings.page_turn, app.full_fit, app.live.at, room = "scroll", "page", 0, [True, False]   # continuous: the
+                                                                       # rest of the song first, then the next one
+    async def continuous_step(d):
+        return room.pop(0)
+    app.continuous_step = continuous_step
+    asyncio.run(app.live_turn(1))
+    assert len(shown) == 2                                             # still in the song
+    asyncio.run(app.live_turn(1))
+    assert shown.pop() == (1, False)
+    app.settings.page_turn, app.full_fit, app.live.at = "single", "page", 1
     assert len(shown) == 2 and app.strip_label().startswith("2/2 · \u22123 · ")
 
 

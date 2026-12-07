@@ -27,15 +27,8 @@ SELECT = "#1E6FD9"
 GROUP = "#8E44AD"                # the notes of an irregular group being written
 CHORD = "#00897B"                # the chord being written (notes on one stem)
 MAPPED = "#F39C12"               # border of the buttons the chosen MIDI mapping presses
-FIGS = [(1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "6"), (32, "3")]   # figure, key
+FIGS = [(1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "6"), (32, "3"), (64, "5")]   # figure, key
 DIGIT_FIG = {k: f for f, k in FIGS}
-
-
-def experimental_badge(size: int = 11) -> ft.Control:
-    """The "experimental" label of the note editor (its button and its dialog)."""
-    return ft.Container(
-        bgcolor=ft.Colors.AMBER_700, border_radius=4, padding=ft.Padding.symmetric(horizontal=6, vertical=1),
-        content=ft.Text(tr("ned.experimental"), size=size, color=ft.Colors.WHITE, weight=ft.FontWeight.W_600))
 
 
 PAGE_ROWS = 2                  # rows of bars on one page of the editors (2 rows of 4 bars: 8 bars)
@@ -86,12 +79,17 @@ def field_action(icon: str, tip: str, color, on_click) -> ft.Control:
                         alignment=ft.Alignment.CENTER, tooltip=tip, on_click=on_click)     # no ink: no focus
 
 
-def text_field(owner, label: str, width: float, apply) -> ft.TextField:
+def text_field(owner, label: str | None, width: float, apply) -> ft.TextField:
     """A field of the editors (chord, syllable, annotation): the green ✓ at its right applies what is written,
     as Enter does; the X, shown while it has text, clears it (as the library's search). `owner`: the dialog (do,
-    focus_in/out)."""
+    focus_in/out). Without a label it looks like the palette's buttons (white, their border, corners and height),
+    for a field_group, whose title names it."""
+    plain = dict(height=TOOL_H, filled=True, fill_color=ft.Colors.SURFACE, bgcolor=ft.Colors.SURFACE, border_radius=8,
+                 border_width=1, border_color=TOOL_BORDER, focused_border_width=1.5, focused_border_color=SELECT_RING,
+                 text_size=14, color=ft.Colors.ON_SURFACE_VARIANT,
+                 content_padding=ft.Padding.only(left=12, right=4, top=0, bottom=0)) if label is None else {}
     f = ft.TextField(label=label, dense=True, width=width + FIELD_EXTRA, autocorrect=False, smart_quotes_type=False,
-                     smart_dashes_type=False, on_focus=owner.focus_in, on_blur=owner.focus_out,
+                     smart_dashes_type=False, on_focus=owner.focus_in, on_blur=owner.focus_out, **plain,
                      on_change=lambda e: None,          # the text typed reaches f.value, for the ✓
                      on_submit=lambda e: owner.do(lambda: apply(e.control.value)))
     clear = field_action("x", tr("ed.clear_field"), ft.Colors.BLUE_GREY_500, lambda e: owner.do(lambda: apply("")))
@@ -104,17 +102,23 @@ def text_field(owner, label: str, width: float, apply) -> ft.TextField:
     return f
 
 
+def field_group(title: str, field: ft.Control) -> ft.Container:
+    """A field in a titled box, like a group of the palette (tool_group)."""
+    return tool_group(title, [field])
+
+
 def show_clear(*fields: ft.TextField):
     for f in fields:
         f.data.visible = bool(f.value) and not f.disabled
 
 
 # SMuFL glyphs of the music font (MS Hand, the app's own): the palettes show real music symbols
-GLYPHS = {1: "\uE1D2", 2: "\uE1D3", 4: "\uE1D5", 8: "\uE1D7", 16: "\uE1D9", 32: "\uE1DB",
+GLYPHS = {1: "\uE1D2", 2: "\uE1D3", 4: "\uE1D5", 8: "\uE1D7", 16: "\uE1D9", 32: "\uE1DB", 64: "\uE1DD",
           "rest": "\uE4E5", "bar_rest": "\uE4E3", "sharp": "\uE262", "flat": "\uE260", "natural": "\uE261",
           "dot": "\uE1E7", "fermata": "\uE4C0", "repeat_start": "\uE040", "repeat_end": "\uE041",
           "double_bar": "\uE031", "tuplet": "\uE883"}
 TOOL_H = 38
+SELECT_RING = ft.Colors.BLUE_400      # the border of a field being typed in
 
 
 @functools.cache
@@ -153,7 +157,8 @@ def tool(tip: str, on_click, *, text: str | None = None, icon: str | None = None
     if glyph:
         parts.append(music_glyph(glyph, glyph_size, TOOL_H - 2, (width or 30) - 2))
     if text:
-        parts.append(ft.Text(text, size=text_size, weight=ft.FontWeight.W_700 if bold else ft.FontWeight.W_500))
+        # one weight for every palette button (`bold` is kept for the callers, it no longer changes the look)
+        parts.append(ft.Text(text, size=text_size, color=ft.Colors.ON_SURFACE_VARIANT))     # as the labels
     if label:
         parts.append(ft.Text(label, size=13, color=ft.Colors.ON_SURFACE_VARIANT))
     return ft.Container(
@@ -409,8 +414,12 @@ class NoteDialog:
         beats, need = block.beats_of(m), block.bar_beats
         q = lambda x: f"{float(x) * block.den / 4:.2f}".rstrip("0").rstrip(".")   # in units of the time signature
         fill = block.fill(m)
-        self.status.value = tr("ned.status", bar=m + 1, bars=len(block.measures), beats=q(beats), need=q(need),
-                               den=block.den) + ("" if not fill else "  ·  " + tr("ned.short" if fill < 0 else "ned.long"))
+        # in the visual editor only a bar that does not fill its time is said (its status line shows the hint otherwise)
+        beats_text = tr("ned.beats", beats=q(beats), need=q(need), den=block.den)
+        where = tr("ned.status", bar=m + 1, bars=len(block.measures), beats=q(beats), need=q(need), den=block.den)
+        self.status.value = ("" if not fill else beats_text) if self.host is not None else where
+        if fill:
+            self.status.value += "  ·  " + tr("ned.short" if fill < 0 else "ned.long")
         self.status.color = ft.Colors.ORANGE_900 if fill else ft.Colors.BLUE_GREY_700
         if self.ed.chord_on:
             ch = self.ed.building()
@@ -421,7 +430,7 @@ class NoteDialog:
             self.status.value = tr("ned.group_status", n=n) + (f" ({tuplet_name(n)})" if n >= 2 else "")
             self.status.color = GROUP
         elif self.message:
-            self.status.value += "  ·  " + self.message
+            self.status.value = "  ·  ".join(p for p in (self.status.value, self.message) if p)
         self.message = ""
         self.mark_mapped()                      # before Chord / Group: their "on" border wins
         self.chord_btn.bgcolor = ft.Colors.with_opacity(0.18, CHORD) if self.ed.chord_on else ft.Colors.SURFACE
@@ -562,7 +571,8 @@ class NoteDialog:
             "rest": ed.rest, "bar_rest": lambda: ed.rest(bar=True), "chord": ed.toggle_chord,
             "sharp": lambda: ed.accidental(1), "flat": lambda: ed.accidental(-1), "natural": lambda: ed.accidental(0),
             "up": lambda: ed.step(1), "down": lambda: ed.step(-1), "oct_up": lambda: ed.step(7),
-            "oct_down": lambda: ed.step(-7), "left": ed.left, "right": ed.right, "delete": ed.backspace,
+            "oct_down": lambda: ed.step(-7), "left": self.host.go_left if self.host else ed.left,
+            "right": self.host.go_right if self.host else ed.right, "delete": ed.backspace,
             "add_bar": ed.add_bar, "del_bar": ed.delete_bar, "undo": self.undo_action, "redo": self.redo_action,
             "dot": ed.dot, "tie": ed.toggle_tie, "group": self.toggle_group, "ungroup": ed.ungroup})
         return acts
@@ -660,8 +670,11 @@ class NoteDialog:
         groups = [
             # Edit first, where the chord-on-note palette of the visual editor has it too
             tool_group(tr("ned.g_edit"), [
-                reg("left", tool(tr("ned.k_left"), do(ed.left), icon="arrow-left", width=40)),
-                reg("right", tool(tr("ned.k_right"), do(ed.right), icon="arrow-right", width=40)),
+                # hosted: ← → walk all the section's bars, chords and notes (VisualDialog.go_left / go_right)
+                reg("left", tool(tr("ned.k_left"), (lambda e: self.host.do(self.host.go_left)) if self.host
+                                 else do(ed.left), icon="arrow-left", width=40)),
+                reg("right", tool(tr("ned.k_right"), (lambda e: self.host.do(self.host.go_right)) if self.host
+                                  else do(ed.right), icon="arrow-right", width=40)),
                 reg("delete", tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40)),
                 reg("add_bar", tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar"))),
                 reg("del_bar", tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")))]),
@@ -702,7 +715,7 @@ class NoteDialog:
         dialog = ft.AlertDialog(
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), experimental_badge(), ft.Container(expand=True), self.midi_dd, self.map_dd, self.undo_btn, self.redo_btn]),
+                ic.icon("music", 22, ft.Colors.PRIMARY), ft.Text(tr("ned.title")), ft.Container(expand=True), self.midi_dd, self.map_dd, self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
                     self.sheet_box,

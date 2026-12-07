@@ -489,7 +489,7 @@ class Setlists:
             height=STRIP_H, bgcolor=BG, padding=ft.Padding.only(left=14, right=4), ink=True, tooltip=tr("sl.jump"),
             on_click=self.jump_live, content=ft.Row(vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", 18, COLOR), self.strip_text,
-                self.turn_bar, ft.Container(width=6), self.zoom_bar, ic.button("x", tr("sl.stop"), lambda e: self.set_fullscreen(False), size=18)]))
+                self.turn_bar, self.view_bar, self.zoom_bar, ft.Container(width=4), ic.button("x", tr("sl.stop"), lambda e: self.set_fullscreen(False), size=18)]))
 
     def strip_label(self) -> str:
         live = self.live
@@ -549,7 +549,7 @@ class Setlists:
         else:
             self.strip_text.value = self.strip_label()
             self.draw()
-            await self.full_go(None, 1e9 if last_page and self.zoom != 1 else 0)
+            await self.full_go(None, 1e9 if last_page and not self.single_mode() else 0)
         for k in [k for k in live.ready if abs(k - n) > 1]:
             del live.ready[k]
         for k in (n + 1, n - 1):                             # the next one is ready before it is needed
@@ -560,8 +560,9 @@ class Setlists:
 
     async def live_turn(self, d: int):
         """A page on or back; past the last page, the next song; before the first, the end of the previous one."""
-        if self.zoom != 1:                                   # enlarged: first the rest of the song
-            if not await self.full_scroll(d) and 0 <= self.live.at + d < len(self.live.places):
+        if not self.single_mode():                           # by portions, or continuous: first the rest of the song
+            moved = await (self.full_portion(d) if self.page_mode() else self.continuous_step(d))
+            if not moved and 0 <= self.live.at + d < len(self.live.places):
                 await self.show_live(self.live.at + d, last_page=d < 0)
             return
         at = self.current_page + d

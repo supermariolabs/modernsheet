@@ -1,4 +1,4 @@
-"""The app's visual chord editor (SPEC §8.2, experimental): a dialog that draws the section at the caret in
+"""The app's visual chord editor (SPEC §8.2): a dialog that draws the section at the caret in
 large and edits its chord bars with the keyboard or a palette of buttons; Apply writes the changed rows
 back into the song source as one undo step. The model and its operations are in
 modernsheet/chords_edit.py (no UI there); this module is only the dialog.
@@ -19,11 +19,22 @@ from modernsheet.fonts import registry
 from modernsheet.i18n import tr
 from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
-from note_editor import (GLYPHS, PAGE_ROWS, SCALE, Live, Pager, editor_actions, experimental_badge, paged_layout,
-                         palette_layout, show_clear, text_field, tool, tool_group)
+from note_editor import (GLYPHS, PAGE_ROWS, SCALE, Live, Pager, editor_actions, paged_layout,
+                         TOOL_BORDER, TOOL_H, palette_layout, show_clear, text_field, tool, tool_group)
 
 SELECT = "#1E6FD9"
-QUALITIES = ["", "m", "7", "maj7", "m7", "m7b5", "dim", "dim7", "aug", "sus4", "6", "m6", "9", "7b9", "13"]
+# the quality menu of the chord palette: (what is written in the .chs, what the menu shows; None → a translated word)
+QUALITIES = [("", None), ("m", None), ("dim", None), ("aug", None), ("7", "7"), ("m7", "m7"), ("maj7", "maj7"),
+             ("dim7", "dim7"), ("m7b5", "m7(♭5)"), ("sus4", "sus4"), ("sus2", "sus2"), ("7sus4", "7sus4"),
+             ("6", "6"), ("m6", "m6"), ("9", "9"), ("m9", "m9"), ("maj9", "maj9"), ("11", "11"), ("m11", "m11"),
+             ("maj11", "maj11"), ("13", "13"), ("m13", "m13"), ("maj13", "maj13"), ("add9", "add9"),
+             ("6/9", "6/9"), ("5", "5"), ("7b5", "7(♭5)"), ("7b9", "7(♭9)"), ("7#9", "7(♯9)")]
+QUALITY_WORDS = {"": "ced.major", "m": "ced.minor", "dim": "ced.diminished", "aug": "ced.augmented"}
+
+
+def quality_text(q: str) -> str:
+    """How the quality menu names a quality: a word for major, minor, diminished, augmented, else its symbol."""
+    return tr(QUALITY_WORDS[q]) if q in QUALITY_WORDS else dict(QUALITIES).get(q) or q
 DURATIONS = [None, "0.5", "1", "1.5", "2", "3", "4"]
 NAME_RE = re.compile(r"^([A-G][#b]?)(.*?)(/[A-G][#b]?)?$")
 
@@ -32,6 +43,21 @@ def split_name(name: str) -> tuple[str, str, str]:
     """root, quality, /bass of a chord name ("" parts when absent; the whole name as quality if not a chord)."""
     m = NAME_RE.match(name or "")
     return (m.group(1), m.group(2), m.group(3) or "") if m else ("", name or "", "")
+
+
+def with_bass(name: str, letter: str | None) -> str:
+    """The chord with this bass (C + E → C/E), or without one (None); a name that is not a chord stays as it is."""
+    root, quality, _ = split_name(name)
+    return root + quality + ("/" + letter if letter else "") if root else name
+
+
+def bass_accidental(name: str, acc: str) -> str:
+    """♯ or ♭ on the bass (again to remove it): C/E + b → C/Eb; a chord without a bass stays as it is."""
+    root, quality, bass = split_name(name)
+    if not root or not bass:
+        return name
+    b = bass[1:]
+    return root + quality + "/" + (b[0] if b[1:] == acc else b[0] + acc)
 
 
 class ChordDialog:
@@ -70,6 +96,8 @@ class ChordDialog:
         self.lyric = text_field(self, tr("ced.lyric"), 220, lambda v: self.ed.set_lyric(v))
         self.dur_buttons: dict[str | None, ft.Control] = {}
         self.mark_buttons: dict[str, ft.Control] = {}
+        self.bass = False                         # the Bass switch: roots, ♯ ♭ and ⌫ act on the chord's bass
+        self.bass_button: ft.Control | None = None
 
     def focus_in(self, e):
         self.typing = True
@@ -126,11 +154,14 @@ class ChordDialog:
                 color=SELECT, stroke_width=2, style=ft.PaintingStyle.STROKE)))
         self.overlay.shapes = shapes
         k = self.ed.cur.bar
-        msg = tr("ced.status", bar=k + 1, bars=len(sec.bars), label=sec.label)
+        # alone: where the cursor is, then what is wrong; in the visual editor only what is wrong (its status line
+        # shows the hint otherwise)
+        parts = [] if self.host is not None else [tr("ced.status", bar=k + 1, bars=len(sec.bars), label=sec.label)]
         if self.message:
-            msg += "  ·  " + self.message
+            parts.append(self.message)
         elif k < len(sec.bars) and self.ed.fill(k):
-            msg += "  ·  " + tr("ced.long")
+            parts.append(tr("ced.long"))
+        msg = "  ·  ".join(parts)
         self.status.value = msg
         self.status.color = ft.Colors.ORANGE_900 if (self.message or self.ed.fill(k)) else ft.Colors.BLUE_GREY_700
         it = self.ed.current()
@@ -147,6 +178,34 @@ class ChordDialog:
         for m, btn in self.mark_buttons.items():
             v = getattr(c, m) if c else False
             btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if v else ft.Colors.SURFACE
+        self.show_bass()
+        self.show_quality(c.name if c else "")
+
+    def show_quality(self, name: str):
+        """The quality button shows the chosen chord's quality: its menu name, or as written (grey) when it is not in
+        the menu; nothing without a chord."""
+        if getattr(self, "quality_label", None) is None:
+            return
+        root, quality, _ = split_name(name)
+        known = root and quality in {q for q, _ in QUALITIES}
+        self.quality_label.value = quality_text(quality) if known else (quality if root else "")
+        self.quality_label.color = ft.Colors.ON_SURFACE_VARIANT if known else ft.Colors.BLUE_GREY_300
+
+    def show_bass(self):
+        """The Bass switch lit while on."""
+        if self.bass_button is not None:
+            self.bass_button.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if self.bass else ft.Colors.SURFACE
+
+    def toggle_bass(self):
+        self.bass = not self.bass
+
+    def erase(self):
+        """⌫: with Bass on, the chosen chord loses its bass; else the chord (or what is before the cursor) goes."""
+        it = self.ed.current()
+        if self.bass and it and split_name(it.chord.name)[2]:
+            self.ed.set_name(with_bass(it.chord.name, None))
+        elif not self.bass:
+            self.ed.backspace()
 
     def turn(self, step: int):
         """Previous / next page of the sheet: the cursor goes to the start of its first bar."""
@@ -193,6 +252,9 @@ class ChordDialog:
         it = self.ed.current()
         if not it:
             return
+        if self.bass:
+            self.ed.set_name(bass_accidental(it.chord.name, acc))
+            return
         root, q, bass = split_name(it.chord.name)
         if root:
             base = root[0]
@@ -204,6 +266,10 @@ class ChordDialog:
         format-1 song (which has no [_] to make room with), a new chord after the cursor, then the name field to
         type the rest (m7, /E…), confirmed with Enter."""
         it = self.ed.current()
+        if self.bass:                                            # Bass on: the letter is the chosen chord's bass
+            if it and split_name(it.chord.name)[0]:
+                self.do(lambda: self.ed.set_name(with_bass(it.chord.name, letter)))
+            return
         if it and it.chord.name in ("%", "_", "/", "N.C."):     # a symbol or a stop: the root takes its place
             self.do(lambda: self.ed.set_name(letter))
             return
@@ -262,7 +328,7 @@ class ChordDialog:
             return True
         acts = {"Arrow Left": ed.left, "Arrow Right": ed.right, "Home": ed.home, "End": ed.end,
                 "Page Up": lambda: self.turn(-1), "Page Down": lambda: self.turn(1),
-            "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar,
+            "Backspace": self.erase, "Delete": ed.delete, "Enter": ed.add_bar,
                 "0": lambda: ed.set_duration(None)}
         if up in "123456789" and len(up) == 1:
             self.do(lambda: ed.set_duration(up))
@@ -310,9 +376,24 @@ class ChordDialog:
             return handler
         roots = [tool(tr("ced.k_root", k=n), root_handler(n), text=note_name(n, self.names), width=wide, bold=True)
                  for n in "CDEFGAB"]
-        quals = [named(tool(tr("ced.k_quality"), act(lambda q=q: self.with_quality(q),
-                                                     (lambda q=q: host.nc_quality(q)) if host else None),
-                            text=q or tr("ced.major"))) for q in QUALITIES]
+        def pick_quality(q: str):
+            act(lambda: self.with_quality(q), (lambda: host.nc_quality(q)) if host else None)(None)
+            if host is not None:
+                host.hold_keys()                   # the arrows move on the sheet again, not in the menu
+        self.pick_quality = pick_quality
+        # a palette button (tool()'s look: as tall, same border, corners, background and bold text) opening the menu
+        self.quality_label = ft.Text("", size=14, expand=True, no_wrap=True)
+        self.quality_menu = ft.PopupMenuButton(
+            tooltip=tr("ced.k_quality"), menu_position=ft.PopupMenuPosition.UNDER,
+            size_constraints=ft.BoxConstraints(max_height=420),
+            content=ft.Container(
+                width=150, height=TOOL_H, border_radius=8, bgcolor=ft.Colors.SURFACE, border=ft.Border.all(1, TOOL_BORDER),
+                padding=ft.Padding.only(left=12, right=8),
+                content=ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    self.quality_label, ic.icon("chevron-down", 18, ft.Colors.ON_SURFACE_VARIANT)])),
+            items=[ft.PopupMenuItem(content=ft.Text(quality_text(q), size=14),
+                                    on_click=lambda e, q=q: pick_quality(q)) for q, _ in QUALITIES])
+        quals = [named(self.quality_menu)]
         durs = []
         for d in DURATIONS:
             if d is None:
@@ -330,7 +411,7 @@ class ChordDialog:
         symbols = [tool(tr("ced.k_space"), act(lambda: ed.insert("_")), text="_", bold=True, width=40)] if v2 else []
         symbols += [tool(tr("ced.k_slash"), act(lambda: ed.insert("/")), glyph="\uE101", width=40)] if v2 else []
         symbols += [tool(tr("ced.repeat_chord"), act(lambda: ed.insert("%")), text="%", bold=True, width=40)]
-        symbols += [tool(tr("ced.stop"), act(lambda: ed.insert(self.ed.sec.stop)), text="N.C.", width=52)]
+        symbols += [tool(tr("ced.stop"), act(lambda: ed.insert(self.ed.sec.stop)), text="N.C.", width=52, bold=True)]
         if v2:
             mark_look.pop("strokes")             # strokes are gone in v2: a [/] for each beat
         marks = []
@@ -343,13 +424,20 @@ class ChordDialog:
             self.mark_buttons[m] = b if m in on_notes else row(b)
             marks.append(b)
         note_ed = (lambda: host.notes.ed) if host else None
+        # the Bass switch (on/off): while on, a root is the chosen chord's bass (C → C/E), ♯ ♭ change the bass, ⌫
+        # removes it; on a chord over a note as well
+        bass = named(tool(tr("ced.bass_tip"), lambda e: (self.toggle_bass(), host.refresh() if host else self.refresh()),
+                          text=tr("ced.bass"), width=72, bold=True))
+        self.bass_button = bass
         groups = [
             # Edit first, as in the note palette (the same buttons in the same order, then the rows' own)
             tool_group(tr("ned.g_edit"), [
-                tool(tr("ned.k_left"), act(ed.left, host.notes_left if host else None), icon="arrow-left", width=40),
-                tool(tr("ned.k_right"), act(ed.right, host.notes_right if host else None), icon="arrow-right",
+                # hosted: ← → walk all the section's bars, chords and notes (VisualDialog.go_left / go_right)
+                tool(tr("ned.k_left"), (lambda e: host.do(host.go_left)) if host else act(ed.left), icon="arrow-left",
                      width=40),
-                tool(tr("ced.k_delete"), act(ed.backspace, (lambda: host.nc_set(None)) if host else None),
+                tool(tr("ned.k_right"), (lambda e: host.do(host.go_right)) if host else act(ed.right),
+                     icon="arrow-right", width=40),
+                tool(tr("ced.k_delete"), act(self.erase, host.nc_erase if host else None),
                      icon="delete", width=40),
                 tool(tr("ned.k_add_bar"), act(ed.add_bar, (lambda: note_ed().add_bar()) if host else None),
                      icon="plus", label=tr("ned.bar")),
@@ -367,6 +455,7 @@ class ChordDialog:
                 named(tool(tr("ced.flat"), act(lambda: self.accidental("b"),
                                                (lambda: host.nc_accidental("b")) if host else None),
                            glyph=GLYPHS["flat"], width=40)),
+                bass,
                 *[row(s) for s in symbols]]),
             tool_group(tr("ced.g_quality"), quals),
             tool_group(tr("ced.g_duration"), durs),
@@ -393,7 +482,7 @@ class ChordDialog:
             modal=True,
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("list-music", 22, ft.Colors.PRIMARY), ft.Text(tr("ced.title", label=self.ed.sec.label)),
-                experimental_badge(), ft.Container(expand=True), self.undo_btn, self.redo_btn]),
+                ft.Container(expand=True), self.undo_btn, self.redo_btn]),
             content=ft.Container(width=self.width, content=ft.Column(
                 tight=True, spacing=10, scroll=ft.ScrollMode.AUTO, controls=[
                     self.sheet_box,

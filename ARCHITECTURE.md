@@ -96,7 +96,7 @@ out/, build/           prove locali e compilazioni: non fanno parte del progetto
 - **Opzioni di vista** (tema, font, larghezze, dimensioni…): arrivano a `layout()` come keyword; le direttive del brano
   (`{theme}`, `{font}`…) vincono sulle opzioni (`modernsheet.layout`, SPEC §2.2). Nell'app c'è un terzo livello, la
   *prova* del pannello Aspetto (§5.4).
-- **`page_fit`** (`one`, `two`): `layout_fitted` → `layout_one_page` (riduce tutto in una pagina) o `layout_two_up`
+- **Pagina** (`columns`, `orientation`, dalla 0.68.1): `layout_sheets` (foglio verticale o orizzontale; due colonne: nella vista Testo colonne vere, nello spartito due pagine per foglio con `DisplayList.on_sheet`). La vecchia **`page_fit`** (`one`, `two`) si legge ancora: `layout_fitted` → `layout_one_page` (riduce tutto in una pagina) o `layout_two_up`
   (fogli orizzontali con due pagine), entrambi sopra la `DisplayList` normale (`DisplayList.on_sheet`).
 - Nella `DisplayList` le operazioni sono tuple (formato in testa a `display.py`); `Surface` imita il canvas di reportlab,
   così il layout si scrive come codice di disegno normale. `Surface.dx` sposta tutto a destra (colonne della vista Testo).
@@ -119,7 +119,7 @@ girano anche nelle app compilate e nei test senza interfaccia.
 | `formats/v1.py` | **il parser** del formato v1 | `Parser` (`parse` legge una riga alla volta: `directive`, `explicit_line` / `implicit_line` per le battute, `event` per l'interno di `[…]`, `chord`, `reference` per `{ref}`, `musicxml`, `notes_line`; `push_bar`, `resolve`), costanti `META_KEYS`, `LOOK_CHOICES`, `SONG_ONLY`, `START_MARKS`, `END_MARKS`; `parse_stamp`, `split_tags`, `escape_line` |
 | `formats/v2.py` | **il formato v2** (corrente): sottoclasse di `v1.Parser` con i simboli `[_]` `[/]` `[%]`, lo stop `[N.C.]` e senza colpi; `from_v1` è la conversione v1 → v2 | `Parser` (`SYMBOLS`, `STOP`, `STROKES`), `from_v1` |
 | `parser.py` | punto d'ingresso storico: delega a `formats` | — |
-| `musicxml.py` | lettura MusicXML (`.musicxml`, `.xml`, `.mxl`) per le battute notate | `read_musicxml`, `measure_range`, `Note`, `Notation`, `transpose_notes` |
+| `musicxml.py` | lettura MusicXML (`.musicxml`, `.xml`, `.mxl`) per le battute notate | `read_musicxml` (una parte: `part=…`, sigle da un'altra parte), `split_options`, `musicxml_parts`, `measure_range`, `Note`, `Notation`, `transpose_notes` |
 | `notes.py` | note scritte nel `.chs` (`{start_of_notes}`) | `NoteReader`, `assign_lyrics`, `beam_bar`, `to_notes_text` (MusicXML → testo) |
 | `midi.py` | blocco `{start_of_midi}`: comandi leggibili → messaggi | `read`, `Step` |
 
@@ -172,7 +172,7 @@ Note sul layout:
 | `keyfind.py` | tonalità e cambi di tonalità dagli accordi; discordanze con i `{key}` scritti; accordi fuori tonalità | `chord_tones`, `outside`, `find`, `check` (`Check`: keys, written, issues, off), `accept`, `ignore`, `add_key`, `best_key`, `fit`; costanti `MIN_BARS`, `CHANGE_COST`, `ISSUE_MARGIN` |
 | `notes_edit.py` | modello e operazioni dell'editor visuale delle note | `Block`, `Editor`, `find_block`, `Unsupported` |
 | `chords_edit.py` | modello e operazioni dell'editor visuale degli accordi | `Section`, `Editor`, `find_section`, `read_row`, `Locked` |
-| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `group_by_letter`, `index_target`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `store_mode` |
+| `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `group_by_letter`, `index_target`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `convert_musicxml`, `refs_without_part`/`with_part`, `store_mode` |
 | `settings.py` | impostazioni dell'app (JSON) | `Settings`, `CHOICES`, `LAYOUT_KEYS`, `SIZE_KEYS`, `env` |
 | `i18n.py` | testi dell'interfaccia it/en | `CATALOG`, `tr`, `tr_count`, `tr_date`, `set_language` |
 | `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key` |
@@ -257,13 +257,13 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | File | Cosa contiene |
 |---|---|
 | `look_panel.py` | pannello **Aspetto** (mixin `LookPanel`): tre schede (Pagina, Accordi, Dimensioni), la *prova* e *Salva nel brano* |
-| `full_view.py` | schermo intero (mixin `FullView`): spostamento, zoom a pulsanti, pagine ridisegnate alla nuova scala |
+| `full_view.py` | schermo intero (mixin `FullView`): modalità *Pagina* / *Continua* e adattamento *Pagina intera* / *Larghezza* (`set_full_mode`, `choose_fit`), porzioni fra le righe (`full_portions`, `full_portion`), zoom a pulsanti solo nella continua (`step_zoom`, `follow_fit`), pagine ridisegnate alla nuova scala; `page_mode` / `single_mode` / `fit_scale` stanno in `main.App` |
 | `setlist_view.py` | setlist e modalità dal vivo (mixin `Setlists`) |
 | `file_ops.py` | menu ⋮ di brani e cartelle (mixin `FileOps`): rinomina, sposta, elimina, aggiungi a una setlist |
 | `import_dialog.py` | finestra comune degli import (file o link) |
 | `visual_editor.py` | **editor visuale di una sezione** (`VisualDialog`): lo spartito della sezione, e sotto la palette degli accordi o delle note secondo cosa si tocca; tiene il testo della sezione, annulla/ripristina comuni e *Applica* |
-| `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`, `experimental_badge`) |
-| `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog` |
+| `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`) |
+| `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog`; la sua palette è anche quella dell'accordo sopra una nota; `with_bass`/`bass_accidental` per l'interruttore / Basso |
 | `midi_mapping.py` | finestra di un mapping MIDI (MIDI learn, monitor) |
 | `report_dialog.py` | finestra *Segnala un problema* |
 | `busy.py` | velo "Un momento…" automatico su ogni azione (`Busy`): **mai chiamarlo a mano** |

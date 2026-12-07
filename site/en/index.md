@@ -57,7 +57,7 @@ Repeats, endings, Segno and Coda, D.C. and D.S., references to sections already 
 </div>
 <div markdown="1">
 ### Notes and tablature where needed
-Intros, riffs and heads written in the song, on the same page as the chord symbols; for guitar also as tablature, worked out by the app. Notes can also be entered on the staff or from a MIDI keyboard (experimental).
+Intros, riffs and heads written in the song, on the same page as the chord symbols; for guitar also as tablature, worked out by the app. Notes can also be entered on the staff or from a MIDI keyboard.
 </div>
 <div markdown="1">
 ### Ready for the stage

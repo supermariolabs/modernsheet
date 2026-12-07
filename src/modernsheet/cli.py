@@ -43,14 +43,17 @@ def main(argv=None):
     ap.add_argument("--view", choices=["auto", "lead", "lyrics"], default="auto",
                     help="lead: lead sheet; lyrics: words with the chords above; auto: what the song says ({view})")
     ap.add_argument("--columns", choices=["auto", "1", "2"], default="auto",
-                    help="lyrics view: words in one or two columns; auto: what the song says ({columns})")
+                    help="one or two columns (lyrics view: the words run from one into the other; lead sheet: two pages "
+                         "side by side on the sheet); auto: what the song says ({columns})")
+    ap.add_argument("--orientation", choices=["auto", "portrait", "landscape"], default="auto",
+                    help="the sheet upright or sideways; auto: what the song says ({orientation})")
     ap.add_argument("--font", choices=["hand", "brush", "sans", "engraved", "legible"], default="",
                     help="the theme's font: realbook hand (default) or brush; clean sans (default), engraved or legible")
     ap.add_argument("--chords", choices=["auto", "show", "hide"], default="auto",
                     help="lyrics view: hide the chords (the words alone, for singers); auto: what the song says ({chords})")
     ap.add_argument("--page-fit", choices=PAGE_FITS, default="none",
-                    help="one: shrink everything so that the whole song is on one page; two: landscape sheets with two "
-                         "pages side by side")
+                    help="(before 0.68.1, still read) one: shrink everything so that the whole song is on one page; two: "
+                         "the same as --columns 2 --orientation landscape")
     ap.add_argument("--check", action="store_true", help="only parse and report warnings")
     fmt = ap.add_argument_group(".chs format versions")
     fmt.add_argument("--format-info", action="store_true",
@@ -71,7 +74,8 @@ def main(argv=None):
             out = output_path(args, src, ".pdf")
             render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
                        staff_size=args.staff_size, chord_size=args.chord_size, lyric_size=args.lyric_size,
-                       note_size=args.note_size, page_fit=args.page_fit, view=args.view, columns=args.columns, chords=args.chords, font=args.font,
+                       note_size=args.note_size, page_fit=args.page_fit, view=args.view, columns=args.columns,
+                       orientation=args.orientation, chords=args.chords, font=args.font,
                        paper=args.paper, theme=args.theme, chord_symbols=args.chord_symbols,
                        note_names=args.note_names, label_colors=args.label_colors)
             print(f"{src} -> {out}")

@@ -72,7 +72,7 @@ def test_tab_modes_render():
 
 
 def test_tab_example_has_no_warnings():
-    s = parse((EX / "riff_per_chitarra.chs").read_text(encoding="utf-8"))
+    s = parse((EX / "021_tablatura_per_chitarra.chs").read_text(encoding="utf-8"))
     for mode in ("staff", "both", "tab"):
         layout(s, notation=mode)
     assert s.warnings == []
@@ -135,7 +135,7 @@ def test_tab_follows_staff_size():
     """The tablature grows with the staff (staff_size): line spacing, gap from the staff, row height."""
     from modernsheet import parse
     from modernsheet.layout import Layout
-    song = (EX / "riff_per_chitarra.chs").read_text(encoding="utf-8")
+    song = (EX / "021_tablatura_per_chitarra.chs").read_text(encoding="utf-8")
     small = Layout(parse(song, base_dir=EX), notation="both")
     big = Layout(parse(song, base_dir=EX), notation="both", staff_size=150)
     assert big.TAB_SP == small.TAB_SP * 1.5 and big.TAB_H == small.TAB_H * 1.5 and big.TAB_GAP == small.TAB_GAP * 1.5

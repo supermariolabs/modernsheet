@@ -247,7 +247,7 @@
 <tr>
 <td><code>theme</code>, <code>font</code>, <code>chord_symbols</code>, <code>note_names</code>, <code>page_fit</code></td>
 <td><code>{theme: clean}</code></td>
-<td>Come si mostra il brano: stile (<code>realbook</code>, <code>clean</code>), font dello stile (<code>hand</code> o <code>brush</code> per il Fake Book, <code>sans</code>, <code>engraved</code> o <code>legible</code> per il Clean), sigle (<code>text</code>, <code>jazz</code>), nomi delle note (<code>letters</code>, <code>italian</code>), pagine (<code>none</code>, <code>one</code>, <code>two</code>). Nell'app li scrive <em>Aspetto › Salva nel brano</em>.</td>
+<td>Come si mostra il brano: stile (<code>realbook</code>, <code>clean</code>), font dello stile (<code>hand</code> o <code>brush</code> per il Fake Book, <code>sans</code>, <code>engraved</code> o <code>legible</code> per il Clean), sigle (<code>text</code>, <code>jazz</code>), nomi delle note (<code>letters</code>, <code>italian</code>); <code>page_fit</code> (<code>one</code>, <code>two</code>) delle versioni fino alla 0.68.0 si legge ancora. Nell'app li scrive <em>Aspetto › Salva nel brano</em>.</td>
 </tr>
 <tr>
 <td><code>bar_width</code></td>
@@ -277,7 +277,12 @@
 <tr>
 <td><code>columns</code></td>
 <td><code>{columns: 2}</code></td>
-<td>Vista Testo in due colonne: il testo scorre nella colonna sinistra e poi nella destra</td>
+<td>Due colonne: nella vista Testo il testo scorre nella colonna sinistra e poi nella destra, nello spartito due pagine affiancate sul foglio</td>
+</tr>
+<tr>
+<td><code>orientation</code></td>
+<td><code>{orientation: landscape}</code></td>
+<td>La pagina orizzontale (<code>landscape</code>) o verticale (<code>portrait</code>, predefinita), in entrambe le viste</td>
 </tr>
 <tr>
 <td><code>key_check</code></td>
@@ -1306,8 +1311,8 @@
 <td>le note, come negli accordi (anche minuscole); <strong>l'alterazione si scrive sempre</strong>, anche se è in armatura (in Fa il si bemolle è <code>Bb</code>); <code>Bn</code> = bequadro voluto</td>
 </tr>
 <tr>
-<td><code>1</code> <code>2</code> <code>4</code> <code>8</code> <code>16</code> <code>32</code></td>
-<td>la figura: semibreve, minima, semiminima, croma, semicroma, biscroma; <code>.</code> o <code>..</code> per il punto. <strong>Vale finché non cambia</strong>: <code>G8 Bb D F</code> sono quattro crome (all'inizio del blocco: <code>4</code>)</td>
+<td><code>1</code> <code>2</code> <code>4</code> <code>8</code> <code>16</code> <code>32</code> <code>64</code></td>
+<td>la figura: semibreve, minima, semiminima, croma, semicroma, biscroma, semibiscroma; <code>.</code> o <code>..</code> per il punto. <strong>Vale finché non cambia</strong>: <code>G8 Bb D F</code> sono quattro crome (all'inizio del blocco: <code>4</code>)</td>
 </tr>
 <tr>
 <td>ottava</td>
@@ -1587,8 +1592,9 @@
 {end_of_intro}
 </code></pre>
 <ul>
-<li><code>{musicxml: tema.musicxml | 3-6}</code> usa solo le misure dalla 3 alla 6 (<code>| 5</code>: solo la 5). Il percorso è relativo alla cartella del brano; vanno bene <code>.musicxml</code>, <code>.xml</code> e <code>.mxl</code> (compresso).</li>
-<li>Si legge la <strong>prima parte</strong>, voce 1: note, pause, accordi, punti, legature, travature, terzine e gruppi irregolari, ritornelli, case di volta, sigle (tradotte negli accordi del <code>.chs</code>) e testo. Si ignorano le altre parti e voci, abbellimenti, dinamiche, articolazioni e chiavi diverse da quella di violino.</li>
+<li><code>{musicxml: tema.musicxml | 3-6}</code> usa solo le misure dalla 3 alla 6 (<code>| 5</code>: solo la 5).</li>
+<li>Un file con <strong>più parti</strong> (strumenti): <code>{musicxml: brano.musicxml | part=2}</code> legge la seconda, <code>part="Voce"</code> quella che si chiama così; anche insieme alle misure: <code>| 3-6 part=2</code>. Senza <code>part=</code> si legge la prima e il brano avvisa che ce ne sono altre. Se la parte scelta non ha sigle, vengono da un'altra parte che le ha (vedi l'esempio <em>Due parti</em>). Il percorso è relativo alla cartella del brano; vanno bene <code>.musicxml</code>, <code>.xml</code> e <code>.mxl</code> (compresso).</li>
+<li>Si legge la <strong>parte scelta</strong> (o la prima), voce 1: note, pause, accordi, punti, legature, travature, terzine e gruppi irregolari, ritornelli, case di volta, sigle (tradotte negli accordi del <code>.chs</code>) e testo. Si ignorano le altre voci, abbellimenti, dinamiche, articolazioni e chiavi diverse da quella di violino.</li>
 <li>Ogni misura diventa una battuta del brano, trasposta e impaginata come le altre. Se il metro del file è diverso diventa un cambio di metro; la tonalità resta quella del brano (un'armatura diversa dà un avviso).</li>
 <li>Nell'app i MusicXML citati si vedono in una scheda accanto al brano, in sola lettura. Il pulsante <strong>Converti in note nel brano</strong> li trasforma in un blocco <code>{start_of_notes}</code>, molto più comodo da modificare, e lascia il riferimento come commento.</li>
 </ul>
@@ -1611,7 +1617,7 @@ port               # di nuovo il dispositivo predefinito
 <ul>
 <li>Un comando per riga, <code>#</code> per i commenti. Una riga sbagliata dà un avviso con il suo numero e si salta.</li>
 <li>Il dispositivo si sceglie nell'app in <em>Impostazioni › MIDI</em>; senza dispositivo non si invia nulla. Con più strumenti su porte diverse, nelle impostazioni dai un <strong>nome</strong> a ogni porta («Expander») e nel brano scrivi <code>port Expander</code>: su ogni computer o tablet lo stesso nome può indicare una porta diversa, così il brano funziona ovunque. Il pulsante <strong>MIDI</strong> sopra lo spartito invia di nuovo i messaggi.</li>
-<li>L'esempio <code>comandi_midi</code> nella cartella degli esempi mostra un piano elettrico sulla tastiera e degli archi su un expander.</li>
+<li>L'esempio <em>023 · Comandi MIDI</em> nella cartella degli esempi mostra un piano elettrico sulla tastiera e degli archi su un expander.</li>
 </ul>
 <h2 id="diagnostica">Diagnostica<a class="headerlink" href="#diagnostica">#</a></h2>
 <p>L'app non si ferma mai su un errore: mostra lo spartito con quello che riesce a leggere e, sotto l'editor, gli <strong>avvisi</strong> con il numero di riga (toccandoli si va alla riga). I casi segnalati:</p>
