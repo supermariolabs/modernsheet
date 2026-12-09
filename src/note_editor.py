@@ -68,8 +68,8 @@ def paged_layout(song, width: float, opts: dict, first: int, cur_bar: int):
     return lay, dl, first
 
 
-FIELD_EXTRA = 44                 # room in a field for its ✓ and X, beside the text
-FIELD_ICON = 22                  # the ✓ and the X: small, so the field keeps its dense height and its text centred
+FIELD_EXTRA = 22                 # room in a field for its X, beside the text
+FIELD_ICON = 22                  # the X: small, so the field keeps its dense height and its text centred
 
 
 def field_action(icon: str, tip: str, color, on_click) -> ft.Control:
@@ -80,23 +80,28 @@ def field_action(icon: str, tip: str, color, on_click) -> ft.Control:
 
 
 def text_field(owner, label: str | None, width: float, apply) -> ft.TextField:
-    """A field of the editors (chord, syllable, annotation): the green ✓ at its right applies what is written,
-    as Enter does; the X, shown while it has text, clears it (as the library's search). `owner`: the dialog (do,
-    focus_in/out). Without a label it looks like the palette's buttons (white, their border, corners and height),
-    for a field_group, whose title names it."""
+    """A field of the editors (chord, syllable, annotation): what is typed is applied at once, letter by letter
+    (`owner.live`, one undo step for the field; `owner.do` if it has none); Enter gives the keys back to the sheet;
+    the X, shown while it has text, clears it (as the library's search). `owner`: the dialog (do, focus_in/out).
+    Without a label it looks like the palette's buttons (white, their border, corners and height), for a
+    field_group, whose title names it."""
     plain = dict(height=TOOL_H, filled=True, fill_color=ft.Colors.SURFACE, bgcolor=ft.Colors.SURFACE, border_radius=8,
                  border_width=1, border_color=TOOL_BORDER, focused_border_width=1.5, focused_border_color=SELECT_RING,
                  text_size=14, color=ft.Colors.ON_SURFACE_VARIANT,
                  content_padding=ft.Padding.only(left=12, right=4, top=0, bottom=0)) if label is None else {}
     f = ft.TextField(label=label, dense=True, width=width + FIELD_EXTRA, autocorrect=False, smart_quotes_type=False,
                      smart_dashes_type=False, on_focus=owner.focus_in, on_blur=owner.focus_out, **plain,
-                     on_change=lambda e: None,          # the text typed reaches f.value, for the ✓
                      on_submit=lambda e: owner.do(lambda: apply(e.control.value)))
+
+    def typed(e):
+        value = e.control.value or ""
+        show_clear(f)
+        (getattr(owner, "live", None) or (lambda key, action: owner.do(action)))(id(f), lambda: apply(value))
+    f.on_change = typed
     clear = field_action("x", tr("ed.clear_field"), ft.Colors.BLUE_GREY_500, lambda e: owner.do(lambda: apply("")))
     # suffix_icon, not suffix: Material centres it in the field (a suffix sits on the top of the text line)
     f.suffix_icon = ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-        field_action("check", tr("ed.confirm_field"), ft.Colors.GREEN_600,
-                     lambda e: owner.do(lambda: apply(f.value or ""))), clear, ft.Container(width=6)])
+        clear, ft.Container(width=6)])
     f.suffix_icon_size_constraints = ft.BoxConstraints(min_width=0, min_height=0)
     f.data = clear
     return f
@@ -118,6 +123,27 @@ GLYPHS = {1: "\uE1D2", 2: "\uE1D3", 4: "\uE1D5", 8: "\uE1D7", 16: "\uE1D9", 32: 
           "dot": "\uE1E7", "fermata": "\uE4C0", "repeat_start": "\uE040", "repeat_end": "\uE041",
           "double_bar": "\uE031", "tuplet": "\uE883"}
 TOOL_H = 38
+GROUP_TITLE_H = 14                    # a palette group's title line (fixed, so groups can be lined up)
+GROUP_CHROME = 6 + GROUP_TITLE_H + 6 + 10     # a group's height besides its buttons: padding, title, spacing
+GROUP_GAP = 10                        # between groups
+# the palettes of notes and chords as grids with no gaps (SPEC §2.12c, §8.2), their groups' widths fixed so that
+# their edges line up; Edit, the same in both, on top of the right column:
+#   notes:  Keyboard (PIANO_W)  | Edit (RIGHT_W)               chords:  Keyboard            | Edit
+#                               | Duration (RIGHT_W)                                        | Duration | Quality
+#           More (PIANO_W)      | Rest | the fields                     Symbols | Marks      | the fields
+# narrower than GRID_W the two columns go one above the other; narrower than RIGHT_W the groups flow and wrap
+KEY_W = 40                            # a piano key
+OCT_W = 62                            # 8va ↑ ↓
+BAR_W = 96                            # ‹ Bar, Bar ›
+PIANO_W = 20 + 7 * KEY_W + 6 * 6 + 6 + 40 + 6 + OCT_W
+EDIT_W = 20 + 2 * BAR_W + 7 * 40 + 8 * 6    # ‹ Bar ← → ⌫ Bar › Duplicate |: :| ||
+REST_W = 20 + 3 * 40 + 2 * 6
+RIGHT_W = EDIT_W
+GRID_W = PIANO_W + GROUP_GAP + RIGHT_W
+FIG_W = (RIGHT_W - 20 - 8 * 6) / 9   # the 7 figures and the 2 dots
+MORE_W = (PIANO_W - 20 - 40 - 3 * 6) / 3     # Chord, Tie, Group (and the X)
+# the piano keys: two of them, one above the other, as tall as two groups of one row of buttons (Edit over Duration)
+PIANO_KEY_H = (2 * (GROUP_CHROME + TOOL_H) + GROUP_GAP - GROUP_CHROME - 6) / 2
 SELECT_RING = ft.Colors.BLUE_400      # the border of a field being typed in
 
 
@@ -149,8 +175,9 @@ TOOL_BORDER = ft.Colors.with_opacity(0.18, ft.Colors.ON_SURFACE)
 
 def tool(tip: str, on_click, *, text: str | None = None, icon: str | None = None, glyph: str | None = None,
          label: str | None = None, width: float | None = None, glyph_size: float = 26, glyph_dy: float = 0,
-         bold: bool = False, text_size: float = 14) -> ft.Container:
-    """A palette button: a Lucide icon, a music glyph or a short text, with an optional label after it."""
+         bold: bool = False, text_size: float = 14, icon_after: str | None = None) -> ft.Container:
+    """A palette button: a Lucide icon, a music glyph or a short text, with an optional label after it (and an icon
+    after that: "Bar ›")."""
     parts: list[ft.Control] = []
     if icon:
         parts.append(ic.icon(icon, 18, ft.Colors.ON_SURFACE_VARIANT))
@@ -161,6 +188,8 @@ def tool(tip: str, on_click, *, text: str | None = None, icon: str | None = None
         parts.append(ft.Text(text, size=text_size, color=ft.Colors.ON_SURFACE_VARIANT))     # as the labels
     if label:
         parts.append(ft.Text(label, size=13, color=ft.Colors.ON_SURFACE_VARIANT))
+    if icon_after:
+        parts.append(ic.icon(icon_after, 18, ft.Colors.ON_SURFACE_VARIANT))
     return ft.Container(
         content=ft.Row(parts, spacing=6, tight=True, alignment=ft.MainAxisAlignment.CENTER,
                        vertical_alignment=ft.CrossAxisAlignment.CENTER),
@@ -178,8 +207,16 @@ def tool_group(title: str, controls: list[ft.Control]) -> ft.Container:
         bgcolor=ft.Colors.with_opacity(0.045, ft.Colors.ON_SURFACE), border_radius=12,
         padding=ft.Padding.only(left=10, right=10, top=6, bottom=10),
         content=ft.Column(tight=True, spacing=6, controls=[
-            ft.Text(title.upper(), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_500),
+            ft.Container(height=GROUP_TITLE_H, content=ft.Text(
+                title.upper(), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_500)),
             ft.Row(wrap=True, spacing=6, run_spacing=6, controls=controls)]))
+
+
+def double_dot(b: ft.Container) -> ft.Container:
+    """The ".." button: the dot glyph of a "." button, twice, side by side."""
+    b.content.controls = [music_glyph(GLYPHS["dot"], 26, TOOL_H - 2, 9) for _ in range(2)]
+    b.content.spacing = 0
+    return b
 
 
 def action_look(action: str) -> tuple[str, dict]:
@@ -191,10 +228,8 @@ def action_look(action: str) -> tuple[str, dict]:
     return {
         "rest": (tr("ned.k_rest"), dict(glyph=GLYPHS["rest"], width=40, glyph_dy=-6)),
         "bar_rest": (tr("ned.k_bar_rest"), dict(glyph=GLYPHS["bar_rest"], width=40, glyph_dy=-4)),
+        "space": (tr("ned.k_space"), dict(text="_", text_size=18, width=40)),
         "chord": (tr("ned.k_chord"), dict(icon="rows-3", label=tr("ned.chord_mode"))),
-        "sharp": (tr("ned.k_sharp"), dict(glyph=GLYPHS["sharp"], width=40, glyph_dy=-6)),
-        "flat": (tr("ned.k_flat"), dict(glyph=GLYPHS["flat"], width=40, glyph_dy=-6)),
-        "natural": (tr("ned.k_natural"), dict(glyph=GLYPHS["natural"], width=40, glyph_dy=-6)),
         "up": (tr("ned.k_up"), dict(icon="arrow-up", width=40)),
         "down": (tr("ned.k_down"), dict(icon="arrow-down", width=40)),
         "oct_up": (tr("ned.k_oct_up"), dict(icon="chevrons-up", label="8va")),
@@ -202,11 +237,16 @@ def action_look(action: str) -> tuple[str, dict]:
         "left": (tr("ned.k_left"), dict(icon="arrow-left", width=40)),
         "right": (tr("ned.k_right"), dict(icon="arrow-right", width=40)),
         "delete": (tr("ned.k_delete"), dict(icon="delete", width=40)),
-        "add_bar": (tr("ned.k_add_bar"), dict(icon="plus", label=tr("ned.bar"))),
-        "del_bar": (tr("ned.del_bar_tip"), dict(icon="minus", label=tr("ned.bar"))),
+        "bar_before": (tr("ned.k_bar_before"), dict(icon="chevron-left", label=tr("ned.bar"))),
+        "add_bar": (tr("ned.k_add_bar"), dict(label=tr("ned.bar"), icon_after="chevron-right")),
+        "dup_bar": (tr("ced.copy_bar_tip"), dict(icon="copy-plus", width=40)),
+        "repeat_start": (tr("ced.repeat_start"), dict(text="|:", bold=True, width=40)),
+        "repeat_end": (tr("ced.repeat_end"), dict(text=":|", bold=True, width=40)),
+        "double_bar": (tr("ced.double_bar"), dict(glyph=GLYPHS["double_bar"], width=40)),
         "undo": (tr("ned.k_undo"), dict(icon="undo-2", width=40)),
         "redo": (tr("ned.k_redo"), dict(icon="redo-2", width=40)),
         "dot": (tr("ned.k_dot"), dict(glyph=GLYPHS["dot"], width=40, glyph_dy=-10)),
+        "dots2": (tr("ned.k_dots2"), dict(glyph=GLYPHS["dot"], width=40, glyph_dy=-10)),
         "tie": (tr("ned.k_tie"), dict(text="⌒", text_size=18, label=tr("ned.tie"))),
         "group": (tr("ned.k_group"), dict(text="⌈3⌉", bold=True, label=tr("ned.group"))),
         "ungroup": (tr("ned.k_ungroup"), dict(icon="x", width=40)),
@@ -227,8 +267,78 @@ def palette_layout(groups: list[ft.Control], fields: ft.Control | None) -> ft.Co
     """The palette's groups of buttons, then (on their own; in the visual editor of a section they are common
     to its palettes and live there) the fields."""
     return ft.Column(tight=True, spacing=10, controls=[
-        ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START, controls=groups),
+        ft.Row(wrap=True, spacing=GROUP_GAP, run_spacing=GROUP_GAP, vertical_alignment=ft.CrossAxisAlignment.START,
+               controls=groups),
         *([fields] if fields is not None else [])])
+
+
+def piano_stack(handler, buttons: dict[int, ft.Control], w: float = KEY_W) -> ft.Control:
+    """An octave of the palette's buttons laid out as a piano's keys (SPEC §2.12c, §8.2): the seven white ones in a
+    row and the five black ones, grey, above them between their two white keys; each shows its key on the computer's
+    keyboard (ne.PIANO_KEYS). `handler(pc)` gives a key's on_click; `buttons` gets the keys by pitch class."""
+    gap, keys = 6, []
+    letters = {pc: k for k, pc in ne.PIANO_KEYS.items()}
+    white = [pc for pc in range(12) if pc not in (1, 3, 6, 8, 10)]
+    for pc in range(12):
+        b = tool("", handler(pc), text=letters[pc], width=w, bold=True)
+        b.height = PIANO_KEY_H
+        if pc in white:
+            b.left, b.top = white.index(pc) * (w + gap), PIANO_KEY_H + gap
+        else:
+            b.left, b.top = (white.index(pc - 1) + 1) * (w + gap) - gap / 2 - w / 2, 0
+            b.bgcolor = ft.Colors.SURFACE_CONTAINER_HIGHEST     # grey, in the light and the dark theme
+        buttons[pc] = b
+        keys.append(b)
+    keys.sort(key=lambda b: b.top, reverse=True)          # the black keys drawn last, over the white ones' gaps
+    return ft.Stack(keys, width=7 * w + 6 * gap, height=2 * PIANO_KEY_H + gap)
+
+
+def edit_tools(on: dict) -> dict[str, ft.Control]:
+    """The Edit group's buttons, the same in the notes' and the chords' palettes (SPEC §2.12c, §8.2), in order:
+    ‹ Bar, ←, →, ⌫, Bar ›, Duplicate, |:, :|, ||. `on`: each one's on_click, by action (midi_map's names)."""
+    looks = {"bar_before": dict(icon="chevron-left", label=tr("ned.bar"), width=BAR_W),
+             "left": dict(icon="arrow-left", width=40), "right": dict(icon="arrow-right", width=40),
+             "delete": dict(icon="delete", width=40),
+             "add_bar": dict(label=tr("ned.bar"), icon_after="chevron-right", width=BAR_W),
+             "dup_bar": dict(icon="copy-plus", width=40), "repeat_start": dict(text="|:", bold=True, width=40),
+             "repeat_end": dict(text=":|", bold=True, width=40),
+             "double_bar": dict(glyph=GLYPHS["double_bar"], width=40)}
+    tips = {"bar_before": "ned.k_bar_before", "left": "ned.k_left", "right": "ned.k_right", "delete": "ned.k_delete",
+            "add_bar": "ned.k_add_bar", "dup_bar": "ced.copy_bar_tip", "repeat_start": "ced.repeat_start",
+            "repeat_end": "ced.repeat_end", "double_bar": "ced.double_bar"}
+    return {a: tool(tr(tips[a]), on[a], **look) for a, look in looks.items()}
+
+
+def fields_slot(width: float, own: list[ft.TextField] | None, help_text: str) -> ft.Row:
+    """The place of the fields in a palette grid: its own labelled fields (a dialog alone), sharing the width with the
+    help icon; empty in the visual editor of a section, which puts its fields there (VisualDialog.show_palettes)."""
+    if own is None:
+        return ft.Row(spacing=10, width=width, vertical_alignment=ft.CrossAxisAlignment.START)
+    for f in own:
+        f.width = (width - 18 - 10 * len(own)) / len(own)
+    return ft.Row(spacing=10, width=width, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+        *own, ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400, tooltip=help_text)])
+
+
+def palette_grid(width: float, piano: ft.Control, right: list[ft.Control], left_bottom: ft.Control,
+                 right_bottom: ft.Control) -> ft.Control:
+    """A palette as a grid: the Keyboard beside the `right` column (Edit, then Duration…), the bottom row under them;
+    narrower than GRID_W, all in one column."""
+    if width < GRID_W:
+        return ft.Column(spacing=GROUP_GAP, tight=True, controls=[piano, *right, left_bottom, right_bottom])
+    return ft.Column(spacing=GROUP_GAP, tight=True, controls=[
+        ft.Row(spacing=GROUP_GAP, vertical_alignment=ft.CrossAxisAlignment.START,
+               controls=[piano, ft.Column(spacing=GROUP_GAP, tight=True, controls=right)]),
+        ft.Row(spacing=GROUP_GAP, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[left_bottom, right_bottom])])
+
+
+def piano_column(*buttons: ft.Control, width: float | None = None) -> ft.Control:
+    """A column of buttons beside the piano keys, as tall as them (↑ ↓, 8va ↑ ↓, ♯/♭ and Bass)."""
+    for b in buttons:
+        b.height = PIANO_KEY_H
+        if width:
+            b.width = width
+    return ft.Column(spacing=6, controls=list(buttons))
 
 
 def tuplet_name(n: int) -> str:
@@ -306,7 +416,7 @@ class NoteDialog:
         self.changed = False
         self.fut: asyncio.Future | None = None
         self.hits: list[tuple] = []
-        self.width = max(320, min(980, (page.width or 900) - 120))
+        self.width = max(320, min(1100, (page.width or 900) - 120))     # 1100: the piano beside Edit + Duration
         self.sheet = cv.Canvas(width=self.width, height=120)
         self.overlay = cv.Canvas(width=self.width, height=120)
         self.sheet_box = ft.Container(
@@ -323,6 +433,7 @@ class NoteDialog:
         self.chord = text_field(self, tr("ned.chord"), 150, lambda v: self.ed.set_chord(v))
         self.lyric = text_field(self, tr("ned.lyric"), 150, lambda v: self.ed.set_lyric(v))
         self.fig_buttons: dict[int, ft.Control] = {}
+        self.piano_buttons: dict[int, ft.Container] = {}     # the piano palette's keys, by pitch class
         self.action_buttons: dict[str, ft.Control] = {"undo": self.undo_btn, "redo": self.redo_btn}
         self.base_tips: dict[str, str] = {"undo": tr("ned.k_undo"), "redo": tr("ned.k_redo")}
         self.legend = ft.Row(tight=True, spacing=6, visible=False, vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -363,9 +474,26 @@ class NoteDialog:
         self.sheet_box.height = h + 2
         self.draw_overlay()
 
+    def piano_keys(self, w: float) -> ft.Control:
+        """The piano palette (SPEC §2.12c): piano_stack, its keys writing notes; their tooltips follow the key
+        (label_piano)."""
+        ed = Live(self)
+        return piano_stack(lambda pc: (lambda e: self.do(lambda: ed.piano(pc))), self.piano_buttons, w)
+
+    def label_piano(self):
+        """The piano keys show their key on the computer's keyboard (Z, S, X…); the tooltip names the note they write
+        in the block's key (C# or Db, ed.piano_name)."""
+        letters = {pc: k for k, pc in ne.PIANO_KEYS.items()}
+        for pc, b in self.piano_buttons.items():
+            s, a = self.ed.piano_name(pc)
+            name = note_name(s, self.names) + {1: "♯", -1: "♭"}.get(a, "")
+            b.content.controls[-1].value = letters[pc]
+            b.tooltip = tr("ned.k_piano", n=name, k=letters[pc])
+
     def draw_overlay(self):
         """Over the drawn sheet (self.hits, bars numbered as the block's measures): the current note, the caret,
         bars that do not fill their time signature; then the status line and the fields."""
+        self.label_piano()
         block = self.ed.block
         shapes = []
         bars = {b: (x, y, w, hh) for kind, b, _, x, y, w, hh in self.hits if kind == "bar"}
@@ -450,6 +578,9 @@ class NoteDialog:
         for f, btn in self.fig_buttons.items():
             on = (ev.fig if ev and not ev.bar_rest else self.ed.fig) == f
             btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else ft.Colors.SURFACE
+        dots = ev.dots if ev and not ev.bar_rest else self.ed.dots
+        for n, btn in getattr(self, "dot_buttons", {}).items():
+            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if dots == n else ft.Colors.SURFACE
 
     def turn(self, step: int):
         """Previous / next page of the sheet: the cursor goes to the start of its first bar."""
@@ -572,13 +703,14 @@ class NoteDialog:
         ed = Live(self)
         acts = {f"fig{f}": (lambda f=f: ed.duration(f)) for f, _ in FIGS}
         acts.update({
-            "rest": ed.rest, "bar_rest": lambda: ed.rest(bar=True), "chord": ed.toggle_chord,
-            "sharp": lambda: ed.accidental(1), "flat": lambda: ed.accidental(-1), "natural": lambda: ed.accidental(0),
-            "up": lambda: ed.step(1), "down": lambda: ed.step(-1), "oct_up": lambda: ed.step(7),
+            "rest": ed.rest, "bar_rest": lambda: ed.rest(bar=True), "space": ed.space, "chord": ed.toggle_chord,
+
+            "up": lambda: ed.semitone(1), "down": lambda: ed.semitone(-1), "oct_up": lambda: ed.step(7),
             "oct_down": lambda: ed.step(-7), "left": self.host.go_left if self.host else ed.left,
             "right": self.host.go_right if self.host else ed.right, "delete": ed.backspace,
-            "add_bar": ed.add_bar, "del_bar": ed.delete_bar, "undo": self.undo_action, "redo": self.redo_action,
-            "dot": ed.dot, "tie": ed.toggle_tie, "group": self.toggle_group, "ungroup": ed.ungroup})
+            "add_bar": ed.add_bar, "bar_before": ed.add_bar_before, "dup_bar": ed.duplicate_bar,
+            "repeat_start": ed.repeat_start, "repeat_end": ed.repeat_end, "double_bar": ed.double_bar, "undo": self.undo_action, "redo": self.redo_action,
+            "dot": lambda: ed.set_dots(1), "dots2": lambda: ed.set_dots(2), "tie": ed.toggle_tie, "group": self.toggle_group, "ungroup": ed.ungroup})
         return acts
 
     def do(self, action):
@@ -626,20 +758,22 @@ class NoteDialog:
         acts = {
             "Arrow Left": ed.left, "Arrow Right": ed.right, "Home": ed.home, "End": ed.end,
             "Page Up": lambda: self.turn(-1), "Page Down": lambda: self.turn(1),
-            "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar,
-            "Arrow Up": lambda: ed.step(7 if e.shift else 1), "Arrow Down": lambda: ed.step(-7 if e.shift else -1),
+            "Backspace": ed.backspace, "Delete": ed.delete, "Enter": ed.add_bar_before if e.shift else ed.add_bar,
             ".": ed.dot, "Period": ed.dot, "L": ed.toggle_tie,
-            "+": lambda: ed.accidental(1), "=": lambda: ed.accidental(1), "#": lambda: ed.accidental(1),
-            "-": lambda: ed.accidental(-1), "Minus": lambda: ed.accidental(-1),
-            "0": lambda: ed.accidental(0), "N": lambda: ed.accidental(0),
             "R": lambda: ed.rest(bar=e.shift), "T": self.toggle_group,
             "K": ed.toggle_chord,
         }
-        if up in "ABCDEFG" and len(up) == 1:
-            self.do(lambda: ed.add_head(up) if e.shift else ed.note(up))
+        # ⇧↑ ⇧↓ move the note a step, ⇧⌥↑ ⇧⌥↓ an octave; ↑ ↓ alone choose above or below (the chord, the syllable:
+        # VisualDialog.key) and are not the note's
+        if up in ("Arrow Up", "Arrow Down") and e.shift:
+            sign = 1 if up == "Arrow Up" else -1         # a semitone; with ⌥ an octave
+            self.do(lambda: ed.step(7 * sign) if e.alt else ed.semitone(sign))
             return True
-        if up == "3" and e.shift:                 # # on many keyboards
-            self.do(lambda: ed.accidental(1))
+        # the piano palette's keys (ne.PIANO_KEYS): Z X C V B N M white, S D G H J black; ⇧ adds on the chosen
+        # note's stem. Their notes have their accidentals (a natural against the key is written), so there are no
+        # ♯ ♭ ♮ keys or buttons
+        if len(up) == 1 and up in ne.PIANO_KEYS:
+            self.do(lambda: ed.piano(ne.PIANO_KEYS[up], add=e.shift))
             return True
         if up in DIGIT_FIG:
             self.do(lambda: ed.duration(DIGIT_FIG[up]))
@@ -653,53 +787,70 @@ class NoteDialog:
     def palette(self) -> ft.Control:
         ed = Live(self)
         do = lambda action: (lambda e: self.do(action))           # noqa: E731
-        wide = 48 if self.names == "italian" else 40
-        notes = [tool(tr("ned.k_note", k=n), do(lambda n=n: ed.note(n)), text=note_name(n, self.names), width=wide,
-                      bold=True) for n in "CDEFGAB"]
+        wide = KEY_W                   # the keys show their letter on the keyboard, whatever the note names
         reg = self.register
         rests = [reg("rest", tool(tr("ned.k_rest"), do(lambda: ed.rest()), glyph=GLYPHS["rest"], width=40, glyph_dy=-6)),
                  reg("bar_rest", tool(tr("ned.k_bar_rest"), do(lambda: ed.rest(bar=True)), glyph=GLYPHS["bar_rest"],
-                                      width=40, glyph_dy=-4))]
+                                      width=40, glyph_dy=-4)),
+                 # `_`: a placeholder (new bars are made of them; notes written over take their place)
+                 reg("space", tool(tr("ned.k_space"), do(ed.space), text="_", text_size=18, width=40))]
         figs = []
         for f, k in FIGS:
-            b = tool(tr("ned.k_fig", k=k), do(lambda f=f: ed.duration(f)), glyph=GLYPHS[f], width=40, glyph_dy=-12)
+            b = tool(tr("ned.k_fig", k=k), do(lambda f=f: ed.duration(f)), glyph=GLYPHS[f], width=FIG_W, glyph_dy=-12)
             self.fig_buttons[f] = reg(f"fig{f}", b)
             figs.append(b)
         self.group_btn = reg("group", tool(tr("ned.k_group"), lambda e: self.do(self.toggle_group), text="⌈3⌉", bold=True,
-                              label=tr("ned.group")))
+                              label=tr("ned.group"), width=MORE_W))
         # always there (the palette never moves): a red X on a note of a group, grey and disabled elsewhere
         self.ungroup_btn = reg("ungroup", tool(tr("ned.k_ungroup"), do(ed.ungroup), icon="x", width=40))
-        self.chord_btn = reg("chord", tool(tr("ned.k_chord"), do(ed.toggle_chord), icon="rows-3", label=tr("ned.chord_mode")))
-        # Duration last: "Ungroup" appears and disappears there, so nothing after it moves
-        groups = [
-            # Edit first, where the chord-on-note palette of the visual editor has it too
-            tool_group(tr("ned.g_edit"), [
-                # hosted: ← → walk all the section's bars, chords and notes (VisualDialog.go_left / go_right)
-                reg("left", tool(tr("ned.k_left"), (lambda e: self.host.do(self.host.go_left)) if self.host
-                                 else do(ed.left), icon="arrow-left", width=40)),
-                reg("right", tool(tr("ned.k_right"), (lambda e: self.host.do(self.host.go_right)) if self.host
-                                  else do(ed.right), icon="arrow-right", width=40)),
-                reg("delete", tool(tr("ned.k_delete"), do(ed.backspace), icon="delete", width=40)),
-                reg("add_bar", tool(tr("ned.k_add_bar"), do(ed.add_bar), icon="plus", label=tr("ned.bar"))),
-                reg("del_bar", tool(tr("ned.del_bar_tip"), do(ed.delete_bar), icon="minus", label=tr("ned.bar")))]),
-            tool_group(tr("ned.g_insert"), notes + rests + [self.chord_btn]),
-            tool_group(tr("ned.g_pitch"), [
-                reg("sharp", tool(tr("ned.k_sharp"), do(lambda: ed.accidental(1)), glyph=GLYPHS["sharp"], width=40, glyph_dy=-6)),
-                reg("flat", tool(tr("ned.k_flat"), do(lambda: ed.accidental(-1)), glyph=GLYPHS["flat"], width=40, glyph_dy=-6)),
-                reg("natural", tool(tr("ned.k_natural"), do(lambda: ed.accidental(0)), glyph=GLYPHS["natural"], width=40, glyph_dy=-6)),
-                reg("up", tool(tr("ned.k_up"), do(lambda: ed.step(1)), icon="arrow-up", width=40)),
-                reg("down", tool(tr("ned.k_down"), do(lambda: ed.step(-1)), icon="arrow-down", width=40)),
-                reg("oct_up", tool(tr("ned.k_oct_up"), do(lambda: ed.step(7)), icon="chevrons-up", label="8va")),
-                reg("oct_down", tool(tr("ned.k_oct_down"), do(lambda: ed.step(-7)), icon="chevrons-down", label="8va"))]),
-            tool_group(tr("ned.g_duration"), figs + [
-                reg("dot", tool(tr("ned.k_dot"), do(ed.dot), glyph=GLYPHS["dot"], width=40, glyph_dy=-10)),
-                reg("tie", tool(tr("ned.k_tie"), do(ed.toggle_tie), text="⌒", text_size=18, label=tr("ned.tie"))),
-                self.group_btn, self.ungroup_btn]),
-        ]
-        fields = ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
-            self.chord, self.lyric,
-            ft.Text(tr("ned.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, expand=True)])
-        return palette_layout(groups, fields if self.host is None else None)
+        self.chord_btn = reg("chord", tool(tr("ned.k_chord"), do(ed.toggle_chord), icon="rows-3", label=tr("ned.chord_mode"),
+                                           width=MORE_W))
+        # beside the piano keys, as tall as them: ↑ ↓ (a semitone) and, narrow, 8va ↑ ↓ (an octave)
+        steps = [reg("up", tool(tr("ned.k_up"), do(lambda: ed.semitone(1)), icon="arrow-up", width=40)),
+                 reg("down", tool(tr("ned.k_down"), do(lambda: ed.semitone(-1)), icon="arrow-down", width=40))]
+        octaves = [reg("oct_up", tool(tr("ned.k_oct_up"), do(lambda: ed.step(7)), icon="chevrons-up", label="8va",
+                                      width=OCT_W)),
+                   reg("oct_down", tool(tr("ned.k_oct_down"), do(lambda: ed.step(-7)), icon="chevrons-down", label="8va",
+                                        width=OCT_W))]
+        for b in steps + octaves:
+            b.height = PIANO_KEY_H
+        for b in octaves:
+            b.content.spacing = 2
+        # hosted: ← → walk all the section's bars, chords and notes (VisualDialog.go_left / go_right)
+        edit_buttons = edit_tools({
+            "bar_before": do(ed.add_bar_before), "add_bar": do(ed.add_bar), "delete": do(ed.backspace),
+            "left": (lambda e: self.host.do(self.host.go_left)) if self.host else do(ed.left),
+            "right": (lambda e: self.host.do(self.host.go_right)) if self.host else do(ed.right),
+            "dup_bar": do(ed.duplicate_bar), "repeat_start": do(ed.repeat_start), "repeat_end": do(ed.repeat_end),
+            "double_bar": do(ed.double_bar)})
+        edit = tool_group(tr("ned.g_edit"), [reg(a, b) for a, b in edit_buttons.items()])
+        self.dot_buttons = {1: reg("dot", tool(tr("ned.k_dot"), do(lambda: ed.set_dots(1)), glyph=GLYPHS["dot"],
+                                               width=FIG_W, glyph_dy=-10)),
+                            2: reg("dots2", double_dot(tool(tr("ned.k_dots2"), do(lambda: ed.set_dots(2)),
+                                                            glyph=GLYPHS["dot"], width=FIG_W, glyph_dy=-10)))}
+        duration = tool_group(tr("ned.g_duration"), figs + list(self.dot_buttons.values()))
+        # what was left out of Duration, in a group of its own for now (its name is still to be decided)
+        more = tool_group(tr("ned.g_more"), [
+            self.chord_btn,
+            reg("tie", tool(tr("ned.k_tie"), do(ed.toggle_tie), text="⌒", text_size=18, label=tr("ned.tie"),
+                            width=MORE_W)),
+            self.group_btn, self.ungroup_btn])
+        piano = tool_group(tr("ned.g_piano"), [self.piano_keys(wide), piano_column(*steps), piano_column(*octaves)])
+        rest = tool_group(tr("ned.g_rest"), rests)
+        # the fields: the chord and syllable of the chosen note here; in the visual editor of a section its own
+        # (VisualDialog.show_palettes puts them in this slot while the notes' palette is shown)
+        self.fields_slot = None
+        own_fields = ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
+            self.chord, self.lyric, ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400, tooltip=tr("ned.fields_help"))])
+        if self.width < RIGHT_W:               # very narrow: the groups flow and wrap
+            groups = [piano, edit, duration, rest, more]
+            return palette_layout(groups, own_fields if self.host is None else None)
+        for g, w in ((piano, PIANO_W), (edit, EDIT_W), (rest, REST_W), (duration, RIGHT_W), (more, PIANO_W)):
+            g.width = w
+        self.fields_slot = fields_slot(RIGHT_W - REST_W - GROUP_GAP, None if self.host else [self.chord, self.lyric],
+                                       tr("ned.fields_help"))
+        return palette_layout([palette_grid(self.width, piano, [edit, duration], more,
+                                            ft.Row(spacing=GROUP_GAP, controls=[rest, self.fields_slot]))], None)
 
     async def run(self) -> str | None:
         self.loop = asyncio.get_running_loop()

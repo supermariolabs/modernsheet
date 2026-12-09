@@ -47,7 +47,7 @@ from modernsheet.flet_view import FLET_FONTS, page_shapes
 from modernsheet.fonts import registry
 from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
-from modernsheet.settings import SIZE_KEYS, SIZE_RANGE, Settings, env
+from modernsheet.settings import EDITOR_SIZE_RANGE, SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
 from note_editor import NoteDialog
 from visual_editor import VisualDialog, notes_blocks
@@ -117,7 +117,8 @@ DESKTOP = (ft.PagePlatform.MACOS, ft.PagePlatform.WINDOWS, ft.PagePlatform.LINUX
 # forced line height (strut), no extra letter spacing, the same wrapping width. The constants below
 # are measured values that make the two coincide; change them together or the colours drift.
 CODE_FONT = "ChsMono"                         # DejaVu Sans Mono, bundled: identical metrics everywhere
-CODE_SIZE = 13
+CODE_SIZE = 13                                # the editor's text by default; App.set_code_size changes code_size
+code_size = CODE_SIZE
 CODE_LINE = 1.4                               # line height, in font sizes
 CODE_ADVANCE = 0.602                          # DejaVu Sans Mono advance width, in em
 CODE_PAD = 12
@@ -157,7 +158,7 @@ POPUP_W = 330
 
 def code_style(color: str | None = EDITOR_FG, **kw) -> ft.TextStyle:
     # letter_spacing=0: the Material theme adds 0.5 to text fields, which would break the overlay
-    return ft.TextStyle(font_family=CODE_FONT, size=CODE_SIZE, height=CODE_LINE, letter_spacing=0,
+    return ft.TextStyle(font_family=CODE_FONT, size=code_size, height=CODE_LINE, letter_spacing=0,
                         color=color, **kw)
 
 
@@ -457,6 +458,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     async def load(self):
         raw = await self.prefs.get(PREF_SETTINGS) or await self.prefs.get(PREF_LEGACY_SETTINGS)
         self.settings = Settings.from_json(raw)
+        self.set_code_size(self.settings.editor_size, save=False)
         if not self.settings.library_root:
             self.settings.library_root = await self.prefs.get(PREF_ROOT)      # older versions
         self.opts = self.settings.layout_options()
@@ -2217,7 +2219,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.highlight = ft.Text(spans=[], style=code_style())
         self.editor = ft.TextField(
             multiline=True, min_lines=1, max_lines=None, text_style=code_style(ft.Colors.TRANSPARENT),
-            strut_style=ft.StrutStyle(font_family=CODE_FONT, size=CODE_SIZE, height=CODE_LINE,
+            strut_style=ft.StrutStyle(font_family=CODE_FONT, size=code_size, height=CODE_LINE,
                                       force_strut_height=True),
             border=ft.InputBorder.NONE, content_padding=ft.Padding.all(CODE_PAD), left=0, right=0, top=0,
             cursor_color="#FFCC00", cursor_width=CURSOR_W, selection_color=ft.Colors.with_opacity(0.35, "#5C8DFF"),
@@ -2304,13 +2306,22 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         # the key found from the chords (keyfind.check), at the right of the bar: what was found, and where it
         # disagrees with the {key} written (a tap goes to that line). Worked out when the editor shows, and after edits
         self.key_info = ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, visible=False)
+        # the source's text size: − A + (kept in the settings, set_code_size)
+        self.code_size_text = ft.Text(str(code_size), size=12, color="#AEB6C6", width=20, text_align=ft.TextAlign.CENTER)
+        code_size_box = ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ic.button("minus", tr("ed.code_smaller"), lambda e: self.set_code_size(code_size - 1), "#AEB6C6", size=16),
+            ft.Container(ic.icon("type", 16, "#AEB6C6"), tooltip=tr("ed.code_size")),
+            self.code_size_text,
+            ic.button("plus", tr("ed.code_bigger"), lambda e: self.set_code_size(code_size + 1), "#AEB6C6", size=16)])
         self._key_text: str | None = None
         self.wiz_bar = ft.Container(
             bgcolor="#23252C", padding=ft.Padding.symmetric(horizontal=8, vertical=5),
             border=ft.Border.only(bottom=ft.BorderSide(1, "#3A3F4B")),
-            content=ft.Row(spacing=8, scroll=ft.ScrollMode.AUTO, vertical_alignment=ft.CrossAxisAlignment.CENTER,
-                           controls=[self.insert_menu, self.chords_btn, self.notes_btn,
-                                     ft.Container(expand=True), self.key_info]))
+            # the buttons and the key scroll on a narrow editor; the text size stays at the right end, apart
+            content=ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ft.Row(expand=True, spacing=8, scroll=ft.ScrollMode.AUTO, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                       controls=[self.insert_menu, self.chords_btn, self.notes_btn, self.key_info]),
+                ft.Container(width=1, height=22, bgcolor="#3A3F4B"), code_size_box]))
         self.editor_panel = ft.Container(
             expand=1, bgcolor=EDITOR_BG,
             content=ft.Column(expand=True, spacing=0, controls=[
@@ -2788,6 +2799,26 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             self.show_library()
 
     # ---- source editor: highlighting and directive completion
+    def set_code_size(self, size: int, save: bool = True):
+        """The source editor's text size (− A + over it): the field, its coloured copy and the line numbers together,
+        kept in the settings."""
+        global code_size
+        code_size = max(EDITOR_SIZE_RANGE[0], min(EDITOR_SIZE_RANGE[1], size))
+        self.settings.editor_size = code_size
+        if save:
+            self.run(self.save_settings())
+        if not hasattr(self, "editor"):              # before the editor is built: its styles will read code_size
+            return
+        self.code_size_text.value = str(code_size)
+        self.editor.text_style = code_style(ft.Colors.TRANSPARENT)
+        self.editor.strut_style = ft.StrutStyle(font_family=CODE_FONT, size=code_size, height=CODE_LINE,
+                                                force_strut_height=True)
+        self.highlight.style = code_style()
+        self.numbers.style = code_style(NUMBER_COLOR)
+        self._numbers_key = None
+        self.paint_source()
+        self.page.update()
+
     def paint_source(self):
         """Coloured copy of the source under the (transparent) text field."""
         text = self.editor.value or ""
@@ -2805,7 +2836,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     def code_columns(self) -> int:
         """Characters in a row of the source editor, as the text field wraps them."""
         width = self.editor_width() - self.gutter.width - 2 * CODE_PAD - CURSOR_W - 1
-        return int(width // (CODE_SIZE * CODE_ADVANCE)) - 1
+        return int(width // (code_size * CODE_ADVANCE)) - 1
 
     def paint_numbers(self, caret_line: int | None = None) -> bool:
         """The line numbers beside the source; True if they changed."""
@@ -2813,7 +2844,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if caret_line is None:
             caret_line = (self._numbers_key or (0, 0, 0, 0))[3]
         lines = text.count("\n") + 1
-        self.gutter.width = max(GUTTER_MIN, (len(str(lines)) + 1) * CODE_SIZE * CODE_ADVANCE + 10)
+        self.gutter.width = max(GUTTER_MIN, (len(str(lines)) + 1) * code_size * CODE_ADVANCE + 10)
         columns = self.code_columns()
         key = (hash(text), columns, lines, caret_line)
         if key == self._numbers_key:
@@ -2912,8 +2943,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.ac_popup.visible = True
         self.draw_completions()
         row, col = self.caret_row_col(caret)
-        line_h = CODE_SIZE * CODE_LINE
-        cw = CODE_SIZE * CODE_ADVANCE
+        line_h = code_size * CODE_LINE
+        cw = code_size * CODE_ADVANCE
         self.ac_popup.top = CODE_PAD + (row + 1) * line_h + 2
         self.ac_popup.left = max(4, min(CODE_PAD + col * cw - 16, self.editor_width() - self.gutter.width - POPUP_W - 4))
         self.ac_list.height = min(len(items), POPUP_ROWS) * POPUP_ROW_H
@@ -3647,7 +3678,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     async def reveal_line(self, offset: int):
         """Scroll the source so that the row of `offset` is in view, a third of the way down."""
         row = self.caret_row_col(offset)[0]
-        y = CODE_PAD + row * CODE_SIZE * CODE_LINE
+        y = CODE_PAD + row * code_size * CODE_LINE
         await asyncio.sleep(0.05)                    # after the field's own reaction to the focus
         await self.code_view.scroll_to(offset=max(0.0, y - (self.page.height or 800) / 3), duration=250)
 

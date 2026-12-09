@@ -611,6 +611,7 @@ class Layout:
              ("32nd", "up"): "", ("32nd", "down"): "",
              ("64th", "up"): "", ("64th", "down"): ""}
     LEVELS = {"eighth": 1, "16th": 2, "32nd": 3, "64th": 4}     # flags, or beams, of a short note
+    SHOW_PLACEHOLDERS = False   # `_` notes: nothing on the sheet; the note editors (FragmentLayout) show a grey mark
     NOTATION_ABOVE = 26     # extra room above the staff in rows with notation (chord symbols)
     NOTATION_BELOW = 22     # extra room below the staff (lyrics, low notes)
     TAB_SP = 6.0            # guitar tablature: space between its six lines
@@ -1072,6 +1073,11 @@ class Layout:
                 else:
                     ys = s["ys"]
                     self.hit("note", b, k, x - 2, min(min(ys) - sp, bottom), x + hw + 2, max(max(ys) + sp, top))
+                if n.placeholder:                       # `_`: nothing printed; a grey mark in the editors
+                    if self.SHOW_PLACEHOLDERS:
+                        c.setFillColorRGB(0.72, 0.75, 0.80)
+                        c.roundRect(x - 0.5, bottom + 1.5 * sp, hw + 1, sp, 0.3 * sp, stroke=0, fill=1)
+                    continue
                 if n.step is None:
                     # a whole-bar rest is centred in the bar (in any time signature, as printed music
                     # does), hanging from the 4th line; other rests sit in their column
@@ -1293,7 +1299,7 @@ class Layout:
             n = s["n"]
             cx = s["x"] + hw / 2
             if n.step is None:
-                if rhythm:
+                if rhythm and not n.placeholder:
                     if n.measure_rest and ax is not None:
                         self.nglyph((ax + right) / 2 - 5, tab_top - 2 * sp, self.REST_GLYPHS["whole"])
                     else:
@@ -1952,6 +1958,8 @@ class FragmentLayout(Layout):
     `rows=(first, count)`: draw only those rows (the editors' pages); the others are drawn on a scratch
     surface, so ties, endings and carried chords stay right, and take no room. After run(): `row_count`
     (rows of the whole piece) and `bar_rows` (index in song.bars → row)."""
+
+    SHOW_PLACEHOLDERS = True
 
     def __init__(self, song: Song, width: float = 560, rows: tuple[int, int] | None = None, **opts):
         opts.setdefault("style", Style(margin=14))

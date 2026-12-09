@@ -47,6 +47,8 @@ TOKEN_RE = re.compile(
 NOTE_RE = re.compile(r"(?P<step>[A-Ga-g])(?P<acc>##|bb|#|b|n)?(?P<oct>[',]+|@-?\d)?"
                      r"(?P<slash>/)?(?P<fig>64|32|16|1|2|4|8)?(?P<dots>\.{0,2})(?P<tie>-)?(?:~(?P<string>[1-9]))?")
 REST_RE = re.compile(r"[Rr](?:(?P<star>\*)|(?P<fig>64|32|16|1|2|4|8)?(?P<dots>\.{0,2}))")
+# `_`: a placeholder, as long as a rest of that figure, printed as nothing (SPEC §2.12b)
+PLACE_RE = re.compile(r"_(?P<fig>64|32|16|1|2|4|8)?(?P<dots>\.{0,2})")
 
 
 def tokenize(line: str) -> list[str]:
@@ -156,6 +158,13 @@ class NoteReader:
     def read(self, tok: str, start: Fraction, bar_beats: Fraction) -> tuple[list[Note], Fraction] | None:
         """Notes for one token starting at `start` (quarters from the bar start) and their duration;
         None (with a warning) if the token is not a note, a rest or a stacked chord."""
+        m = PLACE_RE.fullmatch(tok)
+        if m:
+            d, typ, dots = self.duration(m.group("fig"), m.group("dots"), tok)
+            n = Note(None, start=float(start), dur=float(d), type=typ, dots=dots, placeholder=True)
+            self.tie([n], False, tok)
+            self.in_tuplet([n])
+            return [n], d
         m = REST_RE.fullmatch(tok)
         if m:
             if m.group("star"):
@@ -198,7 +207,7 @@ class NoteReader:
             return notes, d
         m = NOTE_RE.fullmatch(tok)
         if not m:
-            self.warn(f"unrecognised note '{tok}' (e.g. G, Bb8, F#4., C@5/2, R4, R*)")
+            self.warn(f"unrecognised note '{tok}' (e.g. G, Bb8, F#4., C@5/2, R4, R*, _4)")
             return None
         octv = m.group("oct") or ""
         if octv.startswith("@") and m.group("fig") and not m.group("slash"):
@@ -252,10 +261,10 @@ class NoteReader:
 
 # ---------------------------------------------------------------- lyrics
 def assign_lyrics(bars: list[list[Note]], text: str, warn) -> None:
-    """A `w:` line: one syllable per note (rests, tied continuations and stacked heads skipped);
+    """A `w:` line: one syllable per note or placeholder (rests, tied continuations and stacked heads skipped);
     `_` skips a note, `|` jumps to the next bar, a syllable ending in `-` continues the word."""
-    slots: list[list[Note]] = [[n for n in notes if n.step is not None and not n.tie_stop and not n.chord]
-                               for notes in bars]
+    slots: list[list[Note]] = [[n for n in notes if (n.step is not None or n.placeholder) and not n.tie_stop
+                                and not n.chord] for notes in bars]
     b, i = 0, 0
     extra = 0
     for word in text.split():
@@ -363,7 +372,10 @@ def to_notes_text(measures: list[dict], key: str = "C", per_row: int = 4, rows: 
                 fig = TYPE_FIGURE.get(n.type, 4)
                 dur = "" if (fig, n.dots) == fig_dots else str(fig) + "." * n.dots
                 fig_dots = (fig, n.dots)
-                if n.step is None:
+                if n.placeholder:
+                    parts.append("_" + dur)
+                    syl.append(n.lyric or "_")
+                elif n.step is None:
                     parts.append("R" + dur)
                 else:
                     heads = [n] + [x for x in ms["notes"] if x.chord and abs(x.start - n.start) < 1e-6]

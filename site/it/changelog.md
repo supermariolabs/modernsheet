@@ -12,6 +12,25 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.75.1 — 9 dicembre 2026 {#v0.75.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.75.1) · app per macOS, Windows, Linux e Android
+
+- **Tastiera di pianoforte nell'editor visuale**: note e accordi si scrivono con un'ottava di pianoforte, nella palette
+  o dalla tastiera del computer (Z X C V B N M i tasti bianchi, S D G H J i neri). Le note hanno già la loro
+  alterazione (il bequadro contro l'armatura compare da solo) e ↑ ↓ le spostano di un semitono. Sugli accordi un tasto
+  dà la radice o, con *Basso* acceso, il basso; ♯/♭ scrive la radice con l'altro nome e ↑ ↓ trasportano l'accordo.
+- **Palette riordinate**: note e accordi hanno la stessa struttura, una griglia senza buchi con la Tastiera a sinistra,
+  *Modifica* uguale nelle due (‹ Battuta, ← → ⌫, Battuta ›, Duplica, `|:` `:|` `||`, ora anche sulle note) e i campi
+  sempre nello stesso posto. Nuovi il doppio punto e il gruppo *Pausa* con pausa, pausa di battuta e segnaposto.
+- **Segnaposto `_`** nelle note: tiene il tempo senza stampare nulla, una battuta nuova ne è piena (uno per movimento)
+  e le note scritte ne prendono il posto; può avere sillaba, accordo e annotazione ([formato](/it/formato/)).
+- **Editor più immediato**: i campi di sillaba, accordo e annotazione valgono mentre scrivi (resta solo la X per
+  cancellarli); ↑ ↓ passano tra sillaba, nota e accordo; un gruppo irregolare scritto in una battuta nuova la lascia
+  della sua durata.
+- **Dimensione del testo dell'editor**: pulsanti − e + a destra nella barra sopra il sorgente.
+- **Pannello Aspetto**: il testo dei pulsanti è centrato.
+
 ## 0.72.4 — 9 dicembre 2026 {#v0.72.4}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.72.4) · app per macOS, Windows, Linux e Android

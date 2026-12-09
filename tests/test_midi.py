@@ -245,7 +245,7 @@ def test_decoder_events():
 
 def test_midi_mapping_model():
     from modernsheet import midi_map as mm
-    assert len(mm.ACTIONS) == len(set(mm.ACTIONS)) == 28 and "chord" in mm.ACTIONS and "fig8" in mm.ACTIONS
+    assert len(mm.ACTIONS) == len(set(mm.ACTIONS)) == 31 and "dots2" in mm.ACTIONS and "space" in mm.ACTIONS and "chord" in mm.ACTIONS and "fig8" in mm.ACTIONS
     m = mm.assign({}, "fig8", "note 36 ch10")
     m = mm.assign(m, "chord", "cc 20=127 ch1")
     m = mm.assign(m, "fig4", "note 36 ch10")        # an event used again moves to the new action
@@ -350,7 +350,7 @@ def test_mapped_arrows_and_undo_work_on_the_chords_too():
     from modernsheet.midi_in import Event
     from visual_editor import VisualDialog
 
-    assert [g for g, _ in midi_map.GROUPS] == ["edit", "insert", "pitch", "duration"]
+    assert [g for g, _ in midi_map.GROUPS] == ["piano", "edit", "duration", "rest", "more"]
 
     class Page:
         width, overlay = 1100, []

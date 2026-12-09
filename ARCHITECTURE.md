@@ -265,8 +265,8 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | `file_ops.py` | menu ⋮ di brani e cartelle (mixin `FileOps`): rinomina, sposta, elimina, aggiungi a una setlist |
 | `import_dialog.py` | finestre degli import: file o link (`ImportDialog`), parti di un MusicXML (`PartsDialog`) |
 | `visual_editor.py` | **editor visuale di una sezione** (`VisualDialog`): lo spartito della sezione, e sotto la palette degli accordi o delle note secondo cosa si tocca; tiene il testo della sezione, annulla/ripristina comuni e *Applica* |
-| `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`) |
-| `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog`; la sua palette è anche quella dell'accordo sopra una nota; `with_bass`/`bass_accidental` per l'interruttore / Basso |
+| `note_editor.py` | pannello delle note (`NoteDialog`: palette, MIDI, disegno del cursore; da solo, editor di un blocco fuori da una sezione) e pezzi condivisi (`Live`, palette, `Pager`, `paged_layout`; le palette come griglie: `piano_stack` la Tastiera, `edit_tools` il gruppo Modifica comune, `palette_grid`, `fields_slot`) |
+| `chord_editor.py` | pannello degli accordi (`ChordDialog`), ospitato da `VisualDialog`; la sua palette è anche quella dell'accordo sopra una nota; `with_bass`/`bass_accidental` per l'interruttore Basso; `piano_root`, `transpose_name`, `enharmonic` per la Tastiera, ↑ ↓ e ♯/♭ |
 | `midi_mapping.py` | finestra di un mapping MIDI (MIDI learn, monitor) |
 | `midi_turn.py` | cambio pagina da MIDI (mixin `MidiTurn`): un ascolto sul dispositivo scelto (`Settings.turn_input`), eventi *Indietro* / *Avanti* imparati in *Impostazioni › MIDI* (`turn_events`, `learn_turn`, `assign_turn`, `turn_action`) che chiamano `turn_page` come le frecce; chiuso mentre è aperto un editor con la sua tastiera (`close_turn_input` / `open_turn_input`) |
 | `report_dialog.py` | finestra *Segnala un problema* |

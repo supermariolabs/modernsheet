@@ -11,7 +11,7 @@ import flet as ft
 from modernsheet import midi_in, midi_map, midi_out
 from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr
-from note_editor import SELECT, TOOL_BORDER, action_look, editor_actions, event_text, tool, tool_group
+from note_editor import SELECT, TOOL_BORDER, action_look, double_dot, editor_actions, event_text, tool, tool_group
 
 LEARN = "#E67E22"                 # the button waiting for a MIDI event
 MON_BG, MON_FG, MON_DIM, MON_ACCENT = "#2B2F36", "#ECEFF4", "#9AA3B2", "#7FB8FF"   # the MIDI monitor
@@ -151,6 +151,8 @@ class MappingDialog:
     def cell(self, action: str) -> ft.Control:
         tip, look = action_look(action)
         button = tool(tr("map.learn_tip", what=tip), lambda e, a=action: self.learn(a), **look)
+        if action == "dots2":
+            button = double_dot(button)
         label = ft.Text("", size=11, text_align=ft.TextAlign.CENTER, no_wrap=True, weight=ft.FontWeight.W_600)
         channel = ft.Text("", size=10, text_align=ft.TextAlign.CENTER, no_wrap=True, color=ft.Colors.BLUE_GREY_500)
         # every cell is the same size: the event on two lines under the button, the X in the corner

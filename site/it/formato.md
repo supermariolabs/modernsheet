@@ -294,6 +294,7 @@ Le parti con le note (intro, riff, temi) si scrivono **direttamente nel brano**,
 | ottava | ogni nota va alla più vicina alla precedente (entro una quarta); `'` la alza di un'ottava, `,` la abbassa (`''` due). La prima nota del blocco va vicino al si centrale del rigo |
 | `C@5` | ottava fissa: do centrale = `C4`; le note dopo tornano relative da lì. Dopo `@N` la durata va dopo una barra: `C@5/2` |
 | `R4` `R8.` `R*` | pausa; `R*` = pausa di battuta intera, in qualunque metro |
+| `_4` `_2.` `_` | segnaposto: tiene il tempo come una pausa ma sullo spartito non si vede; può avere sopra un accordo o un'annotazione e sotto una sillaba |
 | `F2- F4` | legatura di valore (anche alla battuta dopo e oltre l'a capo) |
 | `3(F8 E D)` | terzina; in generale `N:M( … )` = N note nel tempo di M (`5:4(C16 D E F G)`) |
 | `<C E G>2` | più note sullo stesso gambo, la durata dopo `>` |

@@ -10,13 +10,15 @@ from __future__ import annotations
 
 import re
 
-# the actions of the note editor's palette, in its groups and their order (Edit first), except the notes (A-G):
+# the actions of the note editor's palette, in its groups and their order, except the piano keys:
 # ids used in the mappings
 GROUPS: list[tuple[str, list[str]]] = [
-    ("edit", ["left", "right", "delete", "add_bar", "del_bar", "undo", "redo"]),
-    ("insert", ["rest", "bar_rest", "chord"]),
-    ("pitch", ["sharp", "flat", "natural", "up", "down", "oct_up", "oct_down"]),
-    ("duration", ["fig1", "fig2", "fig4", "fig8", "fig16", "fig32", "fig64", "dot", "tie", "group", "ungroup"]),
+    ("piano", ["up", "down", "oct_up", "oct_down"]),          # beside the piano keys (those are not mapped)
+    ("edit", ["bar_before", "left", "right", "delete", "add_bar", "dup_bar", "repeat_start", "repeat_end", "double_bar",
+              "undo", "redo"]),
+    ("duration", ["fig1", "fig2", "fig4", "fig8", "fig16", "fig32", "fig64", "dot", "dots2"]),
+    ("rest", ["rest", "bar_rest", "space"]),
+    ("more", ["chord", "tie", "group", "ungroup"]),   # temporary: its name is still to be chosen
 ]
 ACTIONS = [a for _, ids in GROUPS for a in ids]
 # what a mapping still does while the visual editor is on the chords (SPEC §2.12c): move through the section's bars

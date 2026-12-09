@@ -506,3 +506,160 @@ def test_musicxml_export_chords_and_cli(tmp_path):
     assert cli.main([str(song), "--musicxml", "-t", "2"]) == 0
     text = (tmp_path / "s.musicxml").read_text(encoding="utf-8")
     assert "<root-step>D</root-step>" in text and "<fifths>2</fifths>" in text and "<notehead>slash</notehead>" in text
+
+
+def test_placeholders_keep_time_and_print_nothing(tmp_path):
+    """`_` (SPEC §2.12b): as long as a rest of its figure, a chord, an annotation and a syllable on it, nothing drawn
+    on the sheet (a grey mark only in the note editors), a rest not printed in MusicXML, and back."""
+    from modernsheet.layout import FragmentLayout, Layout
+    from modernsheet.musicxml_out import to_musicxml
+    from modernsheet import musicxml_in
+    body = '| [F]F4 G A Bb | [C7]_4 ["rit."]_ _2 | [F]_2. C4 | _1 |\nw: la la la la | lu _ li | _ ta | fine'
+    song = notes_song(body)
+    assert song.warnings == []
+    bars = [b.notation.notes for b in song.bars]
+    assert [(n.placeholder, n.dur) for n in bars[1]] == [(True, 1.0), (True, 1.0), (True, 2.0)]
+    assert [n.lyric for n in bars[1]] == ["lu", "", "li"] and bars[3][0].lyric == "fine"
+    assert [e.chord for e in song.bars[1].events if e.chord] == ["C7"]
+    assert notes_mod.to_notes_text([dict(notes=b, harmonies=[]) for b in bars], "F").splitlines()[1] == \
+        "| F G A Bb | _ _ _2 | _2. C4 | _1 |"
+
+    def marks(dl):                               # the grey marks of the placeholders
+        return sum(1 for p in dl.pages for op in p if op[0] == "rect" and op[6] and
+                   tuple(round(v, 2) for v in op[6][:3]) == (0.72, 0.75, 0.8))
+    assert marks(Layout(song).run()) == 0 and marks(FragmentLayout(song, width=560).run()) == 5
+    xml = to_musicxml(song, "t")
+    assert xml.count('print-object="no"') == 5
+    root = musicxml_in.read_root(xml.encode(), "p.musicxml")
+    ps = musicxml_in.parts(root)
+    c = musicxml_in.chord_part(ps)
+    chs = musicxml_in.to_chs(root, c, musicxml_in.default_notes(ps, c), "T").chs
+    assert "_ _ _2 |" in chs and "| _1 ||" in chs and "lu _ li | _ ta | fine" in chs
+
+
+def test_note_editor_placeholders():
+    """The note editor (SPEC §2.12c): a new bar is one placeholder per beat; what is written over them takes their
+    place, the rest stays aligned to the beats, and they follow a note's length when it changes."""
+    ed = _edit("| C4 D E F |", key="C")
+    ed.end()
+    ed.add_bar()
+    assert _text(ed) == ["| C D E F | _ _ _ _ |"]
+    ed.duration(2)
+    ed.note("G")
+    assert _text(ed) == ["| C D E F | G2 _4 _ |"]
+    ed.duration(8)                               # shorter: placeholders after it, on the beats
+    assert _text(ed) == ["| C D E F | G8 _ _4 _ _ |"]
+    ed.note("A")
+    ed.dot()
+    assert _text(ed) == ["| C D E F | G8 A8. _16 _8 _4 _ |"] and ed.block.fill(1) == 0
+    ed.set_lyric("la")
+    ed.rest()                                    # a rest takes the place of a placeholder too
+    assert _text(ed)[0] == "| C D E F | G8 A8. R _4 _ |"       # R8. (the duration in force) over _16 _8
+    ed.right()
+    ed.set_chord("D7")
+    ed.set_lyric("yeah")                         # a placeholder holds a chord and a syllable
+    ed.left()
+    ed.fig, ed.dots = 4, 0
+    ed.note("B")                                 # written over it: the chord and the syllable pass to the note
+    assert ed.block.measures[1].events[3].chord == "D7" and ed.block.measures[1].events[3].lyric == "yeah"
+    assert parse("{key: C}\n{start_of_verse}\n" + ed.block.write() + "{end_of_verse}\n").warnings == []
+    ed.right()
+    ed.set_chord("G7")                           # a placeholder with its own chord is not taken by a longer note
+    ed.left()
+    ed.duration(2)
+    assert ed.block.measures[1].events[4].chord == "G7" and ed.block.fill(1) == 1
+    six = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "C", 6, 8))
+    assert [ln for ln in six.block.write().splitlines() if ln.startswith("|")] == ["| _4. _ |"]
+    two = _edit("| C1 |", key="C", num=2, den=2)
+    two.end()
+    two.add_bar()
+    two.space()                                  # the _ button: a placeholder with the current duration
+    assert _text(two) == ["| C1 | _4 _ _2 |"]          # a quarter over the first half: a quarter left
+
+
+def test_note_editor_piano():
+    """The piano palette (SPEC §2.12c): a key writes its pitch in the octave nearest to the note before (middle C's at
+    first), spelt in the key (flats in F, sharps in D); ⇧ adds it on the chosen note's stem, above its top note."""
+    ed = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "F", 4, 4))
+    for pc in (0, 4, 7, 10):                     # C E G Bb, from middle C
+        ed.piano(pc)
+    assert _text(ed) == ["| C, E G Bb |"]
+    assert ed.block.measures[0].events[0].heads == [("C", 0, 4)]
+    assert [ed.piano_name(pc) for pc in (1, 3, 6, 8, 10)] == [("D", -1), ("E", -1), ("G", -1), ("A", -1), ("B", -1)]
+    ed.left()                                    # the G chosen
+    ed.piano(2, add=True)                        # D above it, on its stem
+    assert ed.block.measures[0].events[2].heads == [("G", 0, 4), ("D", 0, 5)]
+    sharp = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "D", 4, 4))
+    assert [sharp.piano_name(pc) for pc in (1, 6)] == [("C", 1), ("F", 1)]
+    sharp.piano(11)                              # the first note: in middle C's octave, B4
+    sharp.piano(0)                               # C after B4: the nearest is C5
+    assert [e.heads[0] for e in sharp.block.measures[0].events[:2]] == [("B", 0, 4), ("C", 0, 5)]
+    in_g = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "G", 4, 4))
+    in_g.piano(5)                                # F against the key's F#: a natural, written
+    assert in_g.block.measures[0].events[0].heads == [("F", 0, 4)] and "Fn" in in_g.block.write()
+    assert set(ne.PIANO_KEYS) == set("ZSXDCVGBHNJM") and sorted(ne.PIANO_KEYS.values()) == list(range(12))
+
+
+def test_note_editor_bars_before_and_after():
+    """‹ Bar and Bar › (SPEC §2.12c): a bar of placeholders before or after the cursor's bar, the cursor at its
+    start; ⌫ at the start of a bar with nothing written in it takes the bar away."""
+    ed = _edit("| C4 D E F |", key="C")
+    ed.add_bar_before()
+    assert _text(ed) == ["| _ _ _ _ | C D E F |"] and (ed.cur.bar, ed.cur.index) == (0, 0)
+    ed.cur = ne.Cursor(1, 4)
+    ed.add_bar()
+    assert _text(ed) == ["| _ _ _ _ | C D E F | _ _ _ _ |"] and (ed.cur.bar, ed.cur.index) == (2, 0)
+    ed.backspace()                               # nothing written in it: the bar goes
+    assert _text(ed) == ["| _ _ _ _ | C D E F |"] and ed.cur.bar == 1
+    ed.cur = ne.Cursor(1, 0)
+    ed.backspace()                               # a bar with notes: only the cursor moves back
+    assert len(ed.block.measures) == 2 and ed.cur.bar == 0
+
+
+def test_note_editor_dot_buttons():
+    """"." and ".." (SPEC §2.12c): one or two dots on the chosen note, the same button again takes them away; the
+    placeholders after it make room or fill the bar again."""
+    ed = _edit("| C4 D E F |", key="C")
+    ed.cur = ne.Cursor(0, 1)                     # on the C
+    ed.set_dots(2)
+    assert _text(ed) == ["| C4.. D8 E4 F |"] or _text(ed)[0].startswith("| C4..")
+    ed.set_dots(1)
+    assert ed.block.measures[0].events[0].dots == 1
+    ed.set_dots(1)
+    assert ed.block.measures[0].events[0].dots == 0
+
+
+def test_note_editor_semitones():
+    """↑ ↓ and ⇧↑ ⇧↓ (SPEC §2.12c): the chosen note moves a semitone, spelt in the key (in F: B → Bb → A; in G:
+    F → F# → G); building a chord, only its last note moves."""
+    ed = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "F", 4, 4))
+    ed.piano(11)                                 # B natural, in F (the note just written is the chosen one)
+    ed.semitone(-1)
+    assert ed.block.measures[0].events[0].heads == [("B", -1, 4)]
+    ed.semitone(-1)
+    assert ed.block.measures[0].events[0].heads == [("A", 0, 4)]
+    g = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "G", 4, 4))
+    g.piano(5)
+    g.semitone(1)
+    assert g.block.measures[0].events[0].heads == [("F", 1, 4)]
+    g.semitone(1)
+    assert g.block.measures[0].events[0].heads == [("G", 0, 4)]
+    g.semitone(5)                                # across the octave: C5
+    assert g.block.measures[0].events[0].heads == [("C", 0, 5)]
+
+
+def test_note_editor_group_over_placeholders():
+    """Group on in a new bar (SPEC §2.12c): its notes take the placeholders' place as any note; made into a group,
+    what it saves goes back to placeholders, and ungrouping takes it again: the bar keeps its length."""
+    ed = ne.Editor(ne.Block.read("{start_of_notes}\n{end_of_notes}", "C", 4, 4))
+    ed.duration(8)
+    ed.toggle_group()
+    for pc in (0, 2, 4):
+        ed.piano(pc)
+    assert ed.toggle_group() == 3
+    assert _text(ed) == ["| 3(C,8 D E) _ _ _4 _ |"] and ed.block.fill(0) == 0
+    ed.piano(5)
+    ed.left()
+    ed.left()
+    assert ed.ungroup()
+    assert _text(ed) == ["| C,8 D E F _4 _ |"] and ed.block.fill(0) == 0

@@ -294,6 +294,7 @@ Parts with notes (intros, riffs, heads) are written **right in the song**, in a 
 | octave | each note goes to the one nearest the previous note (within a fourth); `'` raises it an octave, `,` lowers it (`''` two). The block's first note goes near the staff's middle B |
 | `C@5` | fixed octave: middle C = `C4`; the following notes are relative again from there. After `@N` the duration goes after a slash: `C@5/2` |
 | `R4` `R8.` `R*` | rest; `R*` = whole-bar rest, in any time signature |
+| `_4` `_2.` `_` | placeholder: keeps the time like a rest but is not shown on the sheet; it can have a chord or an annotation above and a syllable below |
 | `F2- F4` | tie (also into the next bar and across a line break) |
 | `3(F8 E D)` | triplet; in general `N:M( … )` = N notes in the time of M (`5:4(C16 D E F G)`) |
 | `<C E G>2` | several notes on one stem, the duration after `>` |

@@ -18,6 +18,7 @@ LAYOUT_KEYS = ("theme", "font", "bar_width", "row_spacing", "notation", "chord_s
                "staff_size", "chord_size", "lyric_size", "note_size")
 SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # percentages of the theme's sizes
 SIZE_RANGE = (60, 180)
+EDITOR_SIZE_RANGE = (10, 24)               # the source editor's text, in points (13 by default)
 CHOICES = {
     "theme": ("realbook", "clean"),
     "font": ("", "hand", "brush", "sans", "engraved", "legible"),    # "": the theme's own (fonts.THEME_FONTS)
@@ -55,6 +56,7 @@ class Settings:
     page_turn: str = "scroll"           # full screen: "scroll" continuous (scrolled, zoom), "single" by page (turned)
     full_fit: str = "page"              # full screen: the whole page on the screen, or as wide as the screen
     library_view: str = "cards"         # library screen: cards or list
+    editor_size: int = 13               # the source editor's text, points (EDITOR_SIZE_RANGE): − A + over the editor
     sort_by: str = "title"
     sort_desc: bool = False
     show_examples: bool = True          # the built-in "Examples" folder in the library
@@ -115,9 +117,10 @@ class Settings:
                 if isinstance(v, dict):
                     s.midi_aliases = {k.strip(): p for k, p in v.items()
                                       if isinstance(k, str) and k.strip() and isinstance(p, str)}
-            elif f.name in SIZE_KEYS:
+            elif f.name in SIZE_KEYS or f.name == "editor_size":
+                lo, hi = EDITOR_SIZE_RANGE if f.name == "editor_size" else SIZE_RANGE
                 if isinstance(v, int) and not isinstance(v, bool):
-                    setattr(s, f.name, max(SIZE_RANGE[0], min(SIZE_RANGE[1], v)))
+                    setattr(s, f.name, max(lo, min(hi, v)))
             elif f.type in (bool, "bool"):
                 if isinstance(v, bool):
                     setattr(s, f.name, v)

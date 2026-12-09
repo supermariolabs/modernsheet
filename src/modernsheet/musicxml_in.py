@@ -129,7 +129,9 @@ def _extras(part) -> list[Extra]:
         if mode:
             minor = mode.lower() == "minor"
             ex.minor = minor
-        ex.real = any(_real(n) for n in m.findall("note"))
+        # notes, or placeholders (rests not printed, `_`): the bar belongs to a notes block
+        ex.real = any(_real(n) or (n.find("rest") is not None and n.get("print-object") == "no"
+                                   and _text(n, "voice", "1") == "1") for n in m.findall("note"))
         for d in m.findall("direction"):
             for dt in d.findall("direction-type"):
                 for el in dt:

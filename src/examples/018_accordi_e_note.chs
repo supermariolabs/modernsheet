@@ -4,6 +4,8 @@
 #   poi di nuovo sigle; nel Riff una scaletta in biscrome (32) e semibiscrome (64). Nell'app, Modifica visuale
 #   apre la sezione intera: toccando un accordo di una riga si modificano gli accordi, toccando una nota le note,
 #   toccando un accordo sopra le note l'accordo di quella nota.
+#   _ = segnaposto: tiene il tempo come una pausa ma non si vede, e può avere sopra un accordo (qui D7/F#) e sotto
+#   una sillaba; l'editor visuale riempie così le battute nuove, un _ per movimento, e le note scritte ne prendono il posto.
 {format: v2}
 {title: 018 · Accordi e note}
 {subtitle: sigle e melodia nella stessa sezione}
@@ -16,7 +18,7 @@
 {start_of_verse: Strofa}
 | [G] | [Em7] | [Cmaj7] | [D7] |
 {start_of_notes}
-| [G "tema"]G4 B D B | [Em7]G4 E G B | [Cmaj7]A4 G E G | [D7]F#2 ["rit."]A2 |
+| [G "tema"]G4 B D B | [Em7]G4 E G B | [Cmaj7]A4 G E G | [D7]F#2 ["rit."]A4 [D7/F#]_4 |
 w: so- le sul ma- | re che va e | ri- tor- na sul | ma- re
 {end_of_notes}
 | [G] | [Em7] | [Am7] [D7] | [G] |

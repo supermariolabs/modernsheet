@@ -582,10 +582,14 @@ class Editor:
                 rb.items.insert(k, Item("text", text=it.text.strip()))
 
     def backspace(self) -> None:
+        """⌫: the chord before the cursor; at the start of a bar with no chords (as a new one), the bar itself,
+        as in the note editor; else the cursor goes back."""
         if self.cur.index > 0:
             i = self.cur.index - 1
             self.change(lambda rb: self.remove(rb, i))
             self.cur.index = i
+        elif (rb := self.rbar()) is not None and not rb.chords and len(self.sec.bars) > 1:
+            self.delete_bar()
         else:
             self.left()
 
@@ -611,6 +615,18 @@ class Editor:
             row.bars.insert(j + 1, new)
         self.change(go)
         self.cur = Cursor(min(self.cur.bar + 1, len(self.sec.bars) - 1), 0)
+
+    def add_bar_before(self) -> None:
+        """A new empty bar before the cursor's, in the same row, with the cursor in it. The bar line before the
+        cursor's bar stays before the new one: a repeat starting there starts with the new bar (an empty bar cannot
+        come just before a |:, SPEC §2.6)."""
+        def go(rb: RBar):
+            row, j = self.row_of()
+            if j == 0 and not row.opener:
+                row.opener = "|"                   # an empty first bar needs its bar line, or it is not read back
+            row.bars.insert(j, RBar([], "|"))
+        self.change(go)
+        self.cur = Cursor(self.cur.bar, 0)
 
     def delete_bar(self) -> None:
         """Remove the cursor's bar (its bar line goes to the bar before, if it was a special one)."""

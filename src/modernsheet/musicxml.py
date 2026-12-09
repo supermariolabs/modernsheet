@@ -41,6 +41,7 @@ class Note:
     beams: dict = field(default_factory=dict)   # {1: 'begin'|'continue'|'end'|'forward hook'|'backward hook', 2: ...}
     lyric: str = ""
     measure_rest: bool = False
+    placeholder: bool = False   # `_` (SPEC §2.12b): a rest that is not printed, shown only in the note editors
     tuplet: tuple | None = None   # (actual, normal), e.g. (3, 2) for a triplet
     tuplet_start: bool = False
     tuplet_stop: bool = False
@@ -214,6 +215,7 @@ def _read_part(part) -> list[dict]:
                     n.octave = int(_text(el, "pitch/octave", "4"))
                 else:
                     n.measure_rest = rest.get("measure") == "yes"
+                    n.placeholder = el.get("print-object") == "no" and not n.measure_rest   # read back as `_`
                 n.type = _text(el, "type") or ("whole" if n.measure_rest else "quarter")
                 n.dots = len(el.findall("dot"))
                 for tie in el.findall("tie"):

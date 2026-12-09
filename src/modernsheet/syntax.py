@@ -22,7 +22,7 @@ _NOTES_RE = re.compile(                # a row of bars inside {start_of_notes} â
     r"|(?P<chord>\[[^\]\n]*\]?)"
     r"|(?P<bar>\|:|:\|(?:\s*x\d+)?|\|\||\||\d+(?::\d+)?\(|\)|-|~[1-9])"
     r"|(?P<brace>[<>])"
-    r"|(?P<rest>[Rr]\*?)"
+    r"|(?P<rest>[Rr]\*?|_)"                # a rest, or a placeholder `_` (coloured as a rest)
     r"|(?P<note>[A-Ga-g](?:##|bb|#|b|n)?(?:[',]+|@-?\d*)?)"
     r"|(?P<duration>/?(?:64|32|16|[1248])\.{0,2}|/|\.+)"
     r"|(?P<text>\s+|.)"

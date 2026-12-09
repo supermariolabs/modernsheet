@@ -58,7 +58,9 @@ class Choice:
         self.buttons = {}
         for s in self._segments:
             b = tool(s.tooltip or s.text, lambda e, v=s.value: self.pick(v), text=s.text, text_size=13)
-            b.height = BTN_H
+            # lower than the palette's: no vertical padding, the label centred in the height (with it, it sat low)
+            b.height, b.padding = BTN_H, ft.Padding.symmetric(horizontal=10)
+            b.content.height = BTN_H - 2                     # inside the border: its row centres the label
             self.buttons[s.value] = b
         self.control.controls = list(self.buttons.values())
         self.selected = self._selected or [self._segments[0].value]

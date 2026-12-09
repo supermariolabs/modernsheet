@@ -12,6 +12,7 @@ import flet as ft
 import flet.canvas as cv
 
 from modernsheet import chords_edit as ce
+from modernsheet import notes_edit as ne
 from modernsheet import report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
@@ -19,8 +20,13 @@ from modernsheet.fonts import registry
 from modernsheet.i18n import tr
 from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
-from note_editor import (GLYPHS, PAGE_ROWS, SCALE, Live, Pager, editor_actions, paged_layout,
+from note_editor import (EDIT_W, GLYPHS, GROUP_GAP, OCT_W, PAGE_ROWS, PIANO_W, RIGHT_W, SCALE, Live, Pager,
+                         edit_tools, editor_actions, music_glyph, fields_slot, paged_layout, palette_grid, piano_column, piano_stack,
                          TOOL_BORDER, TOOL_H, palette_layout, show_clear, text_field, tool, tool_group)
+
+QUAL_W = 170                     # the Quality group (its menu, 150)
+CHORD_DUR_W = RIGHT_W - GROUP_GAP - QUAL_W    # Duration beside it, under Edit
+AUTO_W = 58                      # its Auto button
 
 SELECT = "#1E6FD9"
 # the quality menu of the chord palette: (what is written in the .chs, what the menu shows; None → a translated word)
@@ -51,6 +57,61 @@ def with_bass(name: str, letter: str | None) -> str:
     return root + quality + ("/" + letter if letter else "") if root else name
 
 
+def sharp_flat(b: ft.Container) -> ft.Container:
+    """The ♯/♭ button: the music font's sharp and flat with a slash between them."""
+    b.content.controls = [music_glyph(GLYPHS["sharp"], 22, TOOL_H - 2, 14),
+                          ft.Text("/", size=16, color=ft.Colors.ON_SURFACE_VARIANT),
+                          music_glyph(GLYPHS["flat"], 22, TOOL_H - 2, 14)]
+    b.content.spacing = 2
+    return b
+
+
+def pretty_root(root: str, names: str = "letters") -> str:
+    """A root for the eye: Db → D♭ (Re♭ with the Italian names)."""
+    return note_name(root[0], names) + {"#": "♯", "b": "♭"}.get(root[1:], "")
+
+
+def key_sig(key: str) -> dict[str, int]:
+    """The alteration of every step in a key (as a block of notes has it)."""
+    return ne.Block(measures=[], rows=[], key=key or "C").sig()
+
+
+def piano_root(pc: int, key: str) -> str:
+    """The name a piano key (pitch class, 0 = C) gives a chord's root or bass in a key (SPEC §8.2): as the notes'
+    piano keys spell it (C# or Db as the key wants)."""
+    s, a, _ = ne.spell(60 + pc, key_sig(key))
+    return s + {1: "#", -1: "b"}.get(a, "")
+
+
+def root_pc(root: str) -> int:
+    return (ne.NATURAL[root[0]] + {"#": 1, "b": -1}.get(root[1:], 0)) % 12
+
+
+def transpose_name(name: str, n: int, key: str) -> str:
+    """The chord n semitones up (down if negative): its root and bass, spelt in the key (C7 + 1 → Db7 in F); a name
+    that is not a chord stays as it is."""
+    root, quality, bass = split_name(name)
+    if not root:
+        return name
+    new = piano_root(root_pc(root) + n, key) + quality
+    return new + ("/" + piano_root(root_pc(bass[1:]) + n, key) if bass else "")
+
+
+ENHARMONIC = {"C#": "Db", "D#": "Eb", "F#": "Gb", "G#": "Ab", "A#": "Bb"}
+ENHARMONIC.update({v: k for k, v in ENHARMONIC.items()})
+
+
+def enharmonic(name: str, bass: bool = False) -> str:
+    """♯ ↔ ♭ on the chord's root (on its bass with `bass`): C#m7 ↔ Dbm7; a natural root, or a name that is not a
+    chord, stays as it is."""
+    root, quality, b = split_name(name)
+    if not root:
+        return name
+    if bass:
+        return root + quality + ("/" + ENHARMONIC.get(b[1:], b[1:]) if b else "")
+    return ENHARMONIC.get(root, root) + quality + b
+
+
 def bass_accidental(name: str, acc: str) -> str:
     """♯ or ♭ on the bass (again to remove it): C/E + b → C/Eb; a chord without a bass stays as it is."""
     root, quality, bass = split_name(name)
@@ -74,7 +135,7 @@ class ChordDialog:
         self.message = ""
         self.hits: list[tuple] = []
         self.fut: asyncio.Future | None = None
-        self.width = max(320, min(1000, (page.width or 900) - 120))
+        self.width = max(320, min(1100, (page.width or 900) - 120))     # 1100: the palette's grid (GRID_W)
         self.sheet = cv.Canvas(width=self.width, height=120)
         self.overlay = cv.Canvas(width=self.width, height=120)
         self.sheet_box = ft.Container(
@@ -96,6 +157,7 @@ class ChordDialog:
         self.lyric = text_field(self, tr("ced.lyric"), 220, lambda v: self.ed.set_lyric(v))
         self.dur_buttons: dict[str | None, ft.Control] = {}
         self.mark_buttons: dict[str, ft.Control] = {}
+        self.piano_buttons: dict[int, ft.Control] = {}      # the Keyboard's keys, by pitch class
         self.bass = False                         # the Bass switch: roots, ♯ ♭ and ⌫ act on the chord's bass
         self.bass_button: ft.Control | None = None
 
@@ -260,6 +322,24 @@ class ChordDialog:
             base = root[0]
             self.ed.set_name((base if root[1:] == acc else base + acc) + q + bass)
 
+    def piano(self, pc: int):
+        """A piano key (SPEC §8.2): the root (or, with Bass on, the bass) it gives in the section's key, as new_chord."""
+        self.new_chord(piano_root(pc, self.ed.sec.key))
+
+    def transpose(self, n: int):
+        """↑ ↓ (⇧↑ ⇧↓): the chosen chord n semitones up or down, root and bass, spelt in the key."""
+        it = self.ed.current()
+        if it and split_name(it.chord.name)[0]:
+            self.ed.set_name(transpose_name(it.chord.name, n, self.ed.sec.key))
+
+    def switch_enharmonic(self):
+        """♯/♭: the chosen chord's root (its bass with Bass on) as the other name of the same key: C# ↔ Db."""
+        it = self.ed.current()
+        if it and split_name(it.chord.name)[0]:
+            new = enharmonic(it.chord.name, self.bass)
+            if new != it.chord.name:
+                self.ed.set_name(new)
+
     def new_chord(self, letter: str):
         """A root (button or key A–G) acts on what is chosen (SPEC §8.2): a chord gets this root, keeping its quality,
         bass and duration; a symbol or a stop ([_] [/] [%] N.C.) becomes a chord on it. With nothing chosen, or in a
@@ -320,15 +400,19 @@ class ChordDialog:
                 self.do(ed.redo if e.shift or up == "Y" else ed.undo)
                 return True
             return False
-        if len(up) == 1 and up in "ABCDEFG" and not e.shift:
-            self.new_chord(up)
+        # the Keyboard's keys (ne.PIANO_KEYS: Z X C V B N M, S D G H J) give the root, or the bass with Bass on
+        if len(up) == 1 and up in ne.PIANO_KEYS and not e.shift:
+            self.piano(ne.PIANO_KEYS[up])
+            return True
+        if up in ("Arrow Up", "Arrow Down") and e.shift:      # a semitone (plain ↑ ↓: VisualDialog.key)
+            self.do(lambda: self.transpose(1 if up == "Arrow Up" else -1))
             return True
         if k in (" ", "Space") and self.ed.sec.version >= 2:     # room for a new chord: a [_], chosen
             self.do(lambda: ed.insert("_"))
             return True
         acts = {"Arrow Left": ed.left, "Arrow Right": ed.right, "Home": ed.home, "End": ed.end,
                 "Page Up": lambda: self.turn(-1), "Page Down": lambda: self.turn(1),
-            "Backspace": self.erase, "Delete": ed.delete, "Enter": ed.add_bar,
+            "Backspace": self.erase, "Delete": ed.delete, "Enter": ed.add_bar_before if e.shift else ed.add_bar,
                 "0": lambda: ed.set_duration(None)}
         if up in "123456789" and len(up) == 1:
             self.do(lambda: ed.set_duration(up))
@@ -365,17 +449,19 @@ class ChordDialog:
         def named(c):
             self.name_only.append(c)
             return c
-        wide = 48 if self.names == "italian" else 40
-
-        def root_handler(n):
+        def root_handler(pc):
+            """A piano key: the chosen chord's root (or bass, with Bass on), spelt in the key; on a chord over a note,
+            that chord's."""
             def handler(e):
                 if host is not None and host.on_note_chord():
-                    host.do(lambda: host.nc_root(n))
+                    host.do(lambda: host.nc_piano(pc))
                 else:
-                    self.new_chord(n)
+                    self.piano(pc)
             return handler
-        roots = [tool(tr("ced.k_root", k=n), root_handler(n), text=note_name(n, self.names), width=wide, bold=True)
-                 for n in "CDEFGAB"]
+        keys = piano_stack(root_handler, self.piano_buttons)
+        for pc, k in ((pc, k) for k, pc in ne.PIANO_KEYS.items()):     # the tooltips: the root each key gives
+            self.piano_buttons[pc].tooltip = tr("ced.k_piano", n=pretty_root(piano_root(pc, self.ed.sec.key), self.names),
+                                                k=k)
         def pick_quality(q: str):
             act(lambda: self.with_quality(q), (lambda: host.nc_quality(q)) if host else None)(None)
             if host is not None:
@@ -395,11 +481,13 @@ class ChordDialog:
                                     on_click=lambda e, q=q: pick_quality(q)) for q, _ in QUALITIES])
         quals = [named(self.quality_menu)]
         durs = []
+        n_durs = len([d for d in DURATIONS if d is not None])
+        dur_w = (CHORD_DUR_W - 20 - AUTO_W - 6 * n_durs) / n_durs
         for d in DURATIONS:
             if d is None:
-                b = tool(tr("ced.k_auto"), act(lambda: ed.set_duration(None)), icon="metronome", label=tr("ced.auto"))
+                b = tool(tr("ced.k_auto"), act(lambda: ed.set_duration(None)), text=tr("ced.auto"), width=AUTO_W)
             else:
-                b = tool(tr("ced.k_dur", k=d), act(lambda d=d: ed.set_duration(d)), width=44,
+                b = tool(tr("ced.k_dur", k=d), act(lambda d=d: ed.set_duration(d)), width=dur_w,
                          text=d.replace("0.5", "½").replace(".5", "½"))
             self.dur_buttons[d] = row(b)
             durs.append(b)
@@ -408,63 +496,70 @@ class ChordDialog:
                      "diamond": dict(glyph="\uE0DD")}
         # the beat symbols (SPEC §2.4): [_] [/] [%] in format v2; in a v1 song [/] is the stop and only [%] is there
         v2 = self.ed.sec.version >= 2
-        symbols = [tool(tr("ced.k_space"), act(lambda: ed.insert("_")), text="_", bold=True, width=40)] if v2 else []
-        symbols += [tool(tr("ced.k_slash"), act(lambda: ed.insert("/")), glyph="\uE101", width=40)] if v2 else []
-        symbols += [tool(tr("ced.repeat_chord"), act(lambda: ed.insert("%")), text="%", bold=True, width=40)]
-        symbols += [tool(tr("ced.stop"), act(lambda: ed.insert(self.ed.sec.stop)), text="N.C.", width=52, bold=True)]
+        symbols = [tool(tr("ced.k_space"), act(lambda: ed.insert("_")), text="_", bold=True, width=38)] if v2 else []
+        symbols += [tool(tr("ced.k_slash"), act(lambda: ed.insert("/")), glyph="\uE101", width=38)] if v2 else []
+        symbols += [tool(tr("ced.repeat_chord"), act(lambda: ed.insert("%")), text="%", bold=True, width=38)]
+        symbols += [tool(tr("ced.stop"), act(lambda: ed.insert(self.ed.sec.stop)), text="N.C.", width=44, bold=True)]
         if v2:
             mark_look.pop("strokes")             # strokes are gone in v2: a [/] for each beat
         marks = []
         on_notes = {"optional", "fermata", "diamond"}     # the marks a chord over a note may have
+        # Symbols and Marks share the bottom row under the Keyboard (palette_grid): Marks takes what Symbols leaves
+        sym_w = 20 + sum(s.width for s in symbols) + 6 * (len(symbols) - 1)
+        marks_w = PIANO_W - GROUP_GAP - sym_w
+        mark_w = (marks_w - 20 - 6 * (len(mark_look) - 1)) / len(mark_look)
         for m, look in mark_look.items():
-            # symbol only (the name is in the tooltip): the marks and the bars share one row
+            # symbol only (the name is in the tooltip)
             b = tool(tr(f"ced.{m}") + " · " + tr(f"ced.{m}_tip"),
                      act(lambda m=m: ed.toggle(m), (lambda m=m: host.nc_toggle(m)) if host and m in on_notes else None),
-                     width=44, **look)
+                     width=mark_w, **look)
             self.mark_buttons[m] = b if m in on_notes else row(b)
             marks.append(b)
         note_ed = (lambda: host.notes.ed) if host else None
-        # the Bass switch (on/off): while on, a root is the chosen chord's bass (C → C/E), ♯ ♭ change the bass, ⌫
-        # removes it; on a chord over a note as well
+        # the Bass switch (on/off): while on, a piano key is the chosen chord's bass (C → C/E), ♯/♭ and ↑ ↓ act on the
+        # bass, ⌫ removes it; on a chord over a note as well
         bass = named(tool(tr("ced.bass_tip"), lambda e: (self.toggle_bass(), host.refresh() if host else self.refresh()),
-                          text=tr("ced.bass"), width=72, bold=True))
+                          text=tr("ced.bass_short"), bold=True))
         self.bass_button = bass
-        groups = [
-            # Edit first, as in the note palette (the same buttons in the same order, then the rows' own)
-            tool_group(tr("ned.g_edit"), [
-                # hosted: ← → walk all the section's bars, chords and notes (VisualDialog.go_left / go_right)
-                tool(tr("ned.k_left"), (lambda e: host.do(host.go_left)) if host else act(ed.left), icon="arrow-left",
-                     width=40),
-                tool(tr("ned.k_right"), (lambda e: host.do(host.go_right)) if host else act(ed.right),
-                     icon="arrow-right", width=40),
-                tool(tr("ced.k_delete"), act(self.erase, host.nc_erase if host else None),
-                     icon="delete", width=40),
-                tool(tr("ned.k_add_bar"), act(ed.add_bar, (lambda: note_ed().add_bar()) if host else None),
-                     icon="plus", label=tr("ned.bar")),
-                tool(tr("ned.del_bar_tip"), act(ed.delete_bar, (lambda: note_ed().delete_bar()) if host else None),
-                     icon="minus", label=tr("ned.bar")),
-                row(tool(tr("ced.copy_bar_tip"), act(lambda: ed.add_bar(copy_current=True)), icon="copy-plus",
-                         label=tr("ced.copy_bar"))),
-                row(tool(tr("ced.repeat_start"), act(ed.repeat_start), text="|:", bold=True, width=40)),
-                row(tool(tr("ced.repeat_end"), act(ed.repeat_end), text=":|", bold=True, width=40)),
-                row(tool(tr("ced.double_bar"), act(ed.double_bar), glyph=GLYPHS["double_bar"], width=40))]),
-            tool_group(tr("ced.g_chord"), roots + [
-                named(tool(tr("ced.sharp"), act(lambda: self.accidental("#"),
-                                                (lambda: host.nc_accidental("#")) if host else None),
-                           glyph=GLYPHS["sharp"], width=40)),
-                named(tool(tr("ced.flat"), act(lambda: self.accidental("b"),
-                                               (lambda: host.nc_accidental("b")) if host else None),
-                           glyph=GLYPHS["flat"], width=40)),
-                bass,
-                *[row(s) for s in symbols]]),
-            tool_group(tr("ced.g_quality"), quals),
-            tool_group(tr("ced.g_duration"), durs),
-            tool_group(tr("ced.g_marks"), marks),
-        ]
-        fields = ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
-            self.name, self.note, self.lyric,
-            ft.Text(tr("ced.fields_help"), size=11, color=ft.Colors.BLUE_GREY_500, width=260)])
-        return palette_layout(groups, fields if self.host is None else None)
+        steps = [named(tool(tr("ced.k_up"), act(lambda: self.transpose(1), (lambda: host.nc_transpose(1)) if host else None),
+                            icon="arrow-up", width=40)),
+                 named(tool(tr("ced.k_down"), act(lambda: self.transpose(-1),
+                                                  (lambda: host.nc_transpose(-1)) if host else None),
+                            icon="arrow-down", width=40))]
+        enh = named(sharp_flat(tool(tr("ced.k_enharmonic"), act(self.switch_enharmonic,
+                                                                host.nc_enharmonic if host else None),
+                                    glyph=GLYPHS["sharp"], width=OCT_W)))
+        piano = tool_group(tr("ned.g_piano"), [keys, piano_column(*steps), piano_column(enh, bass, width=OCT_W)])
+        # Edit: the same buttons as the note palette's (edit_tools); on a chord over a note they act on the notes
+        nact = (lambda name: (lambda: getattr(note_ed(), name)())) if host else (lambda name: None)
+        edit_buttons = edit_tools({
+            "bar_before": act(ed.add_bar_before, nact("add_bar_before")),
+            "left": (lambda e: host.do(host.go_left)) if host else act(ed.left),
+            "right": (lambda e: host.do(host.go_right)) if host else act(ed.right),
+            "delete": act(self.erase, host.nc_erase if host else None),
+            "add_bar": act(ed.add_bar, nact("add_bar")),
+            "dup_bar": act(lambda: ed.add_bar(copy_current=True), nact("duplicate_bar")),
+            "repeat_start": act(ed.repeat_start, nact("repeat_start")),
+            "repeat_end": act(ed.repeat_end, nact("repeat_end")),
+            "double_bar": act(ed.double_bar, nact("double_bar"))})
+        edit_buttons["delete"].tooltip = tr("ced.k_delete")
+        edit = tool_group(tr("ned.g_edit"), list(edit_buttons.values()))
+        duration = tool_group(tr("ced.g_duration"), durs)
+        quality = tool_group(tr("ced.g_quality"), quals)
+        sym = tool_group(tr("ced.g_symbols"), [row(s) for s in symbols])
+        marks_g = tool_group(tr("ced.g_marks"), marks)
+        self.fields_slot = None
+        own = [self.name, self.note, self.lyric]
+        if self.width < RIGHT_W:               # very narrow: the groups flow and wrap
+            fields = ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
+                *own, ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400, tooltip=tr("ced.fields_help"))])
+            return palette_layout([piano, edit, quality, duration, sym, marks_g], fields if host is None else None)
+        for g, w in ((piano, PIANO_W), (edit, EDIT_W), (duration, CHORD_DUR_W), (quality, QUAL_W), (sym, sym_w),
+                     (marks_g, marks_w)):
+            g.width = w
+        self.fields_slot = fields_slot(RIGHT_W, None if host else own, tr("ced.fields_help"))
+        return palette_layout([palette_grid(self.width, piano, [edit, ft.Row(spacing=GROUP_GAP, controls=[
+            quality, duration])], ft.Row(spacing=GROUP_GAP, controls=[sym, marks_g]), self.fields_slot)], None)
 
     async def run(self) -> str | None:
         self.fut = asyncio.get_running_loop().create_future()

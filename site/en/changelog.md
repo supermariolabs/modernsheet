@@ -12,6 +12,24 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.75.1 — December 9, 2026 {#v0.75.1}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.75.1) · apps for macOS, Windows, Linux and Android
+
+- **Piano keyboard in the visual editor**: notes and chords are written with an octave of a piano, in the palette or
+  from the computer's keyboard (Z X C V B N M the white keys, S D G H J the black ones). Notes come with their
+  accidentals (a natural against the key signature appears by itself) and ↑ ↓ move them a semitone. On chords a key
+  gives the root or, with *Bass* on, the bass; ♯/♭ writes the root by its other name and ↑ ↓ transpose the chord.
+- **Palettes rearranged**: notes and chords share one layout, a grid with no gaps with the Keyboard on the left, the
+  same *Edit* group in both (‹ Bar, ← → ⌫, Bar ›, Duplicate, `|:` `:|` `||`, now on notes too) and the fields always
+  in the same place. New: the double dot and the *Rest* group with rest, whole-bar rest and placeholder.
+- **Placeholder `_`** in notes: it keeps time and prints nothing; a new bar is full of them (one per beat) and the
+  notes you write take their place; it can carry a syllable, a chord and an annotation ([format](/en/format/)).
+- **A more direct editor**: the syllable, chord and annotation fields apply as you type (only the X to clear them
+  is left); ↑ ↓ move between syllable, note and chord; an irregular group written in a new bar keeps the bar's length.
+- **Editor text size**: − and + buttons on the right of the bar above the source.
+- **Appearance panel**: the buttons' text is centred.
+
 ## 0.72.4 — December 9, 2026 {#v0.72.4}
 
 [GitHub release]({{repo}}/releases/tag/v0.72.4) · apps for macOS, Windows, Linux and Android

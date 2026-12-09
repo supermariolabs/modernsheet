@@ -164,7 +164,8 @@ def _notes_bar(bar: Bar, syllables) -> str:
                     if e.chord and not e.symbol:
                         out.append(harmony_xml(e.chord, e.start - n.start))
                     done.add(i)
-        xml = "<note>" + ("<chord/>" if n.chord else "")
+        # a placeholder `_` is a rest that is not printed (print-object="no"), as notation programs write one
+        xml = ('<note print-object="no">' if n.placeholder else "<note>") + ("<chord/>" if n.chord else "")
         if n.step is None:
             xml += '<rest measure="yes"/>' if n.measure_rest else "<rest/>"
         else:
@@ -185,7 +186,7 @@ def _notes_bar(bar: Bar, syllables) -> str:
         marks += '<tuplet type="stop"/>' if n.tuplet_stop else ""
         if marks:
             xml += f"<notations>{marks}</notations>"
-        if n.step is not None and not n.chord:
+        if (n.step is not None or n.placeholder) and not n.chord:      # a placeholder can hold a syllable
             text, kind = next(syllables) if n.lyric else ("", "")
             xml += _lyric(text, kind)
         out.append(xml + "</note>")
@@ -206,7 +207,8 @@ def to_musicxml(song: Song, software: str = "Modern Sheet") -> str:
     words = []
     for b in bars:
         if b.notation:
-            words += [n.lyric for n in b.notation.notes if n.step is not None and not n.chord and n.lyric]
+            words += [n.lyric for n in b.notation.notes if (n.step is not None or n.placeholder) and not n.chord
+                      and n.lyric]
         else:
             words += [e.lyric.strip() for e in b.events if e.lyric.strip()]
     syll = iter(_syllabic(words))

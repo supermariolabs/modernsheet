@@ -1363,7 +1363,7 @@ def test_visual_editor_space_on_the_notes():
     assert d.on_chord and d.chord_palette.visible and d.notes.ed.current_pos() == (0, 1) and d.nc_chord() == ""
     assert "\n".join(d.current_lines()) == d.original          # nothing written yet
     assert any(isinstance(s, type(d.overlay.shapes[-1])) for s in d.overlay.shapes)   # the empty frame
-    assert d.key(Key("F"))
+    assert d.key(Key("V"))                                       # V: the piano's F
     assert d.nc_chord() == "F" and "[F]" in "\n".join(d.current_lines())
     # a note without a chord shows the empty frame in the note palette too: a tap on it chooses that chord
     d.on_chord = False
@@ -1656,3 +1656,226 @@ def test_full_screen_by_page_as_wide_as_the_screen():
         await app.choose_fit("page")
         assert app.zoom == 1.0 and not app.zoom_custom and app.settings.full_fit == "page"
     asyncio.run(scene())
+
+
+def test_editor_text_size():
+    """− T + over the source (SPEC §8.2): kept in the settings within 10–24 points; the field, its coloured copy and
+    the line numbers change together, and every style made after reads the new size."""
+    import main
+    from types import SimpleNamespace as NS
+    assert Settings.from_json('{"editor_size": 40}').editor_size == 24
+    assert Settings.from_json('{"editor_size": "big"}').editor_size == 13
+    saved = []
+    app = NS(settings=Settings(), run=lambda c: saved.append(c), save_settings=lambda: "saved")
+    try:
+        main.App.set_code_size(app, 30, save=True)       # before the editor is built
+        assert main.code_size == 24 and app.settings.editor_size == 24 and saved == ["saved"]
+        assert main.code_style().size == 24
+        painted = []
+        app.editor, app.highlight, app.numbers = NS(), NS(), NS()
+        app.code_size_text, app.page = NS(value=""), NS(update=lambda: None)
+        app.paint_source = lambda: painted.append(True)
+        main.App.set_code_size(app, 9, save=False)
+        assert main.code_size == 10 and app.code_size_text.value == "10" and painted
+        assert app.editor.text_style.size == app.editor.strut_style.size == app.highlight.style.size == 10
+    finally:
+        main.code_size = main.CODE_SIZE
+
+
+def test_visual_editor_up_down_choose_above_and_below():
+    """↑ ↓ choose the element above or below at the same place (SPEC §8.2): on notes syllable, note, chord; on a
+    row of chords the chord and its syllable. ⇧↑ ⇧↓ move the note a step, ⇧⌥↑ ⇧⌥↓ an octave."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+
+    class Key:
+        def __init__(self, key, shift=False, alt=False):
+            self.key, self.shift, self.meta, self.ctrl, self.alt = key, shift, False, False, alt
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n| [F] | [G] |\n{start_of_notes}\n"
+            "| [C]C4 E G E | [G7]D4 F G B |\nw: la li la li\n{end_of_notes}\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 8)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=2, block=0)
+    d.draw()
+    d.notes.ed.select(0, 0)
+    assert d.level() == "item"
+    assert d.key(Key("Arrow Up")) and d.level() == "chord" and d.chord_palette.visible
+    assert d.key(Key("Arrow Up")) and d.level() == "chord"                 # the top: stays
+    assert d.key(Key("Arrow Down")) and d.level() == "item"
+    assert d.key(Key("Arrow Down")) and d.level() == "lyric" and d.f_lyric.value == "la"
+    d.f_lyric.value = "lo"
+    assert d.key(Key("Arrow Up")) and d.level() == "item"                  # what was typed is written
+    assert d.notes.ed.current().lyric == "lo" and d.notes.ed.current().heads == [("C", 0, 5)]
+    assert d.key(Key("Arrow Up", shift=True)) and d.notes.ed.current().heads == [("C", 1, 5)]      # a semitone
+    assert d.key(Key("Arrow Down", shift=True, alt=True)) and d.notes.ed.current().heads == [("C", 1, 4)]
+    assert d.level() == "item"                                             # moving the note keeps the choice
+    d.to_chords(0)                                                         # a row of chords: the syllable is above
+    d.chords.ed.select(0, 0)
+    d.draw()
+    assert d.key(Key("Arrow Down")) and d.level() == "item"                # the bottom: stays
+    assert d.key(Key("Arrow Up")) and d.level() == "lyric"
+    assert d.key(Key("Arrow Down")) and d.level() == "item"
+
+
+def test_visual_editor_fields_apply_at_once():
+    """The fields of the visual editor (SPEC §2.12c): what is typed is written at once, with no ✓; the letters typed
+    in one field on one place are one undo step."""
+    import sys
+    from pathlib import Path
+    from types import SimpleNamespace as NS
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n{start_of_notes}\n"
+            "| [C]C4 E G E |\n{end_of_notes}\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 7)
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1, block=0)
+    d.draw()
+    d.notes.ed.select(0, 0)
+    d.refresh()
+    assert len(d.f_lyric.suffix_icon.controls) == 2                     # the X (and a margin): no ✓
+    d.lyric_mode = True
+    for typed in ("s", "so", "sol"):
+        d.f_lyric.value = typed
+        d.lyric_change(NS(control=d.f_lyric))
+    assert d.notes.ed.current().lyric == "sol" and "w: sol" in "\n".join(d.current_lines())
+    for typed in ("p", "pp"):                                            # the annotation field, on the note's chord
+        d.f_note.value = typed
+        d.f_note.on_change(NS(control=d.f_note))
+    assert '[C "pp"]' in "\n".join(d.current_lines())
+    d.undo()                                                             # the annotation, all of it
+    assert "pp" not in "\n".join(d.current_lines()) and "w: sol" in "\n".join(d.current_lines())
+    d.undo()                                                             # the syllable, all of it
+    assert "w:" not in "\n".join(d.current_lines())
+
+
+def test_note_editor_keys_are_a_piano():
+    """The computer's keyboard on the notes (SPEC §2.12c): Z X C V B N M / S D G H J write the piano's notes; the
+    letters of the notes' names no longer do (A, F, E…), nor + - 0 (♯ ♭ ♮)."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import notes_edit as ne
+    from note_editor import NoteDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+
+    class Key:
+        def __init__(self, key, shift=False):
+            self.key, self.shift, self.meta, self.ctrl, self.alt = key, shift, False, False, False
+    d = NoteDialog(Page(), ne.Block.read("{start_of_notes}\n{end_of_notes}", "C", 4, 4), {})
+    d.palette()
+    d.draw = lambda: None
+    d.history_buttons = lambda: None
+    assert d.key(Key("z")) and d.key(Key("S")) and d.key(Key("M"))
+    assert [e.heads[0] for e in d.ed.block.measures[0].events[:3]] == [("C", 0, 4), ("C", 1, 4), ("B", 0, 3)]
+    assert not d.key(Key("A")) and not d.key(Key("F")) and not d.key(Key("E"))
+    assert not d.key(Key("+")) and not d.key(Key("0"))         # no ♯ ♭ ♮ keys: the piano writes the accidentals
+    d.label_piano()
+    assert d.piano_buttons[1].content.controls[-1].value == "S" and d.piano_buttons[1].tooltip.startswith("C♯")
+
+
+def test_note_palette_is_a_grid():
+    """The note palette (SPEC §2.12c) as a grid without gaps: Keyboard + Edit | Rest over Duration, then More + the
+    fields; its groups' widths add up (the edges line up). Narrower: the columns stacked; very narrow: wrapping."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    import note_editor as N
+    from modernsheet import notes_edit as ne
+
+    class Page:
+        width, overlay = 1300, []
+
+        def update(self, *a):
+            pass
+
+    assert N.PIANO_W + N.GROUP_GAP + N.RIGHT_W == N.GRID_W
+    assert N.EDIT_W == N.RIGHT_W and 9 * N.FIG_W + 8 * 6 + 20 == N.RIGHT_W
+    assert 3 * N.MORE_W + 40 + 3 * 6 + 20 == N.PIANO_W
+    for width, kind in ((1080, "grid"), (800, "stacked"), (400, "wrap")):
+        d = N.NoteDialog(Page(), ne.Block.read("{start_of_notes}\n{end_of_notes}", "C", 4, 4), {})
+        d.width = width
+        pal = d.palette()
+        groups = pal.controls[0].controls
+        if kind == "wrap":
+            assert d.fields_slot is None and len(groups) == 5
+        else:
+            assert d.fields_slot is not None and len(groups) == 1
+            assert len(groups[0].controls) == (2 if kind == "grid" else 5)
+            slot = N.RIGHT_W - N.REST_W - N.GROUP_GAP           # beside Rest
+            assert d.chord in d.fields_slot.controls and d.chord.width == (slot - 18 - 20) / 2
+
+
+def test_chord_palette_keyboard_and_grid():
+    """The chord palette (SPEC §8.2) as the note palette: the Keyboard gives roots spelt in the key (Bb in F, A# in
+    C, ♯/♭ switches), ↑ ↓ transpose a semitone, Edit is the notes' one (‹ Bar … ||), and it is a grid whose bottom
+    row (Symbols, Marks) is as wide as the Keyboard."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    import note_editor as N
+    from chord_editor import ChordDialog, enharmonic, piano_root, transpose_name
+
+    assert piano_root(10, "F") == "Bb" and piano_root(10, "C") == "A#" and piano_root(1, "E") == "C#"
+    assert transpose_name("C7/E", 1, "F") == "Db7/F" and transpose_name("Bbmaj7", -1, "C") == "Amaj7"
+    assert enharmonic("A#7") == "Bb7" and enharmonic("C#m7/G#", bass=True) == "C#m7/Ab" and enharmonic("C") == "C"
+
+    class Page:
+        width, overlay = 1300, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    sec = ce.Section(["{start_of_verse: A}", "| [C] | [F] |", "{end_of_verse}"], "C", 4, 4, "A", version=2)
+    d = ChordDialog(Page(), sec, {}, 0)
+    d.width = 1080
+    pal = d.palette()
+    d.ed.select(0, 1)                                       # the C
+    d.piano(10)                                             # A#: the key of C has no flats
+    assert d.ed.current().chord.name == "A#"
+    d.do(d.switch_enharmonic)
+    assert d.ed.current().chord.name == "Bb"
+    d.do(lambda: d.transpose(-1))
+    assert d.ed.current().chord.name == "A"
+    grid = pal.controls[0].controls[0]
+    top, bottom = grid.controls
+    assert top.controls[0].width == N.PIANO_W and sum(g.width for g in bottom.controls[0].controls) + \
+        N.GROUP_GAP == N.PIANO_W
+    assert d.fields_slot.width == N.RIGHT_W and d.name in d.fields_slot.controls
+    d.ed.select(0, 0)
+    d.do(d.ed.add_bar_before)
+    assert len(d.ed.sec.bars) == 3
+    d.do(d.erase)                                           # ⌫ at the start of the empty bar: it goes
+    assert len(d.ed.sec.bars) == 2

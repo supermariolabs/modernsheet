@@ -42,7 +42,39 @@ def spell(num: int, sig: dict[str, int]) -> tuple[str, int, int]:
     return s, a, (num - NATURAL[s] - a) // 12 - 1
 
 
+# the piano palette (SPEC §2.12c): an octave of keys on the computer's keyboard, as music programs have it: the row
+# Z X C V B N M the white keys, S D G H J above it the black ones; pitch class (0 = C) of each
+PIANO_KEYS = {"Z": 0, "S": 1, "X": 2, "D": 3, "C": 4, "V": 5, "G": 6, "B": 7, "H": 8, "N": 9, "J": 10, "M": 11}
+
+
+def midi_of(head: tuple[str, int, int]) -> int:
+    """The MIDI number of a written note (step, alter, octave; C4 = 60)."""
+    s, a, o = head
+    return 12 * (o + 1) + NATURAL[s] + a
+
+
 DIRECTIVE_RE = re.compile(r"^\{\s*([^:}]*?)\s*(?::\s*([^}]*?))?\s*\}$")
+
+
+def fill_spaces(q: Fraction, at: Fraction = Fraction(0)) -> list[Ev]:
+    """Placeholders as long as `q` quarters starting `at` quarters into the bar: each the longest figure that fits and
+    starts on a multiple of itself (after an eighth on the beat: `_8 _4`, not `_4 _8`)."""
+    out = []
+    while q > 0:
+        for fig in sorted(FIGURES):
+            d = figure_quarters(fig, 0)
+            if d <= q and at % d == 0 or fig == max(FIGURES):
+                break
+        d = min(d, q)
+        out.append(Ev(fig=fig, space=True))
+        q, at = q - d, at + d
+    return out
+
+
+def free(ev: Ev, first: Ev | None = None) -> bool:
+    """A placeholder a note may take the place of: not in a group, and with no chord or syllable of its own (they
+    would be lost; `first`, the one the note is written on, gives them to the note)."""
+    return ev.space and not ev.tuplet and (ev is first or not (ev.chord or ev.lyric))
 
 
 class Unsupported(ValueError):
@@ -62,6 +94,7 @@ class Ev:
     group: int = 0                    # tuplet group (events of one 3( … ) share it); 0 = none
     strings: list[int | None] = field(default_factory=list)            # ~N per head
     bar_rest: bool = False            # R*: whole-bar rest
+    space: bool = False               # `_`: a placeholder, a rest not printed (what a new bar is made of)
 
     @property
     def rest(self) -> bool:
@@ -197,7 +230,7 @@ class Block:
                             fig=reader.fig, dots=reader.dots, tie=stem.tie_start,
                             tuplet=stem.tuplet, group=group if stem.tuplet else 0,
                             strings=[n.tab_string for n in notes if n.step is not None],
-                            bar_rest=stem.measure_rest)
+                            bar_rest=stem.measure_rest, space=stem.placeholder)
                     if pending:
                         if len(pending) > 1:            # two chords on one note: the model keeps one
                             raise Unsupported("[" + "] [".join(pending) + "]")
@@ -226,7 +259,7 @@ class Block:
             g_last = ev.group and (k == len(m.events) - 1 or m.events[k + 1].group != ev.group)
             if ev.rest:
                 out.append(Note(None, start=float(t), dur=float(d), type=typ, dots=ev.dots,
-                                measure_rest=ev.bar_rest, lyric=ev.lyric, tuplet=ev.tuplet,
+                                measure_rest=ev.bar_rest, placeholder=ev.space, lyric=ev.lyric, tuplet=ev.tuplet,
                                 tuplet_start=bool(g_first), tuplet_stop=bool(g_last)))
             else:
                 for i, (s, a, o) in enumerate(ev.heads):
@@ -284,6 +317,15 @@ class Block:
         return (f"{{key: {self.key}}}\n{{time: {self.num}/{self.den}}}\n{{start_of_verse: \u2063}}\n"
                 f"{self.write()}{{end_of_verse}}\n")
 
+    def spaces(self) -> list[Ev]:
+        """A new bar: one placeholder per beat of the time signature (4/4 → four `_4`, 2/2 → two `_2`; a compound
+        time, 6/8 9/8 12/8, → its dotted quarters), to be written over (Editor.insert)."""
+        if self.den == 8 and self.num % 3 == 0 and self.num > 3:
+            return [Ev(fig=4, dots=1, space=True) for _ in range(self.num // 3)]
+        if self.den in FIGURES:
+            return [Ev(fig=self.den, space=True) for _ in range(self.num)]
+        return fill_spaces(self.bar_beats)
+
     # -- inspection -------------------------------------------------------------
     def beats_of(self, mi: int) -> Fraction:
         return sum((ev.quarters(self.bar_beats) for ev in self.measures[mi].events), Fraction(0))
@@ -322,9 +364,11 @@ class Editor:
     def __init__(self, block: Block):
         self.block = block
         if not block.measures:
-            block.measures.append(Measure())
+            block.measures.append(Measure(events=block.spaces()))
             block.rows = [1]
-        self.cur = Cursor(0, len(block.measures[0].events))
+        first = block.measures[0].events
+        # after the first bar's notes; before its placeholders if it has nothing else (a new block): written over
+        self.cur = Cursor(0, 0 if first and all(e.space for e in first) else len(first))
         self.fig, self.dots = 4, 0
         self.group_on = False                   # "Group" switched on: the notes inserted make an irregular group
         self.group_evs: list[Ev] = []
@@ -409,10 +453,26 @@ class Editor:
 
     # -- inserting --------------------------------------------------------------
     def insert(self, ev: Ev) -> None:
+        """Put `ev` at the cursor. Over placeholders (a new bar) it takes their place: as many as its length covers
+        go, the rest of the last one stays as placeholders, and a chord or a syllable on the first one passes to it.
+        With Group on too (the notes are plain until the group is made: toggle_group gives back what they save).
+        Inside an irregular group, and with no placeholders after the cursor, it goes in between."""
         if self.group_on:
             self.group_evs.append(ev)
         self.snapshot()
-        self.measure.events.insert(self.cur.index, ev)
+        evs = self.measure.events
+        i = self.cur.index
+        if not ev.tuplet and i < len(evs) and evs[i].space and not evs[i].tuplet:
+            first = evs[i]
+            ev.chord = ev.chord or first.chord
+            ev.lyric = ev.lyric or (first.lyric if ev.heads or ev.space else "")
+            need, beats = ev.quarters(self.block.bar_beats), self.block.bar_beats
+            got = Fraction(0)
+            while got < need and i < len(evs) and free(evs[i], first):
+                got += evs.pop(i).quarters(beats)
+            at = sum((e.quarters(beats) for e in evs[:i]), Fraction(0)) + need
+            evs[i:i] = fill_spaces(got - need, at) if got > need else []
+        evs.insert(self.cur.index, ev)
         self.cur.index += 1
 
     def note(self, step: str) -> None:
@@ -447,6 +507,45 @@ class Editor:
         if self.chord_on:
             self.chord_ev = ev
 
+    def previous_midi(self) -> int | None:
+        """MIDI number of the last note before the cursor (its first head), None if there is none."""
+        b, i = self.cur.bar, self.cur.index
+        while b >= 0:
+            for ev in reversed(self.block.measures[b].events[:i]):
+                if ev.heads:
+                    return midi_of(ev.heads[0])
+            b -= 1
+            if b >= 0:
+                i = len(self.block.measures[b].events)
+        return None
+
+    def piano_name(self, pc: int) -> tuple[str, int]:
+        """What a key of the piano palette writes in this key (step, alter): C# or Db as the key wants (spell)."""
+        s, a, _ = spell(60 + pc, self.block.sig())
+        return s, a
+
+    def piano(self, pc: int, add: bool = False) -> None:
+        """A key of the piano palette (pitch class, 0 = C): the note in the octave nearest to the note before (the
+        middle C's octave if there is none), spelt in the key, as a MIDI keyboard's (midi_note). With `add` (⇧), or
+        while a chord is built, it goes on the chosen note's stem, the nearest above its top note."""
+        ev = self.current()
+        if (add and ev is not None and ev.heads) or self.building() is not None:
+            top = max(midi_of(h) for h in ev.heads)
+            num = top + ((pc - top) % 12 or 12)
+            head = spell(num, self.block.sig())
+            if head not in ev.heads:
+                self.snapshot()
+                ev.heads.append(head)
+                ev.strings.append(None)
+            return
+        ref = self.previous_midi()
+        if ref is None:
+            num = 60 + pc
+        else:
+            up = ref + (pc - ref) % 12
+            num = up if up - ref <= ref - (up - 12) else up - 12
+        self.midi_note(num)
+
     # -- chords (notes on one stem) ----------------------------------------------
     def toggle_chord(self) -> bool:
         """Switch "Chord" on or off (back to single notes); returns the new state. On, the notes typed next
@@ -464,6 +563,10 @@ class Editor:
 
     def rest(self, bar: bool = False) -> None:
         self.insert(Ev([], 1 if bar else self.fig, 0 if bar else self.dots, bar_rest=bar))
+
+    def space(self) -> None:
+        """A placeholder `_` with the current duration: time kept, nothing printed (SPEC §2.12b)."""
+        self.insert(Ev([], self.fig, self.dots, space=True))
 
     def add_head(self, step: str) -> None:
         """Another note on the stem of the current event, the nearest above its top note."""
@@ -518,9 +621,12 @@ class Editor:
             return 0
         self.snapshot()
         gid = 1 + max((e.group for m in self.block.measures for e in m.events), default=0)
-        n = len(evs)
+        n, beats = len(evs), self.block.bar_beats
+        old = sum((e.quarters(beats) for e in evs), Fraction(0))
         for e in evs:
             e.tuplet, e.group = (n, default_normal(n)), gid
+        # what the group saves (3 eighths in the time of 2) goes back to the placeholders after it
+        self.refit(run[-1][0], run[-1][1] + 1, old - sum((e.quarters(beats) for e in evs), Fraction(0)))
         return n
 
     def ungroup(self) -> bool:
@@ -529,10 +635,13 @@ class Editor:
         if ev is None or not ev.group:
             return False
         self.snapshot()
-        gid = ev.group
-        for e in self.measure.events:
-            if e.group == gid:
-                e.tuplet, e.group = None, 0
+        gid, beats = ev.group, self.block.bar_beats
+        members = [(i, e) for i, e in enumerate(self.measure.events) if e.group == gid]
+        old = sum((e.quarters(beats) for _, e in members), Fraction(0))
+        for _, e in members:
+            e.tuplet, e.group = None, 0
+        # the notes get their plain lengths back: the placeholders after them make room
+        self.refit(self.cur.bar, members[-1][0] + 1, old - sum((e.quarters(beats) for _, e in members), Fraction(0)))
         return True
 
     # -- deleting ---------------------------------------------------------------
@@ -548,8 +657,8 @@ class Editor:
             self.snapshot()
             del self.measure.events[self.cur.index - 1]
             self.cur.index -= 1
-        elif not self.measure.events and len(self.block.measures) > 1:
-            self.delete_bar()
+        elif all(e.space for e in self.measure.events) and len(self.block.measures) > 1:
+            self.delete_bar()                    # at the start of a bar with nothing written (placeholders): the bar
         else:
             self.left()
 
@@ -566,6 +675,18 @@ class Editor:
             return
         self.snapshot()
         fn(ev)
+
+    def semitone(self, n: int) -> None:
+        """↑ ↓ (SPEC §2.12c): move the current note n semitones, chromatically, spelt in the key as the piano keys
+        are (spell: in F, B → Bb → A; in G, F → F#). Building a chord: only its last note."""
+        only = len(ev.heads) - 1 if (ev := self.building()) is not None else None
+        sig = self.block.sig()
+
+        def go(ev: Ev):
+            ev.heads = [h if only is not None and i != only else spell(midi_of(h) + n, sig)
+                        for i, h in enumerate(ev.heads)]
+        if (ev := self.current()) is not None and ev.heads:
+            self.change(go)
 
     def step(self, n: int) -> None:
         """Move the current note n diatonic steps (with the key's accidental); 7 = an octave."""
@@ -596,18 +717,59 @@ class Editor:
         if (ev := self.current()) is not None and ev.heads:
             self.change(go)
 
+    def respace(self, old: Fraction) -> None:
+        """After the current event changed length from `old`: if placeholders follow it, they take up the difference
+        (more of them for a shorter note, fewer for a longer one), so that the bar keeps its length."""
+        i = self.cur.index
+        if i > 0:
+            self.refit(self.cur.bar, i, old - self.measure.events[i - 1].quarters(self.block.bar_beats))
+
+    def refit(self, bar: int, i: int, diff: Fraction) -> None:
+        """The events before index `i` of a bar got `diff` quarters shorter (longer if negative): the placeholders
+        from `i` on (the first ones after it, if notes come in between) take it up, so that the bar keeps its
+        length. Nothing if no placeholder follows. The cursor, if it is after them in that bar, keeps its event."""
+        evs = self.block.measures[bar].events
+        i = next((j for j in range(i, len(evs)) if evs[j].space and not evs[j].tuplet), len(evs))
+        if not diff or i >= len(evs):
+            return
+        beats, n = self.block.bar_beats, len(evs)
+        at = sum((e.quarters(beats) for e in evs[:i]), Fraction(0))
+        if diff > 0:
+            evs[i:i] = fill_spaces(diff, at)
+        else:
+            got = Fraction(0)
+            while got < -diff and i < len(evs) and free(evs[i]):
+                got += evs.pop(i).quarters(beats)
+            evs[i:i] = fill_spaces(got + diff, at) if got > -diff else []
+        if self.cur.bar == bar and self.cur.index > i:
+            self.cur.index = max(i, self.cur.index + len(evs) - n)
+
     def duration(self, fig: int) -> None:
         """Set the figure of the current event (and of the next ones inserted)."""
         self.fig, self.dots = fig, 0
         def go(ev: Ev):
+            old = ev.quarters(self.block.bar_beats)
             ev.fig, ev.dots, ev.bar_rest = fig, 0, False
+            self.respace(old)
         self.change(go)
 
     def dot(self) -> None:
         """Add a dot to the current event (up to two), or remove them."""
         def go(ev: Ev):
+            old = ev.quarters(self.block.bar_beats)
             ev.dots = (ev.dots + 1) % 3 if ev.fig < 32 or ev.dots else 0
             self.fig, self.dots = ev.fig, ev.dots
+            self.respace(old)
+        self.change(go)
+
+    def set_dots(self, n: int) -> None:
+        """The "." and ".." buttons: one or two dots on the current event, none if it already has them (a 64th
+        takes none)."""
+        def go(ev: Ev):
+            old = ev.quarters(self.block.bar_beats)
+            ev.dots = 0 if ev.dots == n or ev.fig >= 64 else n
+            self.fig, self.dots = ev.fig, ev.dots
+            self.respace(old)
         self.change(go)
 
     def toggle_tie(self) -> None:
@@ -620,7 +782,7 @@ class Editor:
             if ev.heads:
                 ev.heads, ev.strings, ev.tie, ev.lyric = [], [], False, ""
             else:
-                ev.heads, ev.strings, ev.bar_rest = [("B", self.block.sig()["B"], 4)], [None], False
+                ev.heads, ev.strings, ev.bar_rest, ev.space = [("B", self.block.sig()["B"], 4)], [None], False, False
         self.change(go)
 
     def set_chord(self, text: str | None) -> None:
@@ -630,16 +792,60 @@ class Editor:
 
     def set_lyric(self, text: str) -> None:
         text = "".join(text.split())
-        self.change(lambda e: setattr(e, "lyric", text if e.heads else ""))
+        self.change(lambda e: setattr(e, "lyric", text if e.heads or e.space else ""))
 
     # -- bars ---------------------------------------------------------------------
-    def add_bar(self) -> None:
-        """A new empty bar after the cursor's bar, with the cursor in it."""
+    def add_bar_before(self) -> None:
+        """A new bar (of placeholders) before the cursor's bar, with the cursor at its start."""
         self.snapshot()
         b = self.cur.bar
-        self.block.measures.insert(b + 1, Measure())
+        self.block.measures.insert(b, Measure(events=self.block.spaces()))
+        self.grow_row(b, 1)
+        self.cur = Cursor(b, 0)
+
+    def add_bar(self) -> None:
+        """A new bar (of placeholders) after the cursor's bar, with the cursor at its start."""
+        self.snapshot()
+        b = self.cur.bar
+        self.block.measures.insert(b + 1, Measure(events=self.block.spaces()))
         self.grow_row(b, 1)
         self.cur = Cursor(b + 1, 0)
+
+    def duplicate_bar(self) -> None:
+        """A copy of the cursor's bar after it (its notes, chords and syllables; a group gets an id of its own), the
+        cursor at its start. Its bar lines (repeats, double bar, ending) stay with the original."""
+        self.snapshot()
+        b = self.cur.bar
+        events = copy.deepcopy(self.block.measures[b].events)
+        ids = {}
+        top = max((e.group for m in self.block.measures for e in m.events), default=0)
+        for e in events:
+            if e.group:
+                e.group = ids.setdefault(e.group, top + len(ids) + 1)
+        self.block.measures.insert(b + 1, Measure(events=events, tail=list(self.block.measures[b].tail)))
+        self.grow_row(b, 1)
+        self.cur = Cursor(b + 1, 0)
+
+    def repeat_start(self) -> None:
+        """|: on the cursor's bar, or away (SPEC §2.12c: the same bar lines as the chord rows)."""
+        self.snapshot()
+        self.measure.repeat_start = not self.measure.repeat_start
+
+    def repeat_end(self) -> None:
+        """:| after the cursor's bar, or away."""
+        self.snapshot()
+        m = self.measure
+        m.repeat_end = 0 if m.repeat_end else 2
+        if m.repeat_end:
+            m.double_bar = False
+
+    def double_bar(self) -> None:
+        """|| after the cursor's bar, or away (in place of a :|)."""
+        self.snapshot()
+        m = self.measure
+        m.double_bar = not m.double_bar
+        if m.double_bar:
+            m.repeat_end = 0
 
     def delete_bar(self) -> None:
         if len(self.block.measures) <= 1:

@@ -77,6 +77,7 @@ The **pencil** opens the editor next to the sheet:
 - **syntax highlighting** and **suggestions** for directives when you type `{` (Enter or Tab to choose); a section, notes or MIDI commands chosen this way come as from the *Insert* menu, with example content to replace;
 - what you changed since the last save has a **green background** (brighter on the text you wrote), which goes away when you save;
 - **Undo** and **Redo** step by step (a word at a time) with the ↶ ↷ buttons at the top or with ⌘Z / Ctrl+Z and ⌘⇧Z / Ctrl+Y;
+- the editor's **text size** changes with **− T +** on the right of the bar above the text, and the app remembers it;
 - the preview updates as you type; the **line numbers** are on the left of the source; **warnings** are listed under the editor, with the line number, and tapping one takes the editor to that line and selects it;
 - a **tab for every MusicXML file** the song cites, **read only**: the file is shown indented and coloured, and the **Convert to notes in the song** button writes its bars into the `.chs` as notes (`{start_of_notes}`), in place of the reference, which stays as a comment for the record (the MusicXML file is not touched); if the file has **several parts** (instruments) the app asks which one to write; check the preview and save;
 - **Save** (⌘S / Ctrl+S) turns green when there is something to save;
@@ -100,7 +101,7 @@ In the whole window:
 - at the top right **Undo** and **Redo** ↶ ↷ (also ⌘Z and ⌘⇧Z / Ctrl+Y) for the changes made in the dialog;
 - the cursor is a blue bar between one item and the next; the chosen item (the one right before the cursor) is highlighted. Tap a chord or a note to pick it, or a bar to put the cursor there;
 - **syllables**: tap a syllable on the sheet (under the notes or under the chords) and the typing goes to the *Syllable* field, with the syllable already selected: type the new one and press **Space** or **→** to go to the next note (rests are skipped, and it goes on from notes to chords and onto the next page), **←** to go back, **Esc** to return to the sheet. A Space without typing anything leaves the syllable as it is. The syllable you are typing is highlighted on the sheet; a note without a syllable has an **empty frame** where it would go: tap it to type one;
-- the fields at the bottom have an **X** to clear them, like the library search; each button's key is in its tooltip.
+- in the fields at the bottom what you type **applies at once**, with no confirmation, and the **X** clears them, like the library search; each button's key is in its tooltip.
 
 ### Chords
 
@@ -108,12 +109,12 @@ Tap a chord, or a bar of chords, and the chord palette is below.
 
 ![The visual editor on the chords: the verse of lesson 018, with a chord picked and the chord palette below](/assets/img/app-chords-editor-en.jpg){ .shot }
 
-- `A`–`G` (or the note buttons) **change the chosen chord**: it takes the new root and keeps quality and bass (with D7 chosen, G gives G7); a space or a symbol chosen becomes a chord. To **add** a chord press **Space** first (the `_` button or the space bar): an empty beat appears, already chosen, and the root turns it into a chord. In songs in the old format v1 a root still adds a chord after the cursor;
-- **/ Bass** switches on and off: while on, the root you tap becomes the chosen chord's bass (C → C/E), ♯ and ♭ alter the bass and ⌫ removes it;
-- the **quality** menu (major, minor, 7, maj7, m7(♭5), sus4, 6/9, 7(♯9)…) changes the chosen chord keeping root and bass; ♯ and ♭ alter the root; the **symbols** beside the roots take the place of a chord with the chosen duration: `/` a slash, `%` a repeat, `_` a space that is not printed (C, slash, slash, G is *C / / G*); with a symbol chosen a root replaces it with the chord; **N.C.** is the stop;
+- the **Keyboard**, as in the notes, is an octave of a piano (Z X C V B N M the white keys, S D G H J the black ones): a key **changes the chosen chord**: it takes the new root and keeps quality and bass (with D7 chosen, G gives G7); a space or a symbol chosen becomes a chord. To **add** a chord press **Space** first (the `_` button or the space bar): an empty beat appears, already chosen, and the root turns it into a chord. In songs in the old format v1 a root still adds a chord after the cursor;
+- **Bass**, beside the keys, switches on and off: while on, the key you tap becomes the chosen chord's bass (C → C/E) and ⌫ removes it. The black keys are spelt as the key wants (B♭ in F, A♯ in C); **♯/♭** writes the chosen root (or the bass, with Bass on) by its other name, A♯ ↔ B♭; **↑ ↓** (or ⇧↑ ⇧↓) move the chord a semitone, root and bass;
+- the **quality** menu (major, minor, 7, maj7, m7(♭5), sus4, 6/9, 7(♯9)…) changes the chosen chord keeping root and bass; the **symbols** take the place of a chord with the chosen duration: `/` a slash, `%` a repeat, `_` a space that is not printed (C, slash, slash, G is *C / / G*); with a symbol chosen a root replaces it with the chord; **N.C.** is the stop;
 - **duration** in beats: *Auto* (the bar is shared evenly), ½, 1, 1½, 2, 3, 4, or the keys `1`–`9` (`0` = auto);
 - the **marks**: optional, push, tie, fermata, diamond; in the fields the **syllable** and the **annotation**;
-- **+ Bar**, **Duplicate**, **− Bar**, and `|:` `:|` `||` on the cursor's bar; Enter adds a bar;
+- **Edit** is the same as the notes': **‹ Bar** (⇧Enter) and **Bar ›** (Enter) add a bar before or after, ← → ⌫ (at the start of an empty bar it removes it), **Duplicate**, `|:` `:|` `||` on the cursor's bar;
 - deleting a chord keeps its lyrics in the bar. Only the rows you change are rewritten: comments, directives and the rest of the section stay as they were. Grey bars (notes, MusicXML, special rows) are edited as text.
 
 ### Notes
@@ -122,13 +123,15 @@ Tap a note of a `{start_of_notes}` block, and the note palette is below.
 
 ![The visual editor on the notes: the melody of lesson 018 with the lyrics under it, a syllable being typed and the note palette](/assets/img/app-notes-editor-en.jpg){ .shot }
 
-- `A`–`G` adds a note (with the key signature's accidental: in F, `B` is B flat), in the octave nearest to the previous one; with ⇧ it adds it above the chosen note, on the same stem;
-- **duration** `1 2 4 8 6 3 5` (6 = 1/16, 3 = 1/32, 5 = 1/64), `.` the dot, `L` the tie, `R` the rest (⇧R a whole-bar rest);
-- `+ - 0` sharp, flat and natural; `↑ ↓` one step (with ⇧ an octave); `←` `→` move, `⌫` deletes, Enter adds a bar;
+- the **Keyboard**, the palette's first group, is an octave of a piano: white keys below and black ones, grey, above, each with its letter on the computer's keyboard (the note's name is in the tooltip). You can also play it from the computer's keyboard, as in music programs: **Z X C V B N M** are the white keys (C D E F G A B), **S D G H J** the black ones. The note goes in the octave nearest to the previous one (at first, middle C's) and the black keys are sharps or flats as the key wants (in F, D♭ E♭ G♭ A♭ B♭); beside the keys, ↑ ↓ move the chosen note a semitone and 8va ↑ ↓ an octave. With ⇧ the note is added above the chosen note, on the same stem;
+- the **Rest** group has the rest, the whole-bar rest and the `_` placeholder; *Chord* (notes on one stem) is in the *More* group;
+- **duration** `1 2 4 8 6 3 5` (6 = 1/16, 3 = 1/32, 5 = 1/64), `.` the dot (again: two dots, then none; in the palette `·` and `··`), `L` the tie (in the *More* group, with *Group*), `R` the rest (⇧R a whole-bar rest);
+- there are no sharp, flat and natural buttons: each key of the Keyboard writes its own note and, if it is natural against the key signature (F in G), the natural sign appears by itself; `⇧↑ ⇧↓` move the note a semitone (with ⇧⌥, Alt on Windows, an octave); `↑ ↓` alone go to the element above or below: syllable → note → chord going up, the other way going down (on rows of chords, chord ↔ syllable); `←` `→` move, `⌫` deletes (at the start of a bar with no notes it removes it); **‹ Bar** (⇧Enter) and **Bar ›** (Enter) add a bar before or after the cursor's; **Duplicate**, `|:` `:|` `||` as on the chords;
 - **Chord** (key `K`) for **notes played together**, again like caps lock: type the lowest note, switch *Chord* on and type the others (E, G), which stack on one stem; switch it off to go back to single notes. Switched on with no note chosen, the chord starts with the first note you type. While you build it, accidentals and arrows change the last note added and ⌫ removes just that one;
 - **Group** (key `T`) for **irregular groups**, like caps lock: switch it on (the chosen note, if any, is already part of it), insert the notes (they turn purple on the sheet, with their count above), switch it off and they become a triplet, quintuplet, sextuplet… depending on how many. The **red X** next to it (*Ungroup*) makes them plain again;
 - **MIDI keyboard**: choose the keyboard in the menu at the top of the window (with the keyboard icon; the app remembers it) and play: the notes go in after the cursor, with the chosen duration and spelt in the key (in F the B flat is `Bb`, in G the F sharp `F#`); with **Chord** on they stack on one stem. Next to it is the **mapping** menu: the keyboard's pads, buttons and knobs can choose durations, switch *Chord* or *Group* on, move the cursor, undo… The buttons the chosen mapping presses have an orange border. Mappings are made in *Settings › MIDI › Keyboard mappings*: tap a button (*MIDI learn*) and press the pad or key to assign to it. It works on Mac, Windows, Linux and iPad (being tested);
 - in the fields the **chord** over the note and the lyrics **syllable**;
+- a **new bar** comes full of **placeholders** `_`, one per beat, grey dashes in the editor and invisible on the sheet: the notes you write take their place, and if you change a note's length the placeholders after it adjust. The **_** button inserts one; a placeholder can have a chord above and a syllable below;
 - bars that are short or too long turn orange and the status line says how many beats they hold; notes never move to the next bar by themselves.
 
 A block with comments or directives inside it is edited as text: the app tells you so.
