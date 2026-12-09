@@ -32,7 +32,7 @@ FONT_FILES = {
 }
 
 # the fonts of each theme, the first one its own (SPEC §4): {font: …}, the option and the Appearance panel choose
-THEME_FONTS = {"realbook": ("hand", "brush"), "clean": ("sans", "engraved", "legible")}
+THEME_FONTS = {"realbook": ("hand", "brush"), "clean": ("sans", "engraved", "legible"), "grid": ("brush", "hand")}
 # what a font changes in the theme (layout.Theme fields); the first font of a theme changes nothing. time_digits and
 # symbol_scale: the SMuFL fonts drawn at their standard size (MS Hand's digits and notes are not)
 FACES = {
@@ -41,6 +41,9 @@ FACES = {
     ("clean", "engraved"): dict(text="Serif", title="SerifB", chord="SerifB", label="SerifB", note="SerifI",
                                 music="Engraved", smufl=True, smufl_font="Engraved", time_digits=1.0,
                                 symbol_scale=0.62),
+    # grid: its own font written out too, so that fonts_for_theme loads it
+    ("grid", "brush"): dict(title="BrushText", chord="BrushText"),
+    ("grid", "hand"): dict(title="HandScript", chord="HandScript"),
     ("clean", "legible"): dict(text="Legible", title="LegibleB", chord="LegibleB", label="LegibleB", note="LegibleI"),
 }
 ALL_FONTS = tuple(f for fs in THEME_FONTS.values() for f in fs)

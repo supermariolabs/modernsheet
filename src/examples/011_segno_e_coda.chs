@@ -1,4 +1,4 @@
-# Lezione 11 di 26 — Segno e Coda: Segno, To Coda, D.S. al Coda e la Coda.
+# Lezione 11 di 27 — Segno e Coda: Segno, To Coda, D.S. al Coda e la Coda.
 # Brano originale che mostra Segno, To Coda, D.S. al Coda, Coda e le righe di testo {text}
 {format: v2}
 {title: 011 · Segno e Coda}

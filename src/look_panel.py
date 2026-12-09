@@ -26,6 +26,8 @@ TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "orientati
 LOOK_KEYS = tuple(k for keys in TAB_KEYS.values() for k in keys)
 DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show", "voicings": "hide"}     # not preferences: what a song is without them
 ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
+CHART_ONLY = "_chart_only"      # in song_look: the song is only a chordsheet.com draft, drawn in the grid style
+OFF_OPACITY = 0.38              # an option that does nothing on the sheet shown: there, but greyed and not active
 SIZE_STEP = 10
 EDGE_COLOR = ft.Colors.OUTLINE_VARIANT
 BTN_H = 34                                           # the buttons, a little lower than the visual editor's palette
@@ -111,7 +113,8 @@ class LookPanel:
         # page. Lead sheet or words and chords: the song says how it opens ({view}), this is for the open song only
         self.view_seg = choice([(v, tr(f"ed.view.{v}"), tr(f"ed.view_tip.{v}")) for v in ("lead", "chords", "lyrics")], opt("view"))
         # the "realbook" theme is shown as "Fake Book" (a generic name): "The Real Book" is a trademark (SPEC §8.6)
-        self.theme_seg = choice([("realbook", "Fake Book", None), ("clean", "Clean", None)], opt("theme"))
+        self.theme_seg = choice([("realbook", "Fake Book", None), ("clean", "Clean", None),
+                                 ("grid", tr("ed.theme.grid"), tr("ed.theme_tip.grid"))], opt("theme"))
         self.width_seg = choice([("uniform", tr("opt.grid"), None), ("fit", tr("opt.fill"), None)], opt("bar_width"))
         # the fonts of the style shown: the segments change with it
         self.font_seg = choice(font_options("realbook"), opt("font"))
@@ -121,7 +124,8 @@ class LookPanel:
         self.orient_seg = choice([(v, tr(f"ed.orientation.{v}"), None) for v in ("portrait", "landscape")],
                                  opt("orientation"))
         self.width_row = option(tr("ed.look.bars"), self.width_seg)
-        page = [option(tr("ed.look.view"), self.view_seg), option(tr("ed.look.style"), self.theme_seg),
+        self.view_row, self.theme_row = option(tr("ed.look.view"), self.view_seg), option(tr("ed.look.style"), self.theme_seg)
+        page = [self.view_row, self.theme_row,
                 option(tr("ed.look.font"), self.font_seg), self.width_row, option(tr("ed.look.columns"), self.columns_seg),
                 option(tr("ed.look.orientation"), self.orient_seg)]
 
@@ -133,6 +137,7 @@ class LookPanel:
         self.colors_seg = choice([("theme", tr("ed.colors.theme"), tr("ed.colors_tip.theme")),
                                   ("by_type", tr("ed.colors.by_type"), tr("ed.colors_tip.by_type"))], opt("label_colors"))
         self.notation_row = option(tr("ed.look.notation"), self.notation_seg)
+        self.colors_row = option(tr("ed.look.sections"), self.colors_seg)
         # the words alone, for singers: the lyrics view only
         self.hide_seg = choice([("show", tr("ed.chords.show"), None), ("hide", tr("ed.chords.hide"), tr("ed.chords_tip"))],
                                opt("chords"))
@@ -141,7 +146,7 @@ class LookPanel:
         self.voicings_seg = choice([(v, tr(f"ed.voicings.{v}"), tr(f"ed.voicings_tip.{v}")) for v in ("hide", "show", "all")],
                                    opt("voicings"))
         chords = [self.hide_row, option(tr("ed.look.symbols"), self.jazz_seg), option(tr("ed.look.names"), self.names_seg),
-                  option(tr("ed.look.sections"), self.colors_seg), self.notation_row,
+                  self.colors_row, self.notation_row,
                   option(tr("ed.look.voicings"), self.voicings_seg)]
 
         # sizes (− 100 % +): a trial on this view, over the song's own sizes and the preferences; "Save in the song"
@@ -157,7 +162,8 @@ class LookPanel:
             return option(tr(name), ft.Row([minus, t, plus], spacing=4, tight=True,
                                            vertical_alignment=ft.CrossAxisAlignment.CENTER))
         self.staff_stepper = stepper("staff_size", "ed.size_staff")
-        sizes = [self.staff_stepper, stepper("chord_size", "ed.size_chords"), stepper("lyric_size", "ed.size_lyrics"),
+        self.lyric_stepper = stepper("lyric_size", "ed.size_lyrics")
+        sizes = [self.staff_stepper, stepper("chord_size", "ed.size_chords"), self.lyric_stepper,
                  stepper("note_size", "ed.size_notes"), stepper("row_spacing", "ed.size_rows")]
         def rows(controls):
             return ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
@@ -202,10 +208,23 @@ class LookPanel:
 
     def look_for_view(self, view: str):
         """No staff and no bar grid in the lyrics view: the options that only act on them go away; hiding the chords
-        is only there (columns and orientation are in all views); the chords view has no notes, so no notation."""
+        is only there (columns and orientation are in all views); the chords view has no notes, so no notation.
+        On a grid of chords (the grid style, or a song that is only a chordsheet.com draft, always in that style) the
+        options that change nothing there stay, greyed and not active: staff, lyrics, notation; and
+        for such a draft also view and style."""
         self.width_row.visible = self.staff_stepper.visible = view != "lyrics"
         self.notation_row.visible = view == "lead"
         self.hide_row.visible = view == "lyrics"
+        chart = bool(self.song_look.get(CHART_ONLY))
+        grid = chart or (self.look_value("theme") == "grid" and view != "lyrics")
+        for row, on in ((self.view_row, not chart), (self.theme_row, not chart), (self.colors_row, True),
+                        (self.notation_row, not grid), (self.staff_stepper, not grid), (self.lyric_stepper, not grid)):
+            row.disabled = not on
+            row.opacity = 1 if on else OFF_OPACITY
+
+    def look_theme(self) -> str:
+        """The style the sheet is drawn in: a song that is only a chordsheet.com draft is always the grid."""
+        return "grid" if self.song_look.get(CHART_ONLY) else str(self.look_value("theme"))
 
     def toggle_look(self, e=None):
         """Show or hide the display options under the transposition (kept while the app is open)."""
@@ -218,7 +237,7 @@ class LookPanel:
         """What the sheet shows for an option without the trial: the song's directive, else the preference."""
         v = self.song_look.get(key)
         if key == "font":                            # the song's, the preference, or the style's own
-            theme = str(self.look_value("theme"))
+            theme = self.look_theme()
             own = fonts.THEME_FONTS[theme]
             return v if v in own else self.opts.get("font") if self.opts.get("font") in own else own[0]
         if v is None:
@@ -266,7 +285,7 @@ class LookPanel:
             elif k == "row_spacing":
                 out[k] = "" if v == 100 else names.get(v, f"{v}%")
             elif k == "font":
-                out[k] = "" if v == fonts.THEME_FONTS[str(self.look_value("theme"))][0] else v
+                out[k] = "" if v == fonts.THEME_FONTS[self.look_theme()][0] else v
             else:
                 out[k] = "" if DEFAULTS.get(k) == v else str(v)
         return out
@@ -295,12 +314,14 @@ class LookPanel:
                 "orientation": self.orient_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
                 "label_colors": self.colors_seg, "notation": self.notation_seg, "chords": self.hide_seg,
                 "voicings": self.voicings_seg}
-        theme = str(self.look_value("theme"))
+        theme = self.look_theme()
         if [s.value for s in self.font_seg.segments] != list(fonts.THEME_FONTS[theme]):
             self.font_seg.segments = choice(font_options(theme), None).segments
         segs["font"] = self.font_seg
         for k, seg in segs.items():
             seg.selected = [str(self.look_value(k))]
+        if self.song_look.get(CHART_ONLY):           # how such a draft is drawn, whatever the song says
+            self.theme_seg.selected, self.view_seg.selected = ["grid"], ["chords"]
         for k, t in self.size_texts.items():
             t.value = f"{self.look_value(k)}%"
             t.color = ft.Colors.PRIMARY if k in self.trial else None

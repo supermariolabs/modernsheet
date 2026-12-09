@@ -997,16 +997,28 @@ def draft_ref(name: str) -> str:
 
 def new_draft(folder: Path, name: str, data: bytes, src: Path | None = None, now: datetime | None = None) -> Path:
     """Import › Draft (SPEC §2.2c): a new song in `folder` that is only a draft, its file copied next to it
-    (place_file); the title from the heading on top of the text, else the file's name. Never overwrites."""
-    from . import chords_over
+    (place_file); the title from the heading on top of the text, else the file's name. A chordsheet.com source: its
+    properties written as comments ("# Title: …", "# Key: …") make the header. Never overwrites."""
+    from . import chords_over, chordsheet_com
     text = data.decode("utf-8", errors="replace") if Path(name).suffix.lower() == ".txt" else ""
     stem = Path(name).stem.replace("_", " ").strip()
-    title = (chords_over.heading_title(text) if text and chords_over.looks_like(text) else "") or stem[:1].upper() + stem[1:]
+    if stem.lower().endswith(".draft"):
+        stem = stem[:-6].strip()
+    header = []                    # a chordsheet.com source: its properties (title, artist, key…) are the song's header
+    if text and chordsheet_com.is_source(text):
+        chs = chordsheet_com.convert(text).chs
+        header = [ln for ln in chs.split("\n") if re.match(r"\{(subtitle|artist|key|tempo|time|tags): ", ln)]
+        own = re.search(r"^\{title: (.*)\}$", chs, re.M)
+        header.insert(0, own.group(0) if own else "")
+    m = re.match(r"\{title: (.*)\}$", header[0]) if header else None
+    title = m.group(1) if m else (chords_over.heading_title(text) if text and chords_over.looks_like(text) else "") \
+        or stem[:1].upper() + stem[1:]
     title = re.sub(r"[{}]", "", title).strip() or tr("new_song")
     file = place_file(folder, draft_name(name), data, src if draft_suffix(name) else None)
     when = format_stamp(now or datetime.now())
     path = new_song_path(folder, title)
-    path.write_text(f"{{format: v{CURRENT}}}\n{{title: {title}}}\n{draft_ref(file)}\n"
+    rest = "".join(f"{ln}\n" for ln in header[1:])
+    path.write_text(f"{{format: v{CURRENT}}}\n{{title: {title}}}\n{rest}{draft_ref(file)}\n"
                     f"{{created: {when}}}\n{{modified: {when}}}\n", encoding="utf-8")
     return path
 

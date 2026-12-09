@@ -1,4 +1,4 @@
-# Lezione 5 di 26 — Tempi e tonalità: 3/4, 6/8, cambi di tempo e di tonalità, richiami trasposti.
+# Lezione 5 di 27 — Tempi e tonalità: 3/4, 6/8, cambi di tempo e di tonalità, richiami trasposti.
 # Brano originale: metri e tonalità
 #   3/4, 6/8 e 2/4, cambi di metro in linea, modulazioni (doppia stanghetta e bequadri di cortesia),
 #   tonalità con diesis e bemolle, richiamo trasposto automaticamente nella nuova tonalità,

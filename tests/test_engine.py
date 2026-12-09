@@ -6,6 +6,7 @@ import sys
 
 from modernsheet import layout, parse
 from modernsheet.fonts import registry
+from modernsheet.layout import DEFAULT_LABEL_COLOR, Layout, hex_rgb, layout_class
 from modernsheet.pdf import pdf_bytes
 from modernsheet.screen import screen_ops
 from modernsheet.theory import transpose_chord
@@ -1329,3 +1330,192 @@ def test_draft_pdf_pages(tmp_path, monkeypatch):
     assert len(dl.pages) == 2 and not any(o[0] == "image" for p in dl.pages for o in p)
     assert any(o[0] == "text" and o[3] == "Rendering PDF non ancora implementato su questa piattaforma" for o in dl.pages[0])
     assert parse("{format: v2}\n{title: B}\n{draft: $tmp=none.pdf}\n", base_dir=tmp_path).warnings
+
+
+def test_draft_text_transposed(tmp_path):
+    """A draft's text follows the transposition (SPEC §2.2c): its lines of chords (also after a label, with bar lines,
+    repeats, N.C.) move, root and bass only, in the notation they were written in (Italian too), spelled for the song's
+    key (or, without one, the first chord's) and each chord at its column where it fits; words stay as they are."""
+    from modernsheet.chords_over import transpose_text, transpose_token
+    text = "Intro: G  D  Em  C\n\nC              Am\nGira la luce, gira sul mare\nla luna e il mare\n"
+    up = transpose_text(text, 2)
+    assert up.splitlines() == ["Intro: A  E  F#m D", "", "D              Bm", "Gira la luce, gira sul mare",
+                               "la luna e il mare"]
+    assert transpose_text(text, 0) == text and transpose_text(text, 12) == text
+    assert transpose_text("DO7+   LA-   Sol#m/Re#  FA\nE la luna\n", 2, "D") == "RE7+   SI-   La#m/Fa    SOL\nE la luna\n"
+    assert transpose_text("C  G/B  Am7  x2\nEm7b5 A7 N.C. | Dm\n", 3, "Eb").splitlines() == \
+        ["Eb Bb/D Cm7  x2", "Gm7b5 C7 N.C. | Fm"]
+    assert transpose_text("F  Bb  C7\nsole\n", 1).startswith("F# B   C#7")      # as the .chs: up with sharps
+    assert transpose_token("parola", 2, "C") == "parola"
+    (tmp_path / "d.txt").write_text("G     D\nciao a tutti\n")
+    head = "{format: v2}\n{title: T}\n{draft: $tmp=d.txt}\n"
+    assert parse(head, transpose=2, base_dir=tmp_path).draft_text == "A     E\nciao a tutti\n"
+    assert parse("{format: v2}\n{title: T}\n{key: G}\n" + head[24:], transpose=-1, base_dir=tmp_path).draft_text \
+        .startswith("Gb    Db")                                    # the song's key, transposed, spells it
+    assert parse(head, base_dir=tmp_path).draft_text == "G     D\nciao a tutti\n"
+
+
+def page_texts(dl, i):
+    """The strings drawn on page i, in order."""
+    return [op[3] for op in dl.pages[i] if op[0] == "text"]
+
+
+def test_grid_theme():
+    """The grid style (SPEC §4.0, {theme: grid}): no staff, clef, key or time signature, every row closed on the
+    left; section labels in an outlined box; the title in capitals; always the grid of chords (notated bars are
+    bars of their chords); rows closer than the other styles'."""
+    src = ("{format: v2}\n{title: Griglia}\n{key: D}\n{theme: grid}\n\n{start_of_verse: A}\n"
+           "| [D] | [Bm] | [Em7] [A7] | [D] |\n{end_of_verse}\n")
+    song = parse(src)
+    assert song.meta["theme"] == "grid" and not song.warnings
+    grid = Layout(song, theme="grid").run()
+    book = Layout(parse(src), theme="realbook").run()
+    texts = page_texts(grid, 0)
+    assert "GRIGLIA" in texts and "Griglia" not in texts
+    staff = [op for op in book.pages[0] if op[0] == "line" and op[2] == op[4]]           # horizontal lines
+    long = [op for op in grid.pages[0] if op[0] == "line" and op[2] == op[4] and op[3] - op[1] > 300]
+    assert len(long) == 1 and len(staff) >= 6                       # the header's rule only: no staff lines
+    first_chord = min(op[1] for op in grid.pages[0] if op[0] == "text" and op[3] == "D")
+    assert first_chord < 42 + 20                                    # no clef or key signature before the first bar
+    boxes = [op for op in grid.pages[0] if op[0] == "rect" and op[7] is not None and op[6] is not None]
+    assert boxes and boxes[0][7] == DEFAULT_LABEL_COLOR      # the label's box: a line in the section colour,
+    assert all(v > 0.85 for v in boxes[0][6])                       # a light tint inside
+    two = src.replace("{end_of_verse}\n", "{end_of_verse}\n{start_of_chorus: R}\n| [G] |\n{end_of_chorus}\n")
+    strokes = lambda dl: [op[7] for op in dl.pages[0] if op[0] == "rect" and op[7] is not None and op[6] is not None]
+    by_type = strokes(Layout(parse(two), theme="grid", label_colors="by_type").run())
+    assert len(set(by_type)) == 2                                   # one colour per kind of section, as the other styles
+    assert set(strokes(Layout(parse(two), theme="grid", label_colors="#CC3300").run())) == {hex_rgb("#CC3300")}
+    assert Layout(song, theme="grid").st.row_height < Layout(song, theme="realbook").st.row_height
+    notated = parse("{format: v2}\n{title: N}\n{theme: grid}\n{start_of_notes}\n[C]c4 d e f |\n{end_of_notes}\n")
+    assert not any(b.notation for b in Layout(notated, theme="grid").song.bars)
+    assert parse("{format: v2}\n{title: T}\n{theme: grille}\n").warnings     # an unknown style is still a warning
+
+
+CSM_SOURCE = "= Intro\n(C Am7 Dm7_G7 G7)x2\n\n= Strofa\nC % Fmaj7 %\n- piano\n"
+
+
+def test_draft_chordsheet_source(tmp_path):
+    """A draft whose .txt is a chordsheet.com source (SPEC §2.2c) is converted as the import does and drawn as a chart
+    in the grid style, with the ribbon, before the sections; it takes the song's header where it has none of its own and
+    follows the transposition. A text with words and chords over them stays text."""
+    from modernsheet.chordsheet_com import is_source
+    assert is_source(CSM_SOURCE)
+    assert not is_source((EX / "026_bozza.draft.txt").read_text())
+    assert not is_source("C     G\nla luna e il mare\nsotto la luce del faro\n")
+    (tmp_path / "d.draft.txt").write_text(CSM_SOURCE)
+    head = "{format: v2}\n{title: Idea}\n{key: C}\n{draft: $tmp=d.draft.txt}\n"
+    song = parse(head + "\n{start_of_verse: B}\n| [F] | [G] |\n{end_of_verse}\n", base_dir=tmp_path)
+    assert song.draft_text is None and song.draft_song is not None and not song.warnings
+    assert song.draft_song.meta["title"] == "Idea" and song.draft_song.meta["key"] == "C"
+    dl = layout_class(song)(song).run()
+    assert len(dl.pages) == 2
+    assert any(op[0] == "rtext" for op in dl.pages[0])              # the ribbon
+    assert "IDEA" in page_texts(dl, 0) and "Intro" in page_texts(dl, 0)
+    assert "BrushText" in dl.fonts                                  # the chart's faces, for the PDF
+    pdf_bytes(dl)
+    up = parse(head, transpose=3, base_dir=tmp_path)
+    assert up.draft_song.meta["key"] == "Eb" and up.draft_song.bars[0].events[0].chord == "Eb"
+    (tmp_path / "t.draft.txt").write_text("Title: Sorgente\n" + CSM_SOURCE)
+    own = parse(head.replace("d.draft", "t.draft"), base_dir=tmp_path)
+    assert own.draft_song.meta["title"] == "Sorgente"
+
+
+def test_transposition_direction_spelling():
+    """Up with sharps, down with flats (SPEC §2.4): C +1 is C#, D -1 is Db, so -11 gives Db where +1 gives C#; the key
+    too, when it exists spelled that way (G +1 is Ab, with its chords: there is no G# major); natural names stay."""
+    from modernsheet.theory import transpose_key
+    assert transpose_key("C", 1) == "C#" and transpose_key("D", -1) == "Db" and transpose_key("C", -11) == "Db"
+    assert transpose_key("C", -1) == "B" and transpose_key("G", 1) == "Ab" and transpose_key("Dm", -1) == "C#m"
+    assert transpose_chord("C", 1, "C#") == "C#" and transpose_chord("D/F#", 1, "C#") == "D#/G"
+    assert transpose_chord("D", -1, "Db") == "Db" and transpose_chord("C", 1, "Ab") == "Db"
+    song = parse("{format: v2}\n{title: T}\n{key: C}\n{start_of_verse}\n| [C] | [F] | [G7] |\n{end_of_verse}\n", 1)
+    assert song.meta["key"] == "C#" and [b.events[0].chord for b in song.bars] == ["C#", "F#", "G#7"]
+    down = parse("{format: v2}\n{title: T}\n{key: D}\n{start_of_verse}\n| [D] | [A7] |\n{end_of_verse}\n", -1)
+    assert down.meta["key"] == "Db" and [b.events[0].chord for b in down.bars] == ["Db", "Ab7"]
+
+
+def test_draft_chart_follows_the_options(tmp_path):
+    """A chordsheet.com draft's chart takes the song's options that make sense on it (SPEC §2.2c): chord size, row
+    spacing, bar widths, font among the grid's; the lyrics view keeps its uniform grid (the panel hides bar widths)."""
+    (tmp_path / "d.draft.txt").write_text(CSM_SOURCE)
+    song = lambda extra="": parse("{format: v2}\n{title: Idea}\n" + extra + "{draft: $tmp=d.draft.txt}\n", base_dir=tmp_path)
+
+    def chord_sizes(dl):
+        return {op[5] for op in dl.pages[0] if op[0] == "text" and op[3] in ("C", "Am")}
+    base = layout_class(song())(song()).run()
+    big = layout_class(song())(song(), chord_size=150).run()
+    assert max(chord_sizes(big)) > max(chord_sizes(base))
+    assert layout_class(song())(song("{chord_size: 150%}\n")).run().pages == big.pages        # the song's own too
+    assert layout_class(song())(song(), row_spacing="wide").run().pages != base.pages
+    assert layout_class(song())(song(), font="hand").run().fonts.get("HandScript")
+    fit = Layout(song(), bar_width="fit").run().pages
+    assert fit != base.pages
+    from modernsheet.lyrics_view import LyricsLayout
+    assert LyricsLayout(song(), bar_width="fit").run().pages == LyricsLayout(song()).run().pages
+
+
+@pytest.mark.parametrize("theme", ["grid", "realbook", "clean"])
+def test_annotations_clear_of_large_chords(theme):
+    """Annotations over large chords, or large annotations (sizes over 140 %), go up over the chord (and the row makes
+    room), so the highlighter never covers it (Layout.annotation_base); at the normal size nothing moves."""
+    src = ('{format: v2}\n{title: T}\n{start_of_verse: A}\n| [A "1°"] [Bm] | [C "2°"] |\n| [D "ad lib."] | [E] |\n'
+           '{end_of_verse}\n')
+    for k, n in ((100, 100), (150, 160), (200, 200)):              # chords, annotations (%)
+        dl = Layout(parse(src), theme=theme, chord_size=k, note_size=n).run()
+        ops = dl.pages[0]
+        notes = [op for op in ops if op[0] == "text" and op[3] in ("1°", "2°", "ad lib.")]
+        chords = [op for op in ops if op[0] == "text" and op[3] in ("A", "C", "D") and op[5] > 12]   # not the label
+        for n in notes:
+            chord = min(chords, key=lambda c: abs(c[1] - n[1]) + abs(c[2] - n[2]))
+            chord_top = chord[2] + chord[5] * 0.79              # a capital's height over its baseline (the fonts')
+            assert n[2] - 0.24 * n[5] >= chord_top + 1, (theme, k, n[3])     # the highlighter's lower edge
+
+
+def test_grid_default_sizes():
+    """The grid at 100 % is what it was before 0.90 with chords at 150 % and rows at 80 % (Theme.chord_scale,
+    row_scale); a draft's chart (drawn as a grid) follows, and the other styles do not change."""
+    src = "{format: v2}\n{title: T}\n{start_of_verse: A}\n| [C] | [G7] |\n| [Am] | [F] |\n{end_of_verse}\n"
+    new = Layout(parse(src), theme="grid").run().pages
+    th = Layout(parse(src), theme="grid").th
+    assert th.chord_size == 19 * 1.5
+    assert new != Layout(parse(src), theme="grid", chord_size=150).run().pages     # 150 % is now larger still
+    assert Layout(parse(src), theme="grid").row_spacing == 0.8
+    big = Layout(parse(src), theme="grid", chord_size=200).th.chord_size
+    assert big == 19 * 1.5 * 2                                      # the panel's percentages start from there
+    assert Layout(parse(src), theme="realbook").th.chord_size == 17
+
+
+def test_grid_compact_header():
+    """Grid header (compact_header): key, time and tempo on one line joined by " - ", the title smaller and the
+    music starting higher than in the other styles."""
+    src = "{format: v2}\n{title: T}\n{key: F}\n{tempo: 112}\n{start_of_verse: A}\n| [F] |\n{end_of_verse}\n"
+    texts = [op[3] for op in Layout(parse(src), theme="grid").run().pages[0] if op[0] == "text"]
+    assert "Key F - 4/4 - ♩ = 112" in texts
+    assert Layout(parse(src), theme="grid").th.title_size == 21
+    rb = [op[3] for op in Layout(parse(src), theme="realbook").run().pages[0] if op[0] == "text"]
+    assert "Key F" in rb and not any(" - 4/4" in s for s in rb)                  # the other styles: two lines
+
+
+def test_grid_first_row_closer_to_its_label():
+    """Grid: a section's first row goes 10 pt closer to its label (label_gap), unless something sits over its chords
+    (here an annotation), which keeps its room; the other styles do not change."""
+    def chord_y(src, theme="grid"):
+        ops = Layout(parse(src), theme=theme).run().pages[0]
+        return next(op[2] for op in ops if op[0] == "text" and op[3] == "C" and op[5] > 12)
+    plain = "{format: v2}\n{title: T}\n{start_of_verse: A}\n| [C] | [G] |\n{end_of_verse}\n"
+    noted = plain.replace("[G]", '[G "1°"]')
+    assert chord_y(plain, "grid") - chord_y(noted, "grid") > 9
+    assert Layout(parse(plain), theme="realbook").label_gap(None) == 0                # the other styles: as before
+
+
+@pytest.mark.parametrize("theme", ["grid", "realbook"])
+def test_boxes_side_by_side_keep_apart(theme):
+    """Sections without bars go side by side (draw_box), with a gap between their boxes: header_width counts the
+    box's sides in every style, the grid's outlined box too."""
+    src = ("{format: v2}\n{title: T}\n{start_of_verse: A}\n| [C] |\n{end_of_verse}\n"
+           "{start_of_chorus: Ritornello}\n{end_of_chorus}\n{start_of_verse: Strofa}\n{end_of_verse}\n")
+    ops = Layout(parse(src), theme=theme).run().pages[0]
+    boxes = sorted((op[1], op[1] + op[3]) for op in ops if op[0] == "rect" and op[6] is not None and op[3] < 200
+                   and op[6] != (1, 1, 1))
+    pairs = [(a, b) for a, b in zip(boxes, boxes[1:])]
+    assert pairs and all(b[0] - a[1] >= 8 for a, b in pairs[-1:]), boxes

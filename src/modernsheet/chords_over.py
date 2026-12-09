@@ -111,6 +111,88 @@ def label(line: str) -> tuple[str, str, str] | None:
     return LABELS[word.lower()], shown[:1].upper() + shown[1:], rest
 
 
+# ---- transposing such a text as it is (a draft, SPEC §2.2c) ---------------------------------------------------------
+
+ITALIAN_OF = {v: k.upper() for k, v in ITALIAN.items()}           # "C" → "DO"
+
+
+def _moved_root(root: str, acc: str, semis: int, names: list[str]) -> str:
+    """A root (and its accidental) moved by `semis`, spelled with `names`, in the notation it was written in:
+    letters, or Italian ("DO", "Do", "do")."""
+    from .theory import PITCH
+    name = names[(PITCH[_letter(root) + acc.replace("♯", "#").replace("♭", "b")] + semis) % 12]
+    if len(root) == 1:
+        return name
+    word = ITALIAN_OF[name[0]] + name[1:]
+    return word if root.isupper() else word[:1] + word[1:].lower() if root[:1].isupper() else word.lower()
+
+
+def transpose_token(token: str, semis: int, key: str) -> str:
+    """A chord as written moved by `semis`: root and bass only, the rest as it is ("DO7+/9" up 2 → "RE7+/9")."""
+    from .theory import transposed_names
+    m = TOKEN.fullmatch(token)
+    if not m or not chord(token):
+        return token
+    root, acc, suffix, bass, bass_acc = m.groups()
+    names = transposed_names(semis, key)
+    out = _moved_root(root, acc, semis, names) + suffix
+    if bass:
+        out += "/" + _moved_root(bass, bass_acc or "", semis, names)
+    return out
+
+
+def chord_columns(line: str) -> int | None:
+    """Where the chords of a line start, if it is a line of chords (also after a label: "Intro: G D"); None if not."""
+    if chords_of(line) is not None:
+        return 0
+    m = LABEL.fullmatch(line.strip())
+    if m and m.group(3) and chords_of(m.group(3)) is not None:
+        return len(line) - len(line.lstrip()) + m.start(3)
+    return None
+
+
+def transpose_line(line: str, semis: int, key: str) -> str:
+    """A line of chords with every chord moved, each still at its column where it fits (a longer one pushes the next
+    along, one space apart); any other line as it is."""
+    start = chord_columns(line)
+    if start is None or semis % 12 == 0:
+        return line
+    out = line[:start]
+    for m in re.finditer(r"\S+", line[start:]):
+        col = start + m.start()
+        if len(out) < col:
+            out += " " * (col - len(out))
+        elif out and not out.endswith(" "):
+            out += " "
+        out += transpose_token(m.group(), semis, key)
+    return out
+
+
+def guess_key(text: str) -> str:
+    """The key to spell a transposed text in, when the song does not say it: the first chord of its lines of chords
+    (minor if it is)."""
+    for line in text.splitlines():
+        start = chord_columns(line)
+        if start is None:
+            continue
+        for _, name in chords_of(line[start:]) or []:
+            m = re.match(r"([A-G][#b]?)(m(?!aj))?", name)
+            if m:
+                return m.group(1) + ("m" if m.group(2) else "")
+    return "C"
+
+
+def transpose_text(text: str, semis: int, key: str = "") -> str:
+    """A text with the chords written over the words (a draft) transposed: every line of chords moved by `semis`,
+    spelled for `key` (already transposed; guessed from the first chord, then transposed, if not given). The words
+    and every other line stay as they are."""
+    from .theory import transpose_key
+    if semis % 12 == 0:
+        return text
+    key = key or transpose_key(guess_key(text), semis)
+    return "\n".join(transpose_line(ln, semis, key) for ln in text.split("\n"))
+
+
 def merge(chords: list[tuple[int, str]], words: str) -> str:
     """The words with each chord put in at its column; the chords past the end of the words follow them, in order."""
     words = words.rstrip()

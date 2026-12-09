@@ -1,4 +1,4 @@
-# Lezione 18 di 26 — Accordi e note: righe di accordi e un blocco di note nella stessa sezione (l'editor visuale le modifica insieme).
+# Lezione 18 di 27 — Accordi e note: righe di accordi e un blocco di note nella stessa sezione (l'editor visuale le modifica insieme).
 # Brano originale scritto per gli esempi di Modern Sheet: accordi e note nella stessa sezione.
 #   Righe di sole sigle, poi un blocco {start_of_notes} con gli accordi sulle note, le sillabe (w:) e le annotazioni,
 #   poi di nuovo sigle; nel Riff una scaletta in biscrome (32) e semibiscrome (64). Nell'app, Modifica visuale

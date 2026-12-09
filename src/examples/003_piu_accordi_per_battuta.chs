@@ -1,4 +1,4 @@
-# Lezione 3 di 26 — Più accordi per battuta: due, tre o quattro accordi nella stessa battuta, che si dividono i movimenti; sigle semplici e jazz.
+# Lezione 3 di 27 — Più accordi per battuta: due, tre o quattro accordi nella stessa battuta, che si dividono i movimenti; sigle semplici e jazz.
 # Brano originale scritto per gli esempi di Modern Sheet.
 #   Gli accordi di una battuta senza durata si dividono i movimenti in parti uguali: | [C] [G] | due movimenti
 #   ciascuno, | [C] [Am] [F] [G] | uno ciascuno. Con :N si dà la durata in movimenti: [Gm7:3] [C7:1].

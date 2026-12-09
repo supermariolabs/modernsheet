@@ -12,6 +12,27 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.91.3 — 9 dicembre 2026 {#v0.91.3}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.91.3) · app per macOS, Windows, Linux e Android
+
+- **Stile Griglia** (`{theme: grid}`, *Aspetto › Stile › Griglia*): le battute come celle di accordi, senza pentagramma,
+  come in una chord chart. Titolo in maiuscolo e centrato, intestazione compatta con tonalità, tempo e metronomo su una
+  riga, sezioni colorate come negli altri stili (un colore o per tipo), accordi grandi e righe vicine; le dimensioni e
+  la spaziatura di *Aspetto* partono da lì.
+- **Bozze da chordsheet.com**: una bozza con il testo di un brano di chordsheet.com (campo *Chords*) si disegna come
+  griglia, con la stessa impaginazione del sito e i nostri font, e segue le opzioni di *Aspetto* che hanno senso (le
+  altre sono disattivate). Le proprietà del brano scritte come commenti in cima al testo (`# Key: E Major`,
+  `# Tags: …`) danno titolo, autore, tonalità, metro e tag, anche nell'importazione.
+- **Trasposizione**: in su gli accordi prendono i diesis (C → C#), in giù i bemolli (D → Db), così si sceglie la
+  grafia; anche nelle bozze di testo con gli accordi sopra, che ora si traspongono con il brano.
+- **Annotazioni sopra accordi grandi**: con accordi o annotazioni ingranditi le annotazioni salgono sopra l'accordo
+  invece di coprirlo.
+- **Importa › Da file…** come prima voce del menu, con i formati accettati sotto.
+- Correzioni: *Rinomina cartella* durante una sincronizzazione la ferma e rinomina subito; su desktop **Esc** in
+  schermo intero fa uscire insieme finestra e app; la tonalità «E Minor (1 #)» di chordsheet.com si legge; nell'app
+  Android le bozze in PDF si vedono.
+
 ## 0.84.0 — 9 dicembre 2026 {#v0.84.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.84.0) · app per macOS, Windows, Linux e Android

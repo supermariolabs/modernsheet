@@ -156,6 +156,7 @@ class Song:
     draft_file: str = ""       # as written, relative to the song's folder
     draft_text: str | None = None   # the file's text, when it could be read (.txt)
     draft_pdf: str = ""        # the file's full path, a .pdf that is there (its pages drawn by pdf_pages)
+    draft_song: "Song | None" = None   # a .txt that is a chordsheet.com source: converted, drawn as a grid of chords
 
     @property
     def bars(self) -> list[Bar]:

@@ -84,7 +84,7 @@ Write chords in a readable text format (`.chs`) and Modern Sheet lays them out l
 {end_of_chorus}
 ```
 
-The full reference is at [modernsheet.app/en/format](https://modernsheet.app/en/format/); the examples in [`src/examples/`](src/examples/) are a tutorial of 26 lessons, from `001_primi_accordi.chs` to `026_bozza.chs`, that show every feature, with their PDFs in [`examples-pdf/`](examples-pdf/).
+The full reference is at [modernsheet.app/en/format](https://modernsheet.app/en/format/); the examples in [`src/examples/`](src/examples/) are a tutorial of 27 lessons, from `001_primi_accordi.chs` to `027_bozza_da_chordsheet.chs`, that show every feature, with their PDFs in [`examples-pdf/`](examples-pdf/).
 
 ## Quick start
 

@@ -52,13 +52,43 @@ def key_signature(key: str) -> int:
     return MAJOR_SIG[_major_name((pc + 3) % 12 if minor else pc, prefer)]
 
 
+def direction_names(semis: int) -> list[str]:
+    """The names of a transposition (SPEC §2.4): up with sharps (C → C#), down with flats (D → Db)."""
+    return SHARP_NAMES if semis > 0 else FLAT_NAMES
+
+
+def real_key(name: str) -> bool:
+    """A key with a signature of at most 7 accidentals spelled as written: G# major or Dbm are not."""
+    minor = name.endswith("m")
+    root = name[:-1] if minor else name
+    if not minor:
+        return root in MAJOR_SIG
+    rel = [n for n in MAJOR_SIG if PITCH[n] == (PITCH[root] + 3) % 12]
+    return any((MAJOR_SIG[n] > 0) == ("#" in root) or (MAJOR_SIG[n] < 0) == ("b" in root) or MAJOR_SIG[n] == 0
+               for n in rel if not ("#" in root and MAJOR_SIG[n] < 0) and not ("b" in root and MAJOR_SIG[n] > 0))
+
+
 def transpose_key(key: str, semis: int) -> str:
+    """The key moved by `semis`, named in the direction of the transposition (up: C → C#, down: D → Db) when that key
+    exists, else as its usual spelling (G up 1 is Ab: there is no G# major)."""
     if semis % 12 == 0:
         return key
     pc, minor = parse_key(key)
     new_pc = (pc + semis) % 12
+    wanted = direction_names(semis)[new_pc] + ("m" if minor else "")
+    if real_key(wanted):
+        return wanted
     major = _major_name((new_pc + 3) % 12 if minor else new_pc, None)
     return spelling_for(major)[new_pc] + "m" if minor else major
+
+
+def transposed_names(semis: int, key: str) -> list[str]:
+    """The names of the chords of a song transposed by `semis` into `key` (already transposed): in the direction of the
+    transposition, unless the key had to be spelled the other way (G up 1: Ab, so its chords Ab Db Eb)."""
+    root = key.strip()[:-1] if key.strip().endswith("m") else key.strip()
+    if ("b" in root and semis > 0) or ("#" in root and semis < 0):
+        return spelling_for(key)
+    return direction_names(semis)
 
 
 def spelling_for(key: str) -> list[str]:
@@ -73,7 +103,7 @@ def transpose_chord(chord: str | None, semis: int, key: str) -> str | None:
     if not m:
         return chord
     root, quality, bass = m.groups()
-    names = spelling_for(key)
+    names = transposed_names(semis, key)
     out = names[(PITCH[root] + semis) % 12] + quality
     if bass:
         out += "/" + names[(PITCH[bass] + semis) % 12]

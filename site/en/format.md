@@ -57,7 +57,7 @@ The directives at the top of the file, before the first section, describe the so
 | `tempo` | `{tempo: 96}` | BPM, shown as ♩ = 96. |
 | `capo` | `{capo: 2}` | Capo: shown in the header; in the [tablature](#guitar-tablature) frets count from the capo. |
 | `tags` | `{tags: jazz, ballad}` | Labels for the library (search with `#jazz`); several lines add up. Not printed. |
-| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | How the song is shown: style (`realbook`, `clean`), the style's font (`hand` or `brush` for the Fake Book, `sans`, `engraved` or `legible` for the Clean), chord symbols (`text`, `jazz`), note names (`letters`, `italian`); `page_fit` (`one`, `two`) from versions up to 0.68.0 is still read. In the app *Appearance › Save in the song* writes them. |
+| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | How the song is shown: style (`realbook`, `clean`, `grid`), the style's font (`hand` or `brush` for the Fake Book, `sans`, `engraved` or `legible` for the Clean), chord symbols (`text`, `jazz`), note names (`letters`, `italian`); `page_fit` (`one`, `two`) from versions up to 0.68.0 is still read. In the app *Appearance › Save in the song* writes them. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (equal bars, the app's *Grid*) or `fit`. See [Layout](#layout). |
 | `bars_per_line` | `{bars_per_line: 6}` | Bars per row. See [Layout](#layout). |
 | `row_spacing` | `{row_spacing: wide}` | Space between rows: `compact`, `normal`, `wide`, `extra` or a percentage between 50% and 300% (`120%`). |
@@ -83,7 +83,11 @@ Sometimes a song is needed before there is time to write it in the `.chs`: for i
 
 Either way the file is copied next to the song as `name.draft.txt` (or `name.draft.pdf`), so it syncs and goes into the `.zip` with the song.
 
-A **PDF** can be a draft too (`{draft: $tmp=file.pdf}`, for instance a photo of a chart saved as PDF): each of its pages takes a whole page, with the **Draft** ribbon, and the `.chs` sections come after. The pages are drawn by the system's own PDF reader, on every platform; on Linux it takes Poppler, which GNOME and KDE desktops already have (without it, a page says so).
+When you transpose the song the chords of the text move too: those on lines of chords only (also after a label like `Intro:`), each over its syllable and in the notation it is written in (`DO7+` becomes `RE7+`); the words stay as they are.
+
+If the file is the **text of a chordsheet.com song** (the one in its *Chords* field, the same that *Import › From chordsheet.com* takes), Modern Sheet recognises it and draws it as a grid of chords in the **Grid** style, close to how chordsheet.com shows it, with the **Draft** ribbon; it is transposed with the song. Your own song can use this style too, with `{theme: grid}`. In **Appearance** the sizes of chords and annotations, the row spacing, the bars, the chord symbols and the font apply to the grid too; the options that do nothing on a grid (staff, lyrics, notation); sections are coloured as in the other styles, one colour or by type are greyed out.
+
+A **PDF** can be a draft too (`{draft: $tmp=file.pdf}`, for instance a photo of a chart saved as PDF): each of its pages takes a whole page, with the **Draft** ribbon, and the `.chs` sections come after; a PDF stays as it is, also when you transpose. The pages are drawn by the system's own PDF reader, on every platform; on Linux it takes Poppler, which GNOME and KDE desktops already have (without it, a page says so).
 
 ## Sections
 

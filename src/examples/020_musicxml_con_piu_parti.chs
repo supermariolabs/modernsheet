@@ -1,4 +1,4 @@
-# Lezione 20 di 26 — MusicXML con più parti: scegliere la parte di un MusicXML (part=…) e prendere le sigle da un'altra parte.
+# Lezione 20 di 27 — MusicXML con più parti: scegliere la parte di un MusicXML (part=…) e prendere le sigle da un'altra parte.
 # Esempio originale (SPEC §2.12): un MusicXML con più parti. due_parti.musicxml ha la parte "Accordi" (solo sigle)
 #   e la parte "Voce" (melodia e testo): part="Voce" sceglie quale leggere (anche part=2, il suo numero); la Voce
 #   non ha sigle e le prende dalla parte che le ha. Senza part=… si legge la prima, con un avviso.

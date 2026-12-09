@@ -62,6 +62,7 @@ def atoms(line: TextLine, chords: bool = True) -> list[Atom]:
 
 
 class LyricsLayout(Layout):
+    bar_options = False                 # its draft chart keeps the uniform grid: the panel hides bar widths here
     TEXT_SCALE = 1.3                # words are what one reads here: larger than under a staff
     CHORD_SCALE = 0.74
     CHORD_INK = (0.0, 0.31, 0.66)   # chords apart from the words at a glance (a darker blue than the boxes)

@@ -1,4 +1,4 @@
-# Lezione 12 di 26 — Segni con testo: gli stessi segni di navigazione in un brano con il testo cantato.
+# Lezione 12 di 27 — Segni con testo: gli stessi segni di navigazione in un brano con il testo cantato.
 # Brano originale con testo cantato e segni di navigazione: Segno, To Coda, D.S. al Coda, Coda
 {format: v2}
 {title: 012 · Segni con testo}

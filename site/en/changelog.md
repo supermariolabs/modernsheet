@@ -12,6 +12,26 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.91.3 — December 9, 2026 {#v0.91.3}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.91.3) · apps for macOS, Windows, Linux and Android
+
+- **Grid style** (`{theme: grid}`, *Appearance › Style › Grid*): bars as cells of chords, without staff, as in a chord
+  chart. Title in capitals and centred, a compact header with key, time and tempo on one line, sections coloured as in
+  the other styles (one colour or by type), large chords and close rows; the sizes and spacing in *Appearance* start from
+  there.
+- **Drafts from chordsheet.com**: a draft with the text of a chordsheet.com song (its *Chords* field) is drawn as a
+  grid, with the site's layout and our fonts, and follows the *Appearance* options that make sense there (the others are
+  disabled). The song's properties written as comments at the top of the text (`# Key: E Major`, `# Tags: …`) give
+  title, artist, key, time and tags, when importing too.
+- **Transposition**: up, chords take sharps (C → C#), down, flats (D → Db), so you choose the spelling; drafts with
+  the chords above the lyrics now transpose with the song as well.
+- **Annotations over large chords**: with enlarged chords or annotations, annotations move above the chord instead of
+  covering it.
+- **Import › From file…** first in the menu, with the accepted formats below it.
+- Fixes: *Rename folder* during a sync stops it and renames at once; on desktop **Esc** in full screen takes window
+  and app out together; chordsheet.com's key «E Minor (1 #)» is read; PDF drafts show in the Android app.
+
 ## 0.84.0 — December 9, 2026 {#v0.84.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.84.0) · apps for macOS, Windows, Linux and Android

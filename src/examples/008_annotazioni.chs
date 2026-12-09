@@ -1,4 +1,4 @@
-# Lezione 8 di 26 — Annotazioni: brevi note sugli accordi, tra virgolette: gradi, indicazioni, dinamiche.
+# Lezione 8 di 27 — Annotazioni: brevi note sugli accordi, tra virgolette: gradi, indicazioni, dinamiche.
 # Brano originale che mostra le annotazioni sugli accordi: testo breve tra virgolette dentro le parentesi,
 #   [A "1°"]  [Dm7 "II"]  [G7 "ad lib."]; si combinano con durate e segni ritmici; ["---"] è un'annotazione da sola.
 # Il voicing per pianoforte: [C7 $left=3,7 $right=9,b5] dice quali gradi suona ogni mano; nell'anteprima dell'app,

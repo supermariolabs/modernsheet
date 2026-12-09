@@ -985,6 +985,32 @@ def test_appearance_panel_tabs_and_lyrics_view():
         assert p.hide_row.visible == (view == "lyrics")                    # columns and page: in both views
 
 
+def test_appearance_on_a_grid_of_chords():
+    """The grid style, or a song that is only a chordsheet.com draft (always drawn as a grid): the options that change
+    nothing there stay, greyed and not active (staff, lyrics, notation; for such a draft also view and
+    style); sizes of chords and annotations, rows, bars, symbols and the grid's fonts work (SPEC §8.2)."""
+    import look_panel
+
+    def off(p):
+        return {name for name, row in (("view", p.view_row), ("theme", p.theme_row), ("colors", p.colors_row),
+                                       ("notation", p.notation_row), ("staff", p.staff_stepper),
+                                       ("lyrics", p.lyric_stepper)) if row.disabled}
+    assert off(_panel()) == set()
+    grid = _panel({"theme": "grid"})
+    assert off(grid) == {"notation", "staff", "lyrics"}                # section colours work on the grid too
+    assert grid.staff_stepper.opacity == look_panel.OFF_OPACITY and not grid.width_row.disabled
+    grid.look_for_view("lyrics")                                   # the lyrics view of a grid song: words, all as usual
+    assert off(grid) == set()
+    chart = _panel({look_panel.CHART_ONLY: True})
+    assert off(chart) == {"view", "theme", "notation", "staff", "lyrics"}
+    assert chart.theme_seg.selected == ["grid"] and chart.view_seg.selected == ["chords"]      # as it is drawn
+    assert [s.value for s in chart.font_seg.segments] == ["brush", "hand"] and chart.look_value("font") == "brush"
+    chart.font_seg.pick("hand")
+    assert chart.header_values() == {"font": "hand"}
+    chart.font_seg.pick("brush")
+    assert "font" not in chart.trial                                 # the grid's own font: no change
+
+
 def DEFAULT_SHOW(p):
     p.set_look("chords", "show")
     return "chords" not in p.trial                                             # showing them is what a song does
@@ -1879,3 +1905,69 @@ def test_chord_palette_keyboard_and_grid():
     assert len(d.ed.sec.bars) == 3
     d.do(d.erase)                                           # ⌫ at the start of the empty bar: it goes
     assert len(d.ed.sec.bars) == 2
+
+
+def test_rename_folder_stops_a_running_sync(tmp_path):
+    """Renaming a folder during a long sync (SPEC §8.3b) does not wait for its end: the sync is asked to stop after the
+    file in hand, the folder is renamed as soon as it has, and a new sync starts (it goes on from the saved progress)."""
+    import asyncio
+    import threading
+    import main
+    root = tmp_path / "lib"
+    (root / "Vecchia").mkdir(parents=True)
+    (root / "Vecchia" / "a.chs").write_text("{title: A}\n")
+    app = object.__new__(main.App)
+    stop = threading.Event()
+    toasts, synced = [], []
+    app.root, app.cwd, app._syncing = root, root, True
+    app._running_syncer = type("S", (), {"stop": stop})()
+    app.sync_state = lambda: None
+    app.rescan = lambda: None
+    app.toast = toasts.append
+    app.run = lambda coro: (coro.close(), synced.append(True))
+
+    async def ask(title, content, buttons):
+        content.controls[0].value = "Nuova"
+        return "ok"
+    app.ask = ask
+
+    async def scene():
+        async def sync_running():                    # the sync's thread: it ends once asked to stop
+            while not stop.is_set():
+                await asyncio.sleep(0.05)
+            app._syncing = False
+        running = asyncio.ensure_future(sync_running())
+        t0 = asyncio.get_running_loop().time()
+        await app.rename_folder(root / "Vecchia")
+        await running
+        return asyncio.get_running_loop().time() - t0
+    took = asyncio.run(scene())
+    assert stop.is_set() and took < 2
+    assert (root / "Nuova" / "a.chs").is_file() and not (root / "Vecchia").exists()
+    assert synced and not any("riprova" in t or "try again" in t for t in toasts)
+
+
+def test_window_leaving_full_screen_by_itself():
+    """Desktop: when the system takes the window out of full screen on its own (Esc on macOS, the green button), the
+    app leaves its full screen too; a system toggle back into full screen right after the app left it (Esc handled by
+    both) is undone; a full screen asked by the user with the window's button, later, stays (on_window_event)."""
+    import asyncio
+    import time
+    from types import SimpleNamespace as NS
+    import flet as ft
+    import main
+    app = object.__new__(main.App)
+    calls = []
+    app.fullscreen = True
+    app.set_fullscreen = lambda on, redraw=True: (calls.append(on), setattr(app, "fullscreen", on))
+    app.page = NS(window=NS(full_screen=True), update=lambda: None)
+    ev = lambda t: asyncio.run(app.on_window_event(NS(type=t)))
+    ev(ft.WindowEventType.LEAVE_FULL_SCREEN)
+    assert calls == [False] and not app.fullscreen                  # the app followed the window
+    app._window_full_at = time.monotonic()                          # the app had just left it itself
+    ev(ft.WindowEventType.ENTER_FULL_SCREEN)
+    assert app.page.window.full_screen is False                     # the system's late toggle: undone
+    app._window_full_at = time.monotonic() - 10                     # long after: the user's own choice
+    app.page.window.full_screen = True
+    ev(ft.WindowEventType.ENTER_FULL_SCREEN)
+    assert app.page.window.full_screen is True and calls == [False]

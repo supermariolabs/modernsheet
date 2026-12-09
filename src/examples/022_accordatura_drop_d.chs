@@ -1,4 +1,4 @@
-# Lezione 22 di 26 — Accordatura Drop D: accordature diverse ({tuning}) nella tablatura.
+# Lezione 22 di 27 — Accordatura Drop D: accordature diverse ({tuning}) nella tablatura.
 # Esempio originale: riff in accordatura Drop D ({tuning: drop D}: la 6ª corda scende a Re).
 # A inizio tablatura, al posto di "TAB", i nomi delle corde a vuoto; il Re più grave è la 6ª corda a vuoto.
 # Accordature: standard, drop D, double drop D, DADGAD, open G, open D, open E, half step down, bass,

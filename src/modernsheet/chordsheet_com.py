@@ -2,7 +2,8 @@
 
 Chord Sheet Maker keeps title, artist, key, tempo and time signature in form fields and
 the music in a plain-text "Chords" field. This importer reads that text, optionally
-preceded by header lines such as `Title: …`, `Artist: …`, `Key: …`, `BPM: …`, `Time: 3/4`.
+preceded by header lines such as `Title: …`, `Artist: …`, `Key: …`, `BPM: …`, `Time: 3/4`, also as comments with
+the site's property names (`# Key: E Major`, `# Time signature: 3:4`, `# Tags: …`; SPEC §9).
 
 Supported syntax (chordsheet.com manual):
   chords separated by blanks, one bar each       A B C D
@@ -42,8 +43,13 @@ from .i18n import tr
 from .library import new_song_path
 from .theory import CHORD_RE, PITCH, spelling_for
 
-HEADER_RE = re.compile(r"^\s*(title|titolo|artist|artista|composer|compositore|key|tonalit[aà]|bpm|tempo|"
-                       r"time|metro|capo|subtitle|annotation)\s*[:=]\s*(.+?)\s*$", re.I)
+# header lines, also written as comments ("# Key: E Major"): the backup of an account keeps the song's properties so
+HEADER_RE = re.compile(r"^\s*#?\s*(title|titolo|artist|artista|composer|compositore|key|tonalit[aà]|bpm|tempo|"
+                       r"time signature|time|metro|capo|subtitle|annotation|small caption|tags)\s*[:=]\s*(.*?)\s*$",
+                       re.I)
+# other properties in the header comments ("# Progress: draft"): kept as comments of the song
+META_COMMENT_RE = re.compile(r"^\s*#\s*[A-Za-z][\w .]*:\s")
+KEY_NAME_RE = re.compile(r"^([A-Ga-g][b#]?)\s*(major|maj|minor|min|m)?(?:\s*\([^)]*\))?$", re.I)   # "E Minor (1 #)"
 VOLTA_RE = re.compile(r"^\d+\.(?:[-+]\d+\.)*$")
 TIME_RE = re.compile(r"^(\d+):(\d+)$")
 GROUP_END_RE = re.compile(r"^(.*?)(\)|:\|)(?:(\d+)x|x(\d+))?$")
@@ -52,7 +58,7 @@ SCALE = [0, 2, 4, 5, 7, 9, 11]
 
 SECTION_KINDS = {
     "intro": "intro", "verse": "verse", "strofa": "verse", "chorus": "chorus", "ritornello": "chorus",
-    "rit": "chorus", "refrain": "chorus", "bridge": "bridge", "inciso": "bridge", "pre-chorus": "bridge",
+    "rit": "chorus", "refrain": "chorus", "bridge": "bridge", "inciso": "bridge", "ponte": "bridge", "pre-chorus": "bridge",
     "prechorus": "bridge", "solo": "solo", "assolo": "solo", "interlude": "instrumental",
     "instrumental": "instrumental", "interludio": "instrumental", "outro": "outro", "coda": "coda",
     "ending": "outro", "finale": "outro", "tag": "outro", "vamp": "bridge",
@@ -396,14 +402,37 @@ class _Converter:
         break / new section, : or = section title (= with a double bar), - or ; text, else chords."""
         lines = list(self.lines)
         # optional header lines
-        while lines and (not lines[0].strip() or HEADER_RE.match(lines[0])):
-            m = HEADER_RE.match(lines.pop(0))
-            if m:
-                k, v = m.group(1).lower(), m.group(2)
-                k = {"titolo": "title", "artista": "artist", "compositore": "artist", "composer": "artist",
-                     "tonalità": "key", "tonalita": "key", "bpm": "tempo", "metro": "time",
-                     "annotation": "subtitle"}.get(k, k)
-                self.meta.setdefault(k, v)
+        captions = []                                    # small caption and annotation: the subtitle, as on the site
+        while lines and (not lines[0].strip() or HEADER_RE.match(lines[0]) or META_COMMENT_RE.match(lines[0])):
+            line = lines.pop(0)
+            m = HEADER_RE.match(line)
+            if not m:
+                if line.strip():
+                    self.preamble.append(line.strip()[1:].strip())
+                continue
+            k, v = m.group(1).lower(), m.group(2).replace("{", "(").replace("}", ")")
+            if not v or v == "-":                        # an empty property of the site
+                continue
+            k = {"titolo": "title", "artista": "artist", "compositore": "artist", "composer": "artist",
+                 "tonalità": "key", "tonalita": "key", "bpm": "tempo", "metro": "time", "time signature": "time",
+                 "annotation": "caption", "small caption": "caption"}.get(k, k)
+            if k == "key":                               # "E Major", "C# Minor" (the site's names) or "Em"
+                km = KEY_NAME_RE.match(v)
+                v = (km.group(1)[0].upper() + km.group(1)[1:] + ("m" if (km.group(2) or "").lower()
+                                                                  in ("minor", "min", "m") else "")) if km else v
+            if k == "tempo":
+                v = (re.match(r"\d+", v) or [v])[0]
+            if k == "time":
+                tm = re.fullmatch(r"(\d+)\s*[/:]\s*(\d+)", v)
+                if not tm:
+                    continue
+                v = f"{tm.group(1)}/{tm.group(2)}"
+            if k == "caption":
+                captions.append(v)
+                continue
+            self.meta.setdefault(k, v)
+        if captions:
+            self.meta.setdefault("subtitle", " - ".join(captions))
         for raw in lines:
             line = raw.strip()
             if not line:
@@ -451,6 +480,8 @@ class _Converter:
             if m.get(k):
                 out.append(f"{{{k}: {m[k]}}}")
         out.append(f"{{time: {num}/{den}}}")
+        if m.get("tags"):
+            out.append(f"{{tags: {m['tags']}}}")
         # bars per line: the most common line length of the original (long lines wrap by themselves,
         # shorter ones keep their break thanks to {br})
         widths = [len(it[1]) for s in self.sections for it in s["items"] if it[0] == "line"]
@@ -571,6 +602,20 @@ def bar_count(text: str) -> int:
     another kind is not taken for a song."""
     song = parse(convert(text).chs)
     return sum(any(e.chord and CHORD_RE.match(e.chord) for e in b.events) for b in song.bars)
+
+
+def is_source(text: str) -> bool:
+    """Whether a text is a chordsheet.com source (the "Chords" field) rather than words with chords over them: it gives
+    bars, and hardly any of its words are not chords (a draft's .txt is drawn as a chord chart then, SPEC §2.2c)."""
+    good = bad = 0
+    for b in parse(convert(text).chs).bars:
+        for e in b.events:
+            if e.chord and not e.symbol and e.chord not in ("/", "N.C."):
+                if CHORD_RE.match(e.chord):
+                    good += 1
+                else:
+                    bad += 1
+    return good > 0 and bad * 10 <= good
 
 
 def import_text(dest: Path, text: str, title: str = "", artist: str = "", origin: str = "") -> tuple[Path, list[str]]:

@@ -114,7 +114,7 @@ girano anche nelle app compilate e nei test senza interfaccia.
 
 | Modulo | Cosa fa | Simboli chiave |
 |---|---|---|
-| `theory.py` | tonalità, armature, trasposizione, grafia degli accordi | `parse_key`, `key_signature`, `transpose_key`, `transpose_chord`, `spelling_for`, `normalize_quality`, `CHORD_RE`, `KEY_RE`, `pretty_chord` |
+| `theory.py` | tonalità, armature, trasposizione, grafia degli accordi | `parse_key`, `key_signature`, `transpose_key`, `transpose_chord`, `direction_names` e `transposed_names` (in su i diesis, in giù i bemolli, SPEC §5), `real_key`, `spelling_for`, `normalize_quality`, `CHORD_RE`, `KEY_RE`, `pretty_chord` |
 | `model.py` | il modello dati | `Song` (meta, sections, warnings, tags, midi, `key_written`, `links` di `Link`, `bars`), `Section` (kind, label, bars, `lines` per la vista Testo, `is_ref`, `untitled`…), `Bar` (key, events, `line` = riga del sorgente, notation…), `Event` (chord: `None` continuazione, `"/"` stop; `symbol`: `_` `/` `%` scritti al posto di un accordo; dur, `written`, segni, `note` = annotazione), `TextLine`/`Seg` |
 | `formats/__init__.py` | versioni del formato e registro dei parser | `detect`, `parse`, `CURRENT`, `UPGRADES`, `upgrade`, `needs_upgrade`, `set_format` |
 | `formats/v1.py` | **il parser** del formato v1 | `Parser` (`parse` legge una riga alla volta: `directive`, `explicit_line` / `implicit_line` per le battute, `event` per l'interno di `[…]`, `chord`, `reference` per `{ref}`, `musicxml`, `notes_line`; `push_bar`, `resolve`), costanti `META_KEYS`, `LOOK_CHOICES`, `SONG_ONLY`, `START_MARKS`, `END_MARKS`; `parse_stamp`, `split_tags`, `escape_line` |
@@ -138,7 +138,7 @@ Note sul parser:
 
 | Modulo | Cosa fa | Simboli chiave |
 |---|---|---|
-| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni, pagine della bozza con il nastro (`Layout.start`, `Layout.draft_pdf_pages`, `Layout.ribbon`, SPEC §2.2c) | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up`, `ChordsLayout(Layout)` e `chord_grid` (vista Accordi, SPEC §4.9b) |
+| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni, pagine della bozza con il nastro (`Layout.start`, `Layout.draft_pdf_pages`, `Layout.draft_grid_pages` per i sorgenti di chordsheet.com, `Layout.ribbon`, SPEC §2.2c); stile Griglia senza pentagramma (`THEMES["grid"]`, `Theme.staff`, SPEC §4.0) | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up`, `ChordsLayout(Layout)` e `chord_grid` (vista Accordi, SPEC §4.9b) |
 | `lyrics_view.py` | vista Testo: parole con gli accordi sopra, una o due colonne, senza accordi | `LyricsLayout(Layout)`, `atoms`, `Atom` |
 | `fonts.py` | font e misure del testo | `FONT_FILES`, `THEME_FONTS`, `FACES`, `font_choice`, `fonts_for_theme`, `registry`, `FontRegistry.stringWidth` |
 | `display.py` | il formato di uscita (operazioni `rtext`, testo centrato e ruotato, per il nastro della bozza, e `image`, una pagina del PDF della bozza; con `DisplayList.bottoms` / `used_height`: fin dove arriva il contenuto, per la *Pagina intera* dello schermo intero) | `DisplayList`, `Surface`, `moved`, `ops_bottom` |
@@ -195,8 +195,8 @@ Note sul layout:
 | Modulo | Da | Note |
 |---|---|---|
 | `chordpro.py` | ChordPro standard | `convert` → `Conversion` (vista Testo); `import_text`; senza tonalità scrive quella rilevata (`keyfind.add_key`) |
-| `chords_over.py` | testo con gli accordi sopra le parole (.txt) | `to_chordpro` (poi `chordpro`), `looks_like`, nomi italiani (Do Re Mi) e convenzioni (7+, 7/9…) |
-| `chordsheet_com.py` | Chord Sheet Maker / chordsheet.com (testo o link pubblico) | `convert`, `fetch_public`, `import_text`; il login all'account è solo in `tools/chordsheet_import` (mai nell'app) |
+| `chords_over.py` | testo con gli accordi sopra le parole (.txt) | `to_chordpro` (poi `chordpro`), `looks_like`, nomi italiani (Do Re Mi) e convenzioni (7+, 7/9…); `transpose_text` (il testo di una bozza trasposto, chiamato dal parser v2, SPEC §2.2c) |
+| `chordsheet_com.py` | Chord Sheet Maker / chordsheet.com (testo o link pubblico) | `convert`, `fetch_public`, `import_text`, `is_source` (una bozza `.txt` che è un sorgente, SPEC §2.2c); il login all'account è solo in `tools/chordsheet_import` (mai nell'app) |
 | `ireal.py` | link `irealb://` e playlist | `read`, `to_chs` (ricostruisce ritornelli e richiami; `literal`), `import_text` |
 
 ---

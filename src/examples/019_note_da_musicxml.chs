@@ -1,4 +1,4 @@
-# Lezione 19 di 26 — Note da MusicXML: le battute notate lette da file MusicXML ({musicxml}); lo stesso brano della lezione 017.
+# Lezione 19 di 27 — Note da MusicXML: le battute notate lette da file MusicXML ({musicxml}); lo stesso brano della lezione 017.
 # Esempio con zone notate: le battute dentro {musicxml: …} vengono lette da file MusicXML
 # (note, accordi e testo) e scritte sul pentagramma; il resto del brano resta in sigle.
 {format: v2}

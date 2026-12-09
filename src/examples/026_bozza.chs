@@ -1,4 +1,4 @@
-# Lezione 26 di 26 — Bozza: {draft} segna un brano ancora da scrivere (nastro «Bozza» sulla card) e, con $tmp=file.txt, mostra il testo di quel file prima delle sezioni, con il nastro sulle sue pagine.
+# Lezione 26 di 27 — Bozza: {draft} segna un brano ancora da scrivere (nastro «Bozza» sulla card) e, con $tmp=file.txt, mostra il testo di quel file prima delle sezioni, con il nastro sulle sue pagine.
 # Brano originale: un brano appena abbozzato in un file di testo; le sezioni del .chs, quando ci sono, vengono dopo
 #   {draft: $tmp=file.txt}: il file sta accanto al brano (l'app lo copia come nome.draft.txt, che si sincronizza)
 {format: v2}

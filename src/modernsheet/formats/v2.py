@@ -34,6 +34,9 @@ class Parser(v1.Parser):
             else:
                 self.warn(f"voicings '{value}': expected hide, show or all")
             return
+        if name == "theme" and value.strip().lower() == "grid":    # 0.86, SPEC §4: the grid of chords
+            self.song.meta["theme"] = "grid"
+            return
         if name == "view" and value.strip().lower() == "chords":
             self.song.meta["view"] = "chords"
             return
@@ -46,6 +49,30 @@ class Parser(v1.Parser):
             self.song.meta["orientation"] = v
         else:
             self.warn(f"orientation '{value}': expected portrait or landscape")
+
+    def parse(self) -> Song:
+        song = super().parse()
+        if song.draft_text:                             # a chordsheet.com source: a chart of its own (SPEC §2.2c)
+            from .. import chordsheet_com
+            from ..theory import transpose_key
+            if chordsheet_com.is_source(song.draft_text):
+                m = song.meta
+                conv = chordsheet_com.convert(song.draft_text)
+                if "\n{title: " not in conv.chs:      # the song's header where the source has no title of its own
+                    conv = chordsheet_com.convert(song.draft_text, title=m.get("title", ""),
+                                                  subtitle=m.get("subtitle", ""),
+                                                  artist=m.get("artist") or m.get("composer", ""),
+                                                  # as written: the chart is transposed when it is parsed
+                                                  key=transpose_key(m["key"], -self.transpose)
+                                                  if song.key_written and m.get("key") else "")
+                song.draft_song = parse(conv.chs, self.transpose)
+                song.draft_text = None
+                return song
+        if song.draft_text and self.transpose:          # the chords of a draft's text move too (SPEC §2.2c)
+            from ..chords_over import transpose_text
+            song.draft_text = transpose_text(song.draft_text, self.transpose,
+                                             song.meta.get("key", "") if song.key_written else "")
+        return song
 
     DRAFT_RE = v1.re.compile(r'\$tmp\s*=\s*(?:"([^"]+)"|(.+))$')
     DRAFT_TYPES = (".txt", ".pdf")              # .pdf: its pages drawn where the platform can (pdf_pages.py)

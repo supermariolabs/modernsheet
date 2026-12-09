@@ -1,4 +1,4 @@
-# Lezione 4 di 26 — Sezioni e richiami: più sezioni, i richiami {ref} a una sezione già scritta, i riquadri affiancati e {br}.
+# Lezione 4 di 27 — Sezioni e richiami: più sezioni, i richiami {ref} a una sezione già scritta, i riquadri affiancati e {br}.
 {format: v2}
 {title: 004 · Sezioni e richiami}
 {subtitle: la scaletta in poco spazio}

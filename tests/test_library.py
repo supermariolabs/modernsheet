@@ -594,3 +594,17 @@ def test_drafts_in_the_library(tmp_path):
     renamed = L.rewrite_musicxml_refs("{draft: $tmp=a.draft.txt}\n", {"a.draft.txt": "x/a b.draft.txt"})
     assert renamed == '{draft: $tmp="x/a b.draft.txt"}\n'
     assert not L.read_info(tmp_path / "Idea veloce 2.chs").view and "draft" in __import__("modernsheet.blocks", fromlist=["HEADER"]).HEADER
+
+
+def test_draft_of_a_chordsheet_source(tmp_path):
+    """Import › Draft of a chordsheet.com source (a backup's .txt, SPEC §2.2c): the song's header from the properties
+    written as comments (title, artist, key, time, tags), not from the file's name; the file next to the song."""
+    from modernsheet import library
+    from modernsheet.formats import parse
+    text = "# Title: Chupa toda\n# Artist: -\n# Key: E Major\n# Tags: latin\n\n=Intro\n(E A E A_Bm)\n"
+    path = library.new_draft(tmp_path, "Chupa toda - Ignoto.txt", text.encode())
+    src = path.read_text()
+    assert path.name == "Chupa toda.chs" and "{title: Chupa toda}" in src and "{key: E}" in src and "{tags: latin}" in src
+    assert "{artist" not in src and (tmp_path / "Chupa toda - Ignoto.draft.txt").is_file()
+    song = parse(src, base_dir=tmp_path)
+    assert not song.warnings and song.draft_song is not None

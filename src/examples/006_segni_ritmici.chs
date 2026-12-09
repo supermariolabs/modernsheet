@@ -1,4 +1,4 @@
-# Lezione 6 di 26 — Segni ritmici: barre ritmiche [/], anticipi, legature, corona e rombo dentro le parentesi dell'accordo.
+# Lezione 6 di 27 — Segni ritmici: barre ritmiche [/], anticipi, legature, corona e rombo dentro le parentesi dell'accordo.
 # Brano originale che mostra i segni ritmici dentro le parentesi dell'accordo:
 #   [<C] anticipo di un ottavo, [<<C] di un sedicesimo, [C~] legatura all'accordo seguente,
 #   [/] una barra al posto di un accordo (un movimento, come un accordo), [C fermata] corona, [C diamond] o [C <>] rombo

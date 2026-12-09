@@ -223,6 +223,16 @@ jobs:
           java-version: "17"
       - if: steps.key.outputs.ok == 'true'
         run: pip install -r requirements.txt
+      # pyjnius (drafts in PDF: Android's PdfRenderer, pdf_pages.py) is marked `sys_platform == "android"`, which pip
+      # judges on this Linux machine and skips: for the app it becomes a plain dependency, built for Android on
+      # pypi.flet.dev (after the install above, which must not compile it here)
+      - name: Android-only dependencies
+        if: steps.key.outputs.ok == 'true'
+        shell: bash
+        run: |
+          sed -i 's/^pyjnius>=1.6; sys_platform == "android".*/pyjnius>=1.6/' requirements.txt
+          sed -i "s/\"pyjnius>=1.6; sys_platform == 'android'\",.*/\"pyjnius>=1.6\",/" pyproject.toml
+          grep -n "pyjnius" requirements.txt pyproject.toml
       - name: Google OAuth client (optional secret)
         if: steps.key.outputs.ok == 'true'
         shell: bash
@@ -246,6 +256,13 @@ jobs:
           FLET_ANDROID_SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: flet build apk --split-per-abi --build-number ${{ github.run_number }} --yes --no-rich-output --skip-flutter-doctor
+      - name: pyjnius is in the app
+        if: steps.key.outputs.ok == 'true'
+        shell: bash
+        run: |
+          apk=$(ls build/apk/*arm64-v8a*.apk | head -1)
+          unzip -p "$apk" assets/sitepackages.zip > "$RUNNER_TEMP/sitepackages.zip"
+          unzip -l "$RUNNER_TEMP/sitepackages.zip" | grep -q " jnius/" || { echo "pyjnius is missing from the APK"; exit 1; }
       - name: flet build aab (Google Play)
         if: steps.key.outputs.ok == 'true'
         shell: bash

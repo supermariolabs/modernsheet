@@ -249,7 +249,7 @@
 <tr>
 <td><code>theme</code>, <code>font</code>, <code>chord_symbols</code>, <code>note_names</code>, <code>page_fit</code></td>
 <td><code>{theme: clean}</code></td>
-<td>Come si mostra il brano: stile (<code>realbook</code>, <code>clean</code>), font dello stile (<code>hand</code> o <code>brush</code> per il Fake Book, <code>sans</code>, <code>engraved</code> o <code>legible</code> per il Clean), sigle (<code>text</code>, <code>jazz</code>), nomi delle note (<code>letters</code>, <code>italian</code>); <code>page_fit</code> (<code>one</code>, <code>two</code>) delle versioni fino alla 0.68.0 si legge ancora. Nell'app li scrive <em>Aspetto › Salva nel brano</em>.</td>
+<td>Come si mostra il brano: stile (<code>realbook</code>, <code>clean</code>, <code>grid</code>), font dello stile (<code>hand</code> o <code>brush</code> per il Fake Book, <code>sans</code>, <code>engraved</code> o <code>legible</code> per il Clean), sigle (<code>text</code>, <code>jazz</code>), nomi delle note (<code>letters</code>, <code>italian</code>); <code>page_fit</code> (<code>one</code>, <code>two</code>) delle versioni fino alla 0.68.0 si legge ancora. Nell'app li scrive <em>Aspetto › Salva nel brano</em>.</td>
 </tr>
 <tr>
 <td><code>bar_width</code></td>
@@ -335,7 +335,9 @@
 <li><strong>Inserisci › Bozza</strong> nell'editor aggiunge la bozza al brano aperto (o la cambia).</li>
 </ul>
 <p>In tutti e due i casi il file viene copiato accanto al brano come <code>nome.draft.txt</code> (o <code>nome.draft.pdf</code>), così si sincronizza e va nello <code>.zip</code> insieme al brano.</p>
-<p>Anche un <strong>PDF</strong> può fare da bozza (<code>{draft: $tmp=file.pdf}</code>, per esempio la foto di uno spartito salvata in PDF): ogni sua pagina occupa una pagina intera, con il nastro <strong>Bozza</strong>, e le sezioni del <code>.chs</code> vengono dopo. Le pagine le disegna il lettore PDF del sistema, su ogni piattaforma; su Linux serve Poppler, che i desktop GNOME e KDE hanno già (senza, al suo posto c'è una pagina che lo dice).</p>
+<p>Quando trasponi il brano si spostano anche gli accordi del testo: quelli delle righe di soli accordi (anche dopo un'etichetta come <code>Intro:</code>), ciascuno sopra la sua sillaba e nella notazione in cui è scritto (<code>DO7+</code> diventa <code>RE7+</code>); le parole restano come sono.</p>
+<p>Se il file è il <strong>testo di un brano di chordsheet.com</strong> (quello del campo <em>Chords</em>, lo stesso che accetta <em>Importa › Da chordsheet.com</em>), Modern Sheet lo riconosce da solo e lo disegna come una griglia di accordi nello stile <strong>Griglia</strong>, simile a come lo mostra chordsheet.com, con il nastro <strong>Bozza</strong>; si traspone con il brano. Anche il tuo brano può usare questo stile con <code>{theme: grid}</code>. In <strong>Aspetto</strong> valgono anche per la griglia le dimensioni di accordi e annotazioni, lo spazio fra le righe, le battute, le sigle e il font; le opzioni che sulla griglia non fanno nulla (pentagramma, testo, notazione); le sezioni si colorano come negli altri stili, con un colore o per tipo restano grigie.</p>
+<p>Anche un <strong>PDF</strong> può fare da bozza (<code>{draft: $tmp=file.pdf}</code>, per esempio la foto di uno spartito salvata in PDF): ogni sua pagina occupa una pagina intera, con il nastro <strong>Bozza</strong>, e le sezioni del <code>.chs</code> vengono dopo; un PDF resta com'è, anche quando trasponi. Le pagine le disegna il lettore PDF del sistema, su ogni piattaforma; su Linux serve Poppler, che i desktop GNOME e KDE hanno già (senza, al suo posto c'è una pagina che lo dice).</p>
 <h2 id="sezioni">Sezioni<a class="headerlink" href="#sezioni">#</a></h2>
 <pre><code>{start_of_verse: Strofa 1}
 | [C] | [F] |

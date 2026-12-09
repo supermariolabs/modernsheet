@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
-from look_panel import LOOK_KEYS, LookPanel, choice as look_choice, font_options
+from look_panel import CHART_ONLY, LOOK_KEYS, LookPanel, choice as look_choice, font_options
 from full_view import FullView
 from report_dialog import ReportDialog
 from setlist_view import Setlists
@@ -311,7 +311,8 @@ def theme_selector(on_change) -> ft.SegmentedButton:
         selected=["realbook"], show_selected_icon=False,
         # the "realbook" theme is shown as "Fake Book" (a generic name): "The Real Book" is a trademark (SPEC §8.6)
         segments=[ft.Segment(value="realbook", label=ft.Text("Fake Book")),
-                  ft.Segment(value="clean", label=ft.Text("Clean"))],
+                  ft.Segment(value="clean", label=ft.Text("Clean")),
+                  ft.Segment(value="grid", label=ft.Text(tr("ed.theme.grid")), tooltip=tr("ed.theme_tip.grid"))],
         on_change=lambda e: on_change(e.control.selected[0]))
 
 
@@ -904,7 +905,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
                 ft.PopupMenuButton(
                     icon=ic.icon("file-input"), tooltip=tr("lib.import"), menu_position=ft.PopupMenuPosition.UNDER,
-                    items=[ft.PopupMenuItem(icon=ic.icon("file-text", ic.SMALL + 2), content=ft.Text(tr("lib.import_file")),
+                    # the formats on a second, smaller line: on one line they made the menu too wide for its box
+                    items=[ft.PopupMenuItem(icon=ic.icon("file-text", ic.SMALL + 2),
+                                            content=ft.Column(spacing=0, tight=True, controls=[
+                                                ft.Text(tr("lib.import_file")),
+                                                ft.Text(tr("lib.import_file_types"), size=11, color=ft.Colors.BLUE_GREY_500)]),
                                             on_click=self.pick_file),
                            ft.PopupMenuItem(icon=ic.icon("file-music", ic.SMALL + 2), content=ft.Text(tr("mxl.menu")),
                                             on_click=self.open_musicxml),
@@ -1545,7 +1550,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             return
         self._renaming = True                       # no sync starts while files move
         try:
-            for _ in range(300):                     # wait for a running sync (at most ~1 minute)
+            # a running sync is stopped after the file in hand (its progress is saved: the next sync, started
+            # right after the rename, goes on from there); waiting for it to end took minutes on a big library
+            if self._syncing and getattr(self, "_running_syncer", None) is not None:
+                self._running_syncer.stop.set()
+            for _ in range(300):                     # one file more (a slow upload) at most ~1 minute
                 if not self._syncing:
                     break
                 await asyncio.sleep(0.2)
@@ -2678,6 +2687,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.report_btn.opacity = FULL_BAR_OPACITY if on else 1          # over the music: there, but out of the way
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
+            self._window_full_at = time.monotonic()      # our own change: the window's events that follow are its echo
         if on:
             self.place_overlays()                  # the screen as it is now (a phone may have been turned)
             self.full_x, self.full_y, self.full_room = 0.0, 0.0, None
@@ -3503,6 +3513,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         """Parse and lay out; `trial`, the Appearance panel's changes, goes over the song's own directives."""
         song = parse(text, transpose=transpose, base_dir=base_dir)
         song_look = {k: song.meta[k] for k in LOOK_KEYS if k in song.meta}     # the song's own, before the trial
+        if song.draft_song is not None and not song.sections:   # only a chordsheet.com chart: always the grid style
+            song_look[CHART_ONLY] = True
         if trial:
             song.meta.update(trial)
             if "notation" in trial:                  # over the sections' own {notation} too
@@ -3972,9 +3984,23 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             return not self.dirty()
         return False
 
+    WINDOW_ECHO = 1.5                       # seconds: the window's full-screen events after we changed it ourselves
+
     async def on_window_event(self, e):
         """Desktop: the window's close button is intercepted (prevent_close) to ask about unsaved
-        changes first; the window is destroyed only once that is settled."""
+        changes first; the window is destroyed only once that is settled. The window's full screen and the app's
+        follow each other (SPEC §8.2): the system may leave it on its own (Esc on macOS, the green button, ⌃⌘F),
+        and then the app leaves its full screen too; if the system goes into full screen again right after the app
+        left it (Esc handled twice, by the system and by the app), the window is put back."""
+        if e.type in (ft.WindowEventType.LEAVE_FULL_SCREEN, ft.WindowEventType.ENTER_FULL_SCREEN):
+            entered = e.type == ft.WindowEventType.ENTER_FULL_SCREEN
+            ours = time.monotonic() - getattr(self, "_window_full_at", -99) < self.WINDOW_ECHO
+            if not entered and self.fullscreen:
+                self.set_fullscreen(False)                 # the system left it: the app follows, editor and bars back
+            elif entered and not self.fullscreen and ours:
+                self.page.window.full_screen = False       # a toggle that came after ours: undone
+                self.page.update()
+            return
         if e.type == ft.WindowEventType.CLOSE:
             if await self.confirm_discard():
                 self._closing = True

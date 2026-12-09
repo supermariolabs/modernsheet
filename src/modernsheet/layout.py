@@ -38,6 +38,12 @@ SYMBOL_SCALE = {"Δ": 1.0, "°": 0.8}
 LINK_INK = (0.0, 0.36, 0.75)           # a reference link in the header: a quiet blue
 
 
+def outlined_text_color(color: tuple) -> tuple:
+    """The label in an outlined box (grid): in the box's colour, darkened where it is light (orange, light green) so
+    that it reads on white."""
+    return color if label_text_color(color) == (1, 1, 1) else tuple(v * 0.55 for v in color)
+
+
 def label_text_color(bg: tuple) -> tuple:
     """White on dark boxes; near-black on light ones (e.g. orange, light green), whichever reads better."""
     def lum(c):
@@ -106,6 +112,14 @@ class Theme:
     label_size: float = 10.5
     staff_line_width: float = 0.6
     barline_width: float = 0.9
+    staff: bool = True              # False (grid): no staff, clef, key or time signature: bars are cells of chords
+    outlined_labels: bool = False   # section label in a box drawn with a line, text in ink (grid)
+    upper_title: bool = False       # the title in capitals (grid)
+    label_gap_cut: float = 0        # less room between a section's label and its first row, when that row has
+                                    # nothing above its chords (annotations, endings, signs): grid
+    compact_header: bool = False    # the header closer to the top, its details on one line "Key - 4/4 - ♩ = 96" (grid)
+    chord_scale: float = 1.0        # the style's own sizes at 100 %: chords (and their room) × this, row spacing ×
+    row_scale: float = 1.0          # row_scale (grid: what was 150 % and 80 % before 0.90, SPEC §4)
 
 
 def theme_with_font(theme: str, font: str = "") -> "Theme":
@@ -122,6 +136,13 @@ THEMES = {
                       boxed_labels=True, bold_chords=True, superscript=True, centered_title=False, title_size=26,
                       chord_size=17, chord_fit_size=13, chord_min_size=11, lyric_size=9.5, label_size=13,
                       staff_line_width=0.75, barline_width=1.2),
+    # a grid of chords in rows of cells, without staff (SPEC §4, "Griglia"): the layout of a chord chart such as
+    # chordsheet.com's, with fonts of our own; always the chords view (Layout.__init__)
+    "grid": Theme("grid", text="Sans", title="BrushText", chord="BrushText", label="Sans", note="Sans",
+                  music="Hand", smufl=True, staff=False, boxed_labels=False, outlined_labels=True, upper_title=True, compact_header=True, label_gap_cut=10,
+                  ink=(0.05, 0.05, 0.05), staff_ink=(0.12, 0.12, 0.12), accent=DEFAULT_LABEL_COLOR,
+                  superscript=True, centered_title=True, title_size=21, chord_size=19, chord_fit_size=14,
+                  chord_min_size=11, lyric_size=9.5, label_size=11, barline_width=1.0, chord_scale=1.5, row_scale=0.8),
 }
 
 # Jazz chord-symbol spelling (option --chord-symbols jazz)
@@ -163,6 +184,7 @@ class Layout:
                  note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None,
                  columns: int | str = "auto", chords: str = "auto", font: str = "", voicings: str = "auto"):
         self.font = fonts.font_choice(theme, font)        # one of the theme's fonts (SPEC §4)
+        self.font_asked = font                             # as asked: a draft's chart picks it among its own
         self.metrics = fonts.registry(theme, self.font)
         self.theme_name = theme
         self.columns_option = columns            # the lyrics view only (SPEC §4.9): auto, the song's {columns}
@@ -181,13 +203,19 @@ class Layout:
         given = {"staff": staff_size, "chord": chord_size, "lyric": lyric_size, "note": note_size}
         k = {n: max(0.5, min(2.0, float(v if view_force else song.meta.get(f"{n}_size", v)) / 100))
              for n, v in given.items()}
+        self.size_factors = k                              # the sizes in force, for a draft's chart
         base, th = style or Style(), theme_with_font(theme, self.font)
-        self.th = replace(th, chord_size=th.chord_size * k["chord"], chord_fit_size=th.chord_fit_size * k["chord"],
-                          chord_min_size=th.chord_min_size * k["chord"], lyric_size=th.lyric_size * k["lyric"])
+        if not th.staff and type(self) is Layout:        # a style without staff is always the grid of chords
+            song = chord_grid(song)
+            self.song = song
+        kc = k["chord"] * th.chord_scale                   # the style's own chord size at 100 % (grid)
+        self.th = replace(th, chord_size=th.chord_size * kc, chord_fit_size=th.chord_fit_size * kc,
+                          chord_min_size=th.chord_min_size * kc, lyric_size=th.lyric_size * k["lyric"])
         # rows grow (or shrink) with what they hold, so bigger chords and lyrics never touch the next row
         self.st = replace(base, staff_space=base.staff_space * k["staff"],
                           row_height=base.row_height + 4 * base.staff_space * (k["staff"] - 1)
-                          + th.chord_size * (k["chord"] - 1) + 1.3 * th.lyric_size * (k["lyric"] - 1))
+                          + th.chord_size * (kc - 1) + 1.3 * th.lyric_size * (k["lyric"] - 1)
+                          - (0 if th.staff else 10))          # grid: rows of cells, closer than staves
         # the guitar tablature follows the staff: its line spacing (and with it the fret numbers and the rhythm
         # under them) and its gap from the staff
         self.TAB_SP = Layout.TAB_SP * k["staff"]
@@ -205,8 +233,9 @@ class Layout:
             self.bar_width = "uniform"
         self.song_bar_width = self.bar_width      # sections may override it ({bar_width} inside a section)
         # space between rows: the song's {row_spacing}, else the option; scales the free space under each staff
-        self.row_spacing = row_spacing_factor(row_spacing if view_force else song.meta.get("row_spacing", row_spacing)) or \
+        self.row_spacing_asked = row_spacing_factor(row_spacing if view_force else song.meta.get("row_spacing", row_spacing)) or \
             row_spacing_factor(row_spacing) or 1.0
+        self.row_spacing = self.row_spacing_asked * th.row_scale     # the style's own spacing at 100 % (grid)
         # notated bars: staff, staff + guitar tablature, or tablature only (song's {notation}, else the option)
         # notation_force: the viewer's own choice (the app's switch over the sheet) beats song and sections
         self.notation_force = notation_force
@@ -460,11 +489,13 @@ class Layout:
         """Song header: drawn on the first page only; later pages carry just score and footer."""
         m, th, L, R = self.song.meta, self.th, self.st.margin, self.page_w - self.st.margin
         title = m.get("title", "Untitled")
-        title_base = self.y - th.title_size * 0.85
+        if th.upper_title:
+            title = title.upper()
+        title_base = self.y - th.title_size * 0.85 + (12 if th.compact_header else 0)   # grid: less room on top
         if th.centered_title:
             w = self.text_width(title, th.title, th.title_size)
             self.text((self.page_w - w) / 2, title_base, title, th.title, th.title_size)
-            sub_base = title_base - 20
+            sub_base = title_base - (17 if th.compact_header else 20)
             info_base = sub_base
         else:
             self.text(L, title_base, title, th.title, th.title_size, bold=th.bold_chords)
@@ -486,13 +517,17 @@ class Layout:
             second.append(f"Capo {m['capo']}")
         # the key only if it is written: without a {key} the engine reads in C, which the song never said (SPEC §4.1)
         lines = ([self.key_text(m['key'])] if self.song.key_written else []) + [sep.join(second)]
+        if th.compact_header:                     # grid: one line, "Key C - 4/4 - ♩ = 96 - Capo 2"
+            lines = [" - ".join(lines[:-1] + second)]
         for i, ln in enumerate(lines):
             self.text(R - self.text_width(ln, th.text, 10), info_base - i * 14, ln, th.text, 10, th.grey)
-        line_y = min(sub_base, info_base - 14) - 10
+        line_y = min(sub_base, info_base - 14 * (len(lines) - 1)) - (7 if th.compact_header else 10)
+        if not th.compact_header:
+            line_y = min(line_y, info_base - 24)
         self.c.setStrokeColorRGB(0.8, 0.8, 0.8)
         self.c.setLineWidth(0.6)
         self.c.line(L, line_y, R, line_y)
-        self.y = line_y - 14
+        self.y = line_y - (10 if th.compact_header else 14)
 
     # -- a draft (SPEC §2.2c): the text of the file it is in, before the song ----------------------------------
     DRAFT_SIZE = 10.5                   # the draft's text, at most: smaller (down to DRAFT_MIN) so its lines fit
@@ -505,6 +540,9 @@ class Layout:
         ({draft: $tmp=file.pdf}) instead: its pages, each filling one of ours, without the header."""
         if self.song.draft_pdf:
             self.draft_pdf_pages()
+            return
+        if self.song.draft_song is not None:
+            self.draft_grid_pages()
             return
         self.header()
         text = self.song.draft_text
@@ -578,6 +616,40 @@ class Layout:
             self.page += 1
             self.y = self.page_h - self.st.margin
 
+    draft_fonts: dict = {}              # the faces a draft's chart draws with (draft_grid_pages)
+    bar_options = True                  # bar widths apply here (not in the lyrics view, which hides them)
+
+    def draft_grid_pages(self):
+        """A draft that is a chordsheet.com source: its chart in the grid style (a chord chart like the site's), each
+        page with the ribbon and the chart's own header and footer; then the sections, from the page after."""
+        # the options in force for the song that make sense on a chord chart (the app's Appearance panel greys the
+        # others): sizes of chords and annotations, row spacing, bar widths, symbols and names, voicings, the font
+        k = self.size_factors
+        if "section_colors" in self.song.meta:          # the song's own colours, by section name or type
+            self.song.draft_song.meta.setdefault("section_colors", self.song.meta["section_colors"])
+        sub = Layout(self.song.draft_song, theme="grid", page=(self.page_w, self.page_h), view_force=True,
+                     chord_symbols=self.chord_symbols, note_names=self.note_names, label_colors=self.label_colors,
+                     bar_width=self.song_bar_width if self.bar_options else "uniform",
+                     bars_per_line=self.bpl_default, row_spacing=self.row_spacing_asked, chord_size=k["chord"] * 100,
+                     note_size=k["note"] * 100, voicings=self.voicings_mode, font=self.font_asked).run()
+        self.draft_fonts = sub.fonts
+        self.song.warnings.extend(f"draft: {w}" for w in sub.warnings if w not in self.song.warnings)
+        self.bare = True                                 # the chart's pages have their footer already
+        for i, ops in enumerate(sub.pages):
+            if i:
+                self.footer()
+                self.c.showPage()
+                self.page += 1
+            self.c.dl.pages[-1].extend(ops)
+            self.ribbon()
+        self.y = self.st.margin                          # the page is full
+        if self.song.sections:
+            self.footer()
+            self.bare = False
+            self.c.showPage()
+            self.page += 1
+            self.y = self.page_h - self.st.margin
+
     def ribbon(self):
         """The "draft" ribbon across the page's top right corner."""
         from .i18n import tr
@@ -625,6 +697,8 @@ class Layout:
 
     # -- staff primitives --------------------------------------------------------
     def staff_lines(self, x0, x1, top):
+        if not self.th.staff:
+            return
         self.c.setStrokeColorRGB(*self.th.staff_lines)
         self.c.setLineWidth(self.th.staff_line_width)
         for i in range(5):
@@ -642,6 +716,8 @@ class Layout:
         return self.metrics.stringWidth(g, self.mf(g), self.STAFF_H)
 
     def clef(self, x, top):
+        if not self.th.staff:
+            return 0
         if self.th.smufl:
             self.music_glyph(x + 1, top - 3 * self.SP, "clef")
             return 24
@@ -661,10 +737,14 @@ class Layout:
         self.c.drawString(x, y + {"♯": -4.6, "♮": -4.6, "♭": -2.4}[glyph], glyph)
 
     def key_signature_width(self, sig, prev=None):
+        if not self.th.staff:
+            return 0
         n = natural_count(sig, prev)
         return n * self.ACC_W + (3 if n else 0) + abs(sig) * self.ACC_W + (4 if sig or n else 0)
 
     def draw_key_signature(self, x, top, sig, prev=None):
+        if not self.th.staff:
+            return 0
         w = 0
         n = natural_count(sig, prev)
         if n:
@@ -681,7 +761,7 @@ class Layout:
         return w + (4 if sig or n else 0)
 
     def time_signature(self, x, top, num, den):
-        if self.th.smufl:
+        if self.th.smufl and self.th.staff:
             for val, y in ((num, top - self.SP), (den, top - 3 * self.SP)):
                 g = "".join(chr(0xE080 + int(d)) for d in str(val))
                 fs = self.STAFF_H * self.th.time_digits      # each digit in half the staff
@@ -852,6 +932,22 @@ class Layout:
     def note_room(self, row) -> float:
         return self.NOTE_ROOM if self.row_has_notes(row) and self.row_has_lyrics(row) else 0.0
 
+    CHORD_TOP = 0.5         # how far a chord symbol (superscripts too) reaches above the staff's middle, × its size
+
+    def annotation_base(self, top: float, size: float) -> float:
+        """Where an annotation over a chord of `size` sits (its baseline): in its lane over the staff, or higher if
+        the chord reaches up to it (large chords, SPEC §4.2 sizes), so the highlighter never covers the chord."""
+        lane = top + (17 if self.cur_row_lyrics else 6)
+        chord_top = top - 2 * self.SP + size * self.CHORD_TOP
+        return max(lane, chord_top + 0.24 * self.NOTE_SIZE + 3.5)
+
+    def annotation_room(self, row) -> float:
+        """The extra room over a row whose annotations go up over large chords (annotation_base)."""
+        if not self.row_has_notes(row):
+            return 0.0
+        lane = 17 if self.row_has_lyrics(row) else 6
+        return max(0.0, -2 * self.SP + self.th.chord_size * self.CHORD_TOP + 0.24 * self.NOTE_SIZE + 3.5 - lane)
+
     def marks_low(self, row) -> bool:
         """Signs right above the staff: only when nothing else uses that space (no lyrics, annotations,
         endings or notated bars in the row)."""
@@ -868,7 +964,7 @@ class Layout:
         gap = self.st.row_height - 20 - self.STAFF_H          # the free space under a plain row's staff
         return (self.st.row_height + gap * (self.row_spacing - 1) + above + below
                 + (self.VOLTA_ROOM if self.row_has_volta(row) else 0) + self.mark_room(row) + self.note_room(row)
-                + self.voicing_room(row))
+                + self.voicing_room(row) + self.annotation_room(row))
 
     # -- annotations, as if a yellow highlighter had gone over them
     HIGHLIGHT = (1.0, 0.945, 0.42)           # the stroke (opaque: it lies under the text, over nothing else)
@@ -1584,6 +1680,8 @@ class Layout:
         """Room at the start of a row before its first bar: clef, key signature (with the naturals of
         a key change) and, on the first row or at a time change, the time signature."""
         b0 = row[0]
+        if not self.th.staff:                # grid: only a time change at the start of a row (the header has the time)
+            return 19 if b0.time_change and not first_row else 0
         prev = key_signature(b0.prev_key) if b0.key_change else None
         w = (24 if self.th.smufl else 22) + 2 + self.key_signature_width(key_signature(b0.key), prev) + 2
         if first_row or b0.time_change:
@@ -1827,6 +1925,7 @@ class Layout:
                 self.texts_height(sec.text_after)     # a section without bars, or a short {ref}: its box only
             self.ensure(self.header_height(sec) + first_h)
             self.section_header(sec)
+            self.y += self.label_gap(rows[0] if rows else None)
             self.going_on = sec
             for row in rows:
                 h = self.row_height(row)
@@ -1851,7 +1950,7 @@ class Layout:
     def used_fonts(self) -> dict:
         """The faces the pages draw with, by name → file (for the PDF)."""
         names = fonts.fonts_for_theme(self.theme_name, self.font) | ({"Mono"} if self.song.draft_text is not None else set())
-        return {n: p for n, p in self.metrics.paths().items() if n in names}
+        return {**self.draft_fonts, **{n: p for n, p in self.metrics.paths().items() if n in names}}
 
     def custom_section_colors(self) -> dict:
         """{section_colors: intro=#3366ff, verse=#33cc66, chorus=#ff9900, Bridge=#ff33cc}
@@ -1903,7 +2002,8 @@ class Layout:
     def header_width(self, sec: Section) -> float:
         """Width of a one-line header: the box and the note beside it."""
         lines, note, _ = self.header_lines(sec)
-        w = self.text_width(lines[0], self.th.label, self.th.label_size) + (14 if self.th.boxed_labels else 0)
+        pad = 14 if self.th.boxed_labels else 12 if self.th.outlined_labels else 0     # the box's sides (section_header)
+        w = self.text_width(lines[0], self.th.label, self.th.label_size) + pad
         return w + (8 + self.text_width(note, self.th.note, 9.5) if note else 0)
 
     def draw_box(self, sec: Section, line):
@@ -1920,6 +2020,15 @@ class Layout:
         if short:                            # a short {ref} is just its box: keep it apart from what follows
             self.y -= 8
         return top, x + w + self.BOX_GAP, short
+
+    def label_gap(self, row) -> float:
+        """How much closer a section's first row goes to its label (Theme.label_gap_cut): only when the row has
+        nothing over its chords that needs the room (annotations, endings, signs, a {text} line before it)."""
+        if not self.th.label_gap_cut or not row or row[0].text_before:
+            return 0.0
+        if self.row_has_notes(row) or self.row_has_volta(row) or self.row_has_marks(row) or self.voicing_room(row):
+            return 0.0
+        return self.th.label_gap_cut
 
     def header_height(self, sec: Section, cont: bool = False) -> float:
         lines, _, below = self.header_lines(sec, cont)
@@ -1939,6 +2048,17 @@ class Layout:
             for i, ln in enumerate(lines):
                 self.text(L + pad_x, base - i * step, ln, th.label, th.label_size,
                           label_text_color(self.label_color(sec)), bold=True)
+            lw += 2 * pad_x
+        elif th.outlined_labels:            # grid: a box drawn with a line in the section's colour, lightly tinted
+            pad_x, h = 6, th.label_size + 8
+            color = self.label_color(sec)
+            self.c.setStrokeColorRGB(*color)
+            self.c.setFillColorRGB(*(1 - 0.12 * (1 - v) for v in color))
+            self.c.setLineWidth(1.1)
+            self.c.roundRect(L, last - 5, lw + 2 * pad_x, h + base - last, 2, stroke=1, fill=1)
+            ink = outlined_text_color(color)
+            for i, ln in enumerate(lines):
+                self.text(L + pad_x, base - i * step, ln, th.label, th.label_size, ink)
             lw += 2 * pad_x
         else:
             for i, ln in enumerate(lines):
@@ -1960,7 +2080,7 @@ class Layout:
         row_top = self.y
         v_room = self.voicing_room(row)
         top = (self.y - 20 - self.notation_room(row)[0] - (self.VOLTA_ROOM if has_volta else 0) - mark_room
-               - self.note_room(row) - v_room)
+               - self.note_room(row) - v_room - self.annotation_room(row))
         # the keyboards printed over the row's chords (SPEC §2.4c): a lane at its top
         self.voicing_base = row_top - v_room + 2 if v_room else None
         self.voicing_next = 0.0
@@ -2000,10 +2120,12 @@ class Layout:
             cx = left + self.clef(left, top)
             if b0.key_change:
                 self.key_label(cx + 2, top, row, b0.key)
-            cx += self.draw_key_signature(cx + 2, top, key_signature(b0.key), prev) + 4
-            if first_row or b0.time_change:
+            cx += self.draw_key_signature(cx + 2, top, key_signature(b0.key), prev) + (4 if self.th.staff else 0)
+            if (first_row and self.th.staff) or b0.time_change:
                 self.time_signature(cx, top, b0.num, b0.den)
             self.row_lines(left, x, widths, row, top)
+            if not self.th.staff and not b0.repeat_start:     # grid: each row is closed on the left too
+                self.barline(x, top, "single")
         bx1 = x
         spans = []
         self.row_chords, self.row_lyrics, self.row_events = [], [], []
@@ -2117,13 +2239,14 @@ class Layout:
                     step = (e.dur or b.beats) / (e.strokes + 1)
                     for j in range(1, e.strokes + 1):     # (not k: the event's index, for its hits)
                         self.slash(ax + (e.start + j * step) * cell, mid)
-                above = top + (17 if self.cur_row_lyrics else 6)   # annotation: over the lyrics, if any
+                above = self.annotation_base(top, size)        # annotation: over the lyrics, if any, and the chord
                 if e.note:
                     nxt = [o for o in chords if o.start > e.start and o.note]
                     room = (ax + nxt[0].start * cell - 4 if nxt else bx1 - 2) - ex
                     self.annotation(ex, above, self.fit(e.note, th.note, self.NOTE_SIZE, max(room, 12)), b, e)
-                if e.fermata:
-                    self.mark_glyph(ex + w / 2, above - 2 + (11 * self.NOTE_SIZE / Layout.NOTE_SIZE if e.note else 0), "fermata", center=True)
+                if e.fermata:                            # over the annotation, if any; over a large chord too
+                    y = above - 2 + (11 * self.NOTE_SIZE / Layout.NOTE_SIZE if e.note else 0)
+                    self.mark_glyph(ex + w / 2, max(y, top - 2 * self.SP + size * self.CHORD_TOP + 4), "fermata", center=True)
             else:
                 if not alone and e.symbol == "/":       # the beat symbols, where they start, as a chord (SPEC §2.4)
                     self.slash(ex + 1, mid)

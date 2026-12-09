@@ -249,7 +249,7 @@
 <tr>
 <td><code>theme</code>, <code>font</code>, <code>chord_symbols</code>, <code>note_names</code>, <code>page_fit</code></td>
 <td><code>{theme: clean}</code></td>
-<td>How the song is shown: style (<code>realbook</code>, <code>clean</code>), the style's font (<code>hand</code> or <code>brush</code> for the Fake Book, <code>sans</code>, <code>engraved</code> or <code>legible</code> for the Clean), chord symbols (<code>text</code>, <code>jazz</code>), note names (<code>letters</code>, <code>italian</code>); <code>page_fit</code> (<code>one</code>, <code>two</code>) from versions up to 0.68.0 is still read. In the app <em>Appearance › Save in the song</em> writes them.</td>
+<td>How the song is shown: style (<code>realbook</code>, <code>clean</code>, <code>grid</code>), the style's font (<code>hand</code> or <code>brush</code> for the Fake Book, <code>sans</code>, <code>engraved</code> or <code>legible</code> for the Clean), chord symbols (<code>text</code>, <code>jazz</code>), note names (<code>letters</code>, <code>italian</code>); <code>page_fit</code> (<code>one</code>, <code>two</code>) from versions up to 0.68.0 is still read. In the app <em>Appearance › Save in the song</em> writes them.</td>
 </tr>
 <tr>
 <td><code>bar_width</code></td>
@@ -335,7 +335,9 @@
 <li><strong>Insert › Draft</strong> in the editor adds the draft to the open song (or changes it).</li>
 </ul>
 <p>Either way the file is copied next to the song as <code>name.draft.txt</code> (or <code>name.draft.pdf</code>), so it syncs and goes into the <code>.zip</code> with the song.</p>
-<p>A <strong>PDF</strong> can be a draft too (<code>{draft: $tmp=file.pdf}</code>, for instance a photo of a chart saved as PDF): each of its pages takes a whole page, with the <strong>Draft</strong> ribbon, and the <code>.chs</code> sections come after. The pages are drawn by the system's own PDF reader, on every platform; on Linux it takes Poppler, which GNOME and KDE desktops already have (without it, a page says so).</p>
+<p>When you transpose the song the chords of the text move too: those on lines of chords only (also after a label like <code>Intro:</code>), each over its syllable and in the notation it is written in (<code>DO7+</code> becomes <code>RE7+</code>); the words stay as they are.</p>
+<p>If the file is the <strong>text of a chordsheet.com song</strong> (the one in its <em>Chords</em> field, the same that <em>Import › From chordsheet.com</em> takes), Modern Sheet recognises it and draws it as a grid of chords in the <strong>Grid</strong> style, close to how chordsheet.com shows it, with the <strong>Draft</strong> ribbon; it is transposed with the song. Your own song can use this style too, with <code>{theme: grid}</code>. In <strong>Appearance</strong> the sizes of chords and annotations, the row spacing, the bars, the chord symbols and the font apply to the grid too; the options that do nothing on a grid (staff, lyrics, notation); sections are coloured as in the other styles, one colour or by type are greyed out.</p>
+<p>A <strong>PDF</strong> can be a draft too (<code>{draft: $tmp=file.pdf}</code>, for instance a photo of a chart saved as PDF): each of its pages takes a whole page, with the <strong>Draft</strong> ribbon, and the <code>.chs</code> sections come after; a PDF stays as it is, also when you transpose. The pages are drawn by the system's own PDF reader, on every platform; on Linux it takes Poppler, which GNOME and KDE desktops already have (without it, a page says so).</p>
 <h2 id="sections">Sections<a class="headerlink" href="#sections">#</a></h2>
 <pre><code>{start_of_verse: Verse 1}
 | [C] | [F] |

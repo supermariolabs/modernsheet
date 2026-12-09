@@ -830,3 +830,26 @@ def test_xml_import_dialog_checks_bars_and_mode():
     d.fut = asyncio.new_event_loop().create_future()
     d.done(True)
     assert d.fut.result() == {"notes": 2, "bars": (2, 3), "mode": "file"}
+
+
+def test_csm_properties_as_comments(tmp_path):
+    """The song's properties at the top of a chordsheet.com source as comments, with the site's names (SPEC §9): the
+    header of the song; "-" is an empty field, other properties stay comments; the options still win; a draft reads
+    them too (SPEC §2.2c)."""
+    from modernsheet.chordsheet_com import convert
+    from modernsheet.formats import parse
+    text = ("# Title: Chupa toda\n# Artist: -\n# Small caption: Bossa\n# Annotation: capo 2\n# Key: C# Minor\n"
+            "# BPM: 120\n# Time signature: 3:4\n# Progress: draft\n# Tags: latin, live\n# Remark: piano\n"
+            "# chordsheet.com: /song/1/chupa-toda\n\n=Intro\n(E A E A_Bm)\n")
+    chs = convert(text).chs
+    for line in ("{title: Chupa toda}", "{subtitle: Bossa - capo 2}", "{key: C#m}", "{tempo: 120}", "{time: 3/4}",
+                 "{tags: latin, live}", "# Progress: draft", "# Remark: piano", "# chordsheet.com: /song/1/chupa-toda"):
+        assert line in chs.split("\n"), line
+    assert "{artist" not in chs and not parse(chs).warnings
+    assert "{title: Altro}" in convert(text, title="Altro").chs
+    assert "{time: 4/4}" in convert("# Time signature: -\n= A\nC\n").chs
+    assert "{key: Em}" in convert("# Key: E Minor (1 #)\n= A\nEm\n").chs        # the site's name with its accidentals
+    assert "{start_of_bridge: Ponte}" in convert("= Ponte\nC\n").chs              # Italian section names
+    (tmp_path / "b.draft.txt").write_text(text)
+    song = parse("{format: v2}\n{title: Bozza}\n{draft: $tmp=b.draft.txt}\n", base_dir=tmp_path)
+    assert song.draft_song.meta["title"] == "Chupa toda" and song.draft_song.meta["key"] == "C#m"

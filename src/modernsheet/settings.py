@@ -20,7 +20,7 @@ SIZE_KEYS = ("staff_size", "chord_size", "lyric_size", "note_size")   # percenta
 SIZE_RANGE = (60, 180)
 EDITOR_SIZE_RANGE = (10, 24)               # the source editor's text, in points (13 by default)
 CHOICES = {
-    "theme": ("realbook", "clean"),
+    "theme": ("realbook", "clean", "grid"),
     "font": ("", "hand", "brush", "sans", "engraved", "legible"),    # "": the theme's own (fonts.THEME_FONTS)
     "bar_width": ("uniform", "fit"),
     "row_spacing": ("compact", "normal", "wide", "extra"),

@@ -422,7 +422,8 @@ CATALOG: dict[str, dict[str, str]] = {
     # ---- library
     "lib.refresh": {"it": "Aggiorna", "en": "Refresh"},
     "lib.import": {"it": "Importa nella cartella aperta", "en": "Import into the open folder"},
-    "lib.import_file": {"it": "File .chs, .zip, ChordPro, .txt o MusicXML", "en": ".chs, .zip, ChordPro, .txt or MusicXML file"},
+    "lib.import_file": {"it": "Da file…", "en": "From a file…"},
+    "lib.import_file_types": {"it": ".chs, .zip, ChordPro, .txt, MusicXML", "en": ".chs, .zip, ChordPro, .txt, MusicXML"},
     "ireal.title": {"it": "Da iReal Pro", "en": "From iReal Pro"},
     "mxl.menu": {"it": "Da MusicXML", "en": "From MusicXML"},
     "mxl.title": {"it": "Importa da MusicXML", "en": "Import from MusicXML"},
@@ -876,6 +877,8 @@ CATALOG: dict[str, dict[str, str]] = {
     "ed.voicings_tip.all": {"it": "Sul foglio la tastiera di ogni accordo, solo la prima volta che compare", "en": "On the sheet the keyboard of every chord, only the first time it comes"},
     "hint.chords": {"it": "vista Testo: hide nasconde gli accordi (solo le parole, per chi canta)", "en": "lyrics view: hide leaves out the chords (the words alone, for singers)"},
     "ed.look.font": {"it": "Font", "en": "Font"},
+    "ed.theme.grid": {"it": "Griglia", "en": "Grid"},
+    "ed.theme_tip.grid": {"it": "Griglia di accordi senza pentagramma, come una chord chart", "en": "A grid of chords without staff, like a chord chart"},
     "ed.font.hand": {"it": "A mano", "en": "Handwritten"},
     "ed.font.brush": {"it": "Jazz", "en": "Jazz"},
     "ed.font.sans": {"it": "Moderno", "en": "Modern"},

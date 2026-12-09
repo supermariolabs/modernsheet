@@ -1,4 +1,4 @@
-# Lezione 2 di 26 — Accordi e parole: il testo cantato: le parole scritte dopo un accordo vanno sotto di lui.
+# Lezione 2 di 27 — Accordi e parole: il testo cantato: le parole scritte dopo un accordo vanno sotto di lui.
 # Brano originale scritto per gli esempi di Modern Sheet.
 #   | [G]Canto una | : "Canto una" si canta sull'accordo di G e si stampa sotto di lui. Le parole prima del primo
 #   accordo di una battuta ("e" nella terza battuta del ritornello) vanno con quell'accordo. Una sezione nuova

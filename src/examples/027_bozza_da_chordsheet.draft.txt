@@ -1,0 +1,10 @@
+= Intro
+(C Am7 Dm7_G7 G7)x2
+
+= Strofa
+C % Fmaj7 %
+Dm7 G7 C_Am7 Dm7_G7
+- la seconda volta più piano
+
+: Ponte
+(F G 1. Em7 Am7 2. Dm7_G7 C)

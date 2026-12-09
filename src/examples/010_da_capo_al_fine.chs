@@ -1,4 +1,4 @@
-# Lezione 10 di 26 — Da capo al Fine: i segni di navigazione: Fine e D.C. al Fine.
+# Lezione 10 di 27 — Da capo al Fine: i segni di navigazione: Fine e D.C. al Fine.
 # Brano originale che mostra Fine, D.C. al Fine e le righe di testo {text}
 {format: v2}
 {title: 010 · Da capo al Fine}

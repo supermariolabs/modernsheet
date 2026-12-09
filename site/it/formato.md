@@ -57,7 +57,7 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `tempo` | `{tempo: 96}` | BPM, mostrato come ♩ = 96. |
 | `capo` | `{capo: 2}` | Capotasto: mostrato in intestazione; nella [tablatura](#tablatura-per-chitarra) i tasti si contano dal capotasto. |
 | `tags` | `{tags: jazz, ballad}` | Etichette per la libreria (ricerca con `#jazz`); più righe si sommano. Non stampate. |
-| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`), font dello stile (`hand` o `brush` per il Fake Book, `sans`, `engraved` o `legible` per il Clean), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`); `page_fit` (`one`, `two`) delle versioni fino alla 0.68.0 si legge ancora. Nell'app li scrive *Aspetto › Salva nel brano*. |
+| `theme`, `font`, `chord_symbols`, `note_names`, `page_fit` | `{theme: clean}` | Come si mostra il brano: stile (`realbook`, `clean`, `grid`), font dello stile (`hand` o `brush` per il Fake Book, `sans`, `engraved` o `legible` per il Clean), sigle (`text`, `jazz`), nomi delle note (`letters`, `italian`); `page_fit` (`one`, `two`) delle versioni fino alla 0.68.0 si legge ancora. Nell'app li scrive *Aspetto › Salva nel brano*. |
 | `bar_width` | `{bar_width: fit}` | `uniform` (battute uguali, la *Griglia* dell'app) o `fit` (*Riempi*). Vedi [Impaginazione](#impaginazione). |
 | `bars_per_line` | `{bars_per_line: 6}` | Battute per riga. Vedi [Impaginazione](#impaginazione). |
 | `row_spacing` | `{row_spacing: wide}` | Spazio fra le righe: `compact`, `normal`, `wide`, `extra` o una percentuale fra 50% e 300% (`120%`). |
@@ -83,7 +83,11 @@ Capita di dover usare un brano prima di avere il tempo di scriverlo nel `.chs`: 
 
 In tutti e due i casi il file viene copiato accanto al brano come `nome.draft.txt` (o `nome.draft.pdf`), così si sincronizza e va nello `.zip` insieme al brano.
 
-Anche un **PDF** può fare da bozza (`{draft: $tmp=file.pdf}`, per esempio la foto di uno spartito salvata in PDF): ogni sua pagina occupa una pagina intera, con il nastro **Bozza**, e le sezioni del `.chs` vengono dopo. Le pagine le disegna il lettore PDF del sistema, su ogni piattaforma; su Linux serve Poppler, che i desktop GNOME e KDE hanno già (senza, al suo posto c'è una pagina che lo dice).
+Quando trasponi il brano si spostano anche gli accordi del testo: quelli delle righe di soli accordi (anche dopo un'etichetta come `Intro:`), ciascuno sopra la sua sillaba e nella notazione in cui è scritto (`DO7+` diventa `RE7+`); le parole restano come sono.
+
+Se il file è il **testo di un brano di chordsheet.com** (quello del campo *Chords*, lo stesso che accetta *Importa › Da chordsheet.com*), Modern Sheet lo riconosce da solo e lo disegna come una griglia di accordi nello stile **Griglia**, simile a come lo mostra chordsheet.com, con il nastro **Bozza**; si traspone con il brano. Anche il tuo brano può usare questo stile con `{theme: grid}`. In **Aspetto** valgono anche per la griglia le dimensioni di accordi e annotazioni, lo spazio fra le righe, le battute, le sigle e il font; le opzioni che sulla griglia non fanno nulla (pentagramma, testo, notazione); le sezioni si colorano come negli altri stili, con un colore o per tipo restano grigie.
+
+Anche un **PDF** può fare da bozza (`{draft: $tmp=file.pdf}`, per esempio la foto di uno spartito salvata in PDF): ogni sua pagina occupa una pagina intera, con il nastro **Bozza**, e le sezioni del `.chs` vengono dopo; un PDF resta com'è, anche quando trasponi. Le pagine le disegna il lettore PDF del sistema, su ogni piattaforma; su Linux serve Poppler, che i desktop GNOME e KDE hanno già (senza, al suo posto c'è una pagina che lo dice).
 
 ## Sezioni
 
