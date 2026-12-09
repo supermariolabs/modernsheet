@@ -12,9 +12,9 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
-## 0.91.3 — 9 dicembre 2026 {#v0.91.3}
+## 0.91.4 — 9 dicembre 2026 {#v0.91.4}
 
-[Release su GitHub]({{repo}}/releases/tag/v0.91.3) · app per macOS, Windows, Linux e Android
+[Release su GitHub]({{repo}}/releases/tag/v0.91.4) · app per macOS, Windows, Linux e Android
 
 - **Stile Griglia** (`{theme: grid}`, *Aspetto › Stile › Griglia*): le battute come celle di accordi, senza pentagramma,
   come in una chord chart. Titolo in maiuscolo e centrato, intestazione compatta con tonalità, tempo e metronomo su una
@@ -31,7 +31,7 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 - **Importa › Da file…** come prima voce del menu, con i formati accettati sotto.
 - Correzioni: *Rinomina cartella* durante una sincronizzazione la ferma e rinomina subito; su desktop **Esc** in
   schermo intero fa uscire insieme finestra e app; la tonalità «E Minor (1 #)» di chordsheet.com si legge; nell'app
-  Android le bozze in PDF si vedono.
+  Android le bozze in PDF si vedono. Le *Impostazioni* si aprono di nuovo: la scelta del font le bloccava con un errore.
 
 ## 0.84.0 — 9 dicembre 2026 {#v0.84.0}
 

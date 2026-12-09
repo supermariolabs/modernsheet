@@ -1886,7 +1886,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     ft.Container(ft.Text(tr("set.display_help"), size=12, color=ft.Colors.BLUE_GREY_600),
                                  padding=ft.Padding.only(left=16, bottom=4)),
                     option(tr("set.theme"), tr("set.theme_help"), self.set_theme),
-                    option(tr("set.font"), tr("set.font_help"), self.set_font),
+                    option(tr("set.font"), tr("set.font_help"), self.set_font.control),
                     option(tr("set.bar_width"), tr("set.bar_width_help"),
                            self.set_width),
                     option(tr("set.row_spacing"), tr("set.row_spacing_help"), self.set_spacing),

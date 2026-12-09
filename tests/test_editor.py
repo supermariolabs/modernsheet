@@ -1971,3 +1971,18 @@ def test_window_leaving_full_screen_by_itself():
     app.page.window.full_screen = True
     ev(ft.WindowEventType.ENTER_FULL_SCREEN)
     assert app.page.window.full_screen is True and calls == [False]
+
+
+def test_settings_screen_can_be_sent_to_flet():
+    """Every piece of the Settings screen is a Flet control that can be sent to the client (the font choice is a
+    look_panel.Choice: its .control goes on the screen, not the Choice itself, which Flet cannot serialise)."""
+    import msgpack
+    import main
+    from flet.messaging.protocol import configure_encode_object_for_msgpack
+    from flet.controls.base_control import BaseControl
+    from modernsheet import settings
+    app = object.__new__(main.App)
+    app.settings, app.page = settings.Settings(), None
+    app.turn_info = app.turn_dd = app.turn_rows = None
+    app.build_settings()
+    msgpack.packb(app.set_body, default=configure_encode_object_for_msgpack(BaseControl))   # raises on a non-control

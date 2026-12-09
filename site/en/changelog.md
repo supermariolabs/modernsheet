@@ -12,9 +12,9 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
-## 0.91.3 — December 9, 2026 {#v0.91.3}
+## 0.91.4 — December 9, 2026 {#v0.91.4}
 
-[Release on GitHub]({{repo}}/releases/tag/v0.91.3) · apps for macOS, Windows, Linux and Android
+[Release on GitHub]({{repo}}/releases/tag/v0.91.4) · apps for macOS, Windows, Linux and Android
 
 - **Grid style** (`{theme: grid}`, *Appearance › Style › Grid*): bars as cells of chords, without staff, as in a chord
   chart. Title in capitals and centred, a compact header with key, time and tempo on one line, sections coloured as in
@@ -30,7 +30,7 @@ The released versions of Modern Sheet, newest first. The apps are on the
   covering it.
 - **Import › From file…** first in the menu, with the accepted formats below it.
 - Fixes: *Rename folder* during a sync stops it and renames at once; on desktop **Esc** in full screen takes window
-  and app out together; chordsheet.com's key «E Minor (1 #)» is read; PDF drafts show in the Android app.
+  and app out together; chordsheet.com's key «E Minor (1 #)» is read; PDF drafts show in the Android app. *Settings* open again: the font choice stopped them with an error.
 
 ## 0.84.0 — December 9, 2026 {#v0.84.0}
 
