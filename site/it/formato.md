@@ -71,7 +71,19 @@ Le direttive in cima al file, prima della prima sezione, descrivono il brano e v
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colori dei box delle sezioni. Vedi [Colori delle sezioni](#colori-delle-sezioni). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Pentagramma e/o tablatura per le battute con le note. Vedi [Tablatura](#tablatura-per-chitarra). |
 | `created`, `modified` | | Date di creazione e di ultimo salvataggio: le scrive l'app, non serve toccarle. |
+| `draft` | `{draft: $tmp=Idea.draft.txt}` | Il brano è una **bozza**: nella libreria la card ha il nastro «Bozza». Con `$tmp=` il file (`.txt` o `.pdf`) in cui il brano è scritto per ora, accanto al brano: si vede prima delle sezioni, nell'anteprima, a schermo intero e nel PDF, sotto l'intestazione e con il nastro «Bozza» in alto a destra; le sezioni del `.chs`, se ci sono, cominciano dalla pagina dopo. La creano *Importa › Bozza (.txt, .pdf)* e *Inserisci › Bozza*. Vedi [Bozza](#bozza). |
 | `comment` (o `c`) | `{c: Solo chitarra}` | Riga di testo **stampata**, come `{text}` (e come in ChordPro). Per una nota che non va stampata: una riga che inizia con `#`. |
+
+## Bozza
+
+Capita di dover usare un brano prima di avere il tempo di scriverlo nel `.chs`: per esempio un testo con gli accordi sopra, scritto al volo. `{draft: $tmp=file.txt}` nell'intestazione lo mostra così com'è, in carattere a spaziatura fissa (le colonne restano allineate), sotto l'intestazione del brano (titolo, tonalità, tempo… quelli scritti nel `.chs`) e con il nastro **Bozza** sulle sue pagine. Se il brano ha già delle sezioni, vengono dopo, dalla pagina seguente; quando il brano è scritto, togli la riga `{draft}`.
+
+- **Importa › Bozza (.txt, .pdf)** nella libreria crea un brano nuovo che è solo la bozza: il titolo viene dal file e il brano si apre nell'editor, per aggiungere il resto dell'intestazione.
+- **Inserisci › Bozza** nell'editor aggiunge la bozza al brano aperto (o la cambia).
+
+In tutti e due i casi il file viene copiato accanto al brano come `nome.draft.txt` (o `nome.draft.pdf`), così si sincronizza e va nello `.zip` insieme al brano.
+
+Anche un **PDF** può fare da bozza (`{draft: $tmp=file.pdf}`, per esempio la foto di uno spartito salvata in PDF): ogni sua pagina occupa una pagina intera, con il nastro **Bozza**, e le sezioni del `.chs` vengono dopo. Le pagine le disegna il lettore PDF del sistema, su ogni piattaforma; su Linux serve Poppler, che i desktop GNOME e KDE hanno già (senza, al suo posto c'è una pagina che lo dice).
 
 ## Sezioni
 

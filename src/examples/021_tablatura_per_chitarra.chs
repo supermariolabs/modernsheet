@@ -1,4 +1,4 @@
-# Lezione 21 di 25 — Tablatura per chitarra: pentagramma, tablatura o entrambi, calcolati dalle note.
+# Lezione 21 di 26 — Tablatura per chitarra: pentagramma, tablatura o entrambi, calcolati dalle note.
 # Esempio originale per chitarristi: le battute notate si vedono come pentagramma, pentagramma + tablatura
 # o solo tablatura ({notation: staff | both | tab}, per il brano o per una sezione; nell'app anche con il
 # selettore sopra lo spartito). Corda e tasto li sceglie l'app, per restare in una posizione comoda;

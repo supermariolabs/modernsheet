@@ -22,6 +22,9 @@ class Parser(v1.Parser):
         """{orientation: portrait|landscape} (0.68.1, SPEC §4.2): the sheet upright or sideways, the song's own.
         {view: chords} (0.72, SPEC §4.9b): the song as a grid of chords; the other views as in format 1."""
         name, value = v1.split_directive(body)
+        if name == "draft":                     # 0.82, SPEC §2.2c: a draft, and the file it is in meanwhile
+            self.draft(value)
+            return
         if name == "voicings":                  # 0.80, SPEC §2.4c: piano keyboards on the sheet
             if self.song.sections:
                 self.warn("{voicings} applies to the whole song: write it in the header, before the first section")
@@ -43,6 +46,43 @@ class Parser(v1.Parser):
             self.song.meta["orientation"] = v
         else:
             self.warn(f"orientation '{value}': expected portrait or landscape")
+
+    DRAFT_RE = v1.re.compile(r'\$tmp\s*=\s*(?:"([^"]+)"|(.+))$')
+    DRAFT_TYPES = (".txt", ".pdf")              # .pdf: its pages drawn where the platform can (pdf_pages.py)
+
+    def draft(self, value: str) -> None:
+        """{draft}: the song is a draft (a ribbon on its card and on its pages); `$tmp=file` the file it is in while the
+        .chs is not written yet, relative to the song's folder (an absolute path is read too, on that computer)."""
+        if self.song.sections:
+            self.warn("{draft} applies to the whole song: write it in the header, before the first section")
+        self.song.draft = True
+        value = value.strip()
+        if not value:
+            return
+        m = self.DRAFT_RE.match(value)
+        if not m:
+            self.warn(f"draft '{value}': expected {{draft}} or {{draft: $tmp=file.txt}}")
+            return
+        file = (m.group(1) or m.group(2)).strip()
+        self.song.draft_file = file
+        if Path(file).suffix.lower() not in self.DRAFT_TYPES:
+            self.warn(f"draft '{file}': only .txt and .pdf files are shown")
+            return
+        path = (self.base_dir / file).resolve()
+        if path.suffix.lower() == ".pdf":
+            if path.is_file():
+                self.song.draft_pdf = str(path)
+            else:
+                self.warn(f"draft '{file}': file not found")
+            return
+        if path in self.files:
+            data = self.files[path]
+            self.song.draft_text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
+            return
+        try:
+            self.song.draft_text = path.read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            self.warn(f"draft '{file}': file not found")
 
     VOICING_RE = v1.re.compile(r"(?<!\S)\$(\w+)=(\S*)")
 

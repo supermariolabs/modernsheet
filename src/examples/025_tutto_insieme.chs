@@ -1,4 +1,4 @@
-# Lezione 25 di 25 — Tutto insieme: il brano dimostrativo: le funzioni principali insieme, con note da MusicXML.
+# Lezione 25 di 26 — Tutto insieme: il brano dimostrativo: le funzioni principali insieme, con note da MusicXML.
 # Demo di Modern Sheet: un brano originale che mostra le funzioni principali del formato .chs
 {format: v2}
 {title: 025 · Tutto insieme}

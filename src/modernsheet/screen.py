@@ -48,6 +48,12 @@ def screen_ops(dl: DisplayList, page_index: int, scale: float, metrics):
                 else:
                     out.append(("Z",))
             yield ("path", out, hex_color(fill), hex_color(stroke), lw * k)
+        elif kind == "image":                      # top left corner, size, and what to draw
+            _, x, y, w, h, src = op
+            yield ("image", x * k, Y(y + h), w * k, h * k, src)
+        elif kind == "rtext":                      # centred on its point, turned (y goes down on the screen)
+            _, cx, cy, s, font, size, rgb, angle = op
+            yield ("rtext", cx * k, Y(cy), s, font, size * k, hex_color(rgb), -angle)
         elif kind == "text":
             _, x, y, s, font, size, rgb, outline = op
             # Flutter places text by the top of its line box, not by the baseline: with a 1-em line

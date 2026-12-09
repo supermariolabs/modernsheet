@@ -2,6 +2,7 @@
 flet[all]>=1.1.2
 reportlab>=4.0
 fonttools>=4.40
+pyjnius>=1.6; sys_platform == "android"   # Android only: its PDF reader for drafts in PDF (pdf_pages.py)
 # Development
 pytest>=8
 markdown>=3.5        # tools/build_site.py (website in docs/)

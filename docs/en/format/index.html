@@ -38,6 +38,7 @@
 <li><a href="#general-rules">General rules</a></li>
 <li><a href="#an-example">An example</a></li>
 <li><a href="#header">Header</a></li>
+<li><a href="#draft">Draft</a></li>
 <li><a href="#sections">Sections</a><ul>
 <li><a href="#references">References</a></li>
 </ul>
@@ -316,12 +317,25 @@
 <td>Creation and last-save dates: written by the app, no need to touch them.</td>
 </tr>
 <tr>
+<td><code>draft</code></td>
+<td><code>{draft: $tmp=Idea.draft.txt}</code></td>
+<td>The song is a <strong>draft</strong>: in the library its card has the «Draft» ribbon. With <code>$tmp=</code> the file (<code>.txt</code> or <code>.pdf</code>) the song is written in for now, next to the song: it is shown before the sections, in the preview, in full screen and in the PDF, under the header and with the «Draft» ribbon at the top right; the <code>.chs</code> sections, if any, start on the page after. <em>Import › Draft (.txt, .pdf)</em> and <em>Insert › Draft</em> write it. See <a href="#draft">Draft</a>.</td>
+</tr>
+<tr>
 <td><code>comment</code> (or <code>c</code>)</td>
 <td><code>{c: Guitar only}</code></td>
 <td>A <strong>printed</strong> line of text, like <code>{text}</code> (and as in ChordPro). For a note that is not printed: a line starting with <code>#</code>.</td>
 </tr>
 </tbody>
 </table>
+<h2 id="draft">Draft<a class="headerlink" href="#draft">#</a></h2>
+<p>Sometimes a song is needed before there is time to write it in the <code>.chs</code>: for instance lyrics with the chords above, written in a hurry. <code>{draft: $tmp=file.txt}</code> in the header shows it as it is, in a fixed-width font (the columns stay aligned), under the song's header (title, key, time… those written in the <code>.chs</code>) and with the <strong>Draft</strong> ribbon on its pages. If the song already has sections, they come after, from the next page; once the song is written, remove the <code>{draft}</code> line.</p>
+<ul>
+<li><strong>Import › Draft (.txt, .pdf)</strong> in the library makes a new song that is only the draft: the title comes from the file and the song opens in the editor, to add the rest of the header.</li>
+<li><strong>Insert › Draft</strong> in the editor adds the draft to the open song (or changes it).</li>
+</ul>
+<p>Either way the file is copied next to the song as <code>name.draft.txt</code> (or <code>name.draft.pdf</code>), so it syncs and goes into the <code>.zip</code> with the song.</p>
+<p>A <strong>PDF</strong> can be a draft too (<code>{draft: $tmp=file.pdf}</code>, for instance a photo of a chart saved as PDF): each of its pages takes a whole page, with the <strong>Draft</strong> ribbon, and the <code>.chs</code> sections come after. The pages are drawn by the system's own PDF reader, on every platform; on Linux it takes Poppler, which GNOME and KDE desktops already have (without it, a page says so).</p>
 <h2 id="sections">Sections<a class="headerlink" href="#sections">#</a></h2>
 <pre><code>{start_of_verse: Verse 1}
 | [C] | [F] |

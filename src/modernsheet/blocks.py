@@ -170,7 +170,7 @@ def context(text: str, caret: int) -> Context:
 
 HEADER = ["title", "subtitle", "artist", "composer", "key", "time", "tempo", "capo", "tuning", "view", "columns",
           "orientation", "page_fit", "chords", "theme", "font", "bar_width", "notation", "chord_symbols", "note_names", "label_colors",
-          "row_spacing", "staff_size", "chord_size", "lyric_size", "note_size", "tags"]
+          "row_spacing", "staff_size", "chord_size", "lyric_size", "note_size", "tags", "draft"]
 _HEADER_ANCHORS = set(HEADER) | {"format", "view", "created", "modified", "bar_width", "row_spacing", "bars_per_line",
                                  "label_colors", "section_colors"}
 
@@ -626,14 +626,21 @@ GUITAR_BLOCK = Block(
     "header",
     prefill=lambda ctx: {k: ctx.header.get(k, "") for k in ("tuning", "capo", "notation")})
 
+# bars from a MusicXML file (SPEC §9g): the app opens its import window (XmlImportDialog) instead of fields; what it
+# writes is musicxml_in.insertion or musicxml_in.reference, put at the caret as the notes are
+MUSICXML_BLOCK = Block("musicxml", "file-music", [], lambda v, ctx: v.get("snippet", ""), "music")
+
+# a draft (SPEC §2.2c): the app asks for the file, copies it next to the song and writes {draft: $tmp=…} in the header
+DRAFT_BLOCK = Block("draft", "square-pen", [Field("draft", "raw")], lambda v, ctx: "", "header")
+
 BLOCKS: list[Block] = [HEADER_BLOCK, SECTION_BLOCK, CHORD_BLOCK, REPEAT_BLOCK, CHANGE_BLOCK, NAV_BLOCK,
-                       TEXT_BLOCK, REF_BLOCK, NOTES_BLOCK, LAYOUT_BLOCK, GUITAR_BLOCK]
+                       TEXT_BLOCK, REF_BLOCK, NOTES_BLOCK, MUSICXML_BLOCK, LAYOUT_BLOCK, GUITAR_BLOCK, DRAFT_BLOCK]
 BY_ID = {b.id: b for b in BLOCKS}
 
 # the Insert menu: blocks grouped by what they are (i18n "wiz.group.<id>")
 GROUPS: list[tuple[str, list[str]]] = [
-    ("structure", ["section", "ref", "header"]),
-    ("bars", ["chord", "repeat", "notes", "text"]),
+    ("structure", ["section", "ref", "header", "draft"]),
+    ("bars", ["chord", "repeat", "notes", "musicxml", "text"]),
     ("marks", ["change", "nav", "layout", "guitar"]),
 ]
 

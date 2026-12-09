@@ -71,7 +71,19 @@ The directives at the top of the file, before the first section, describe the so
 | `label_colors`, `section_colors` | `{label_colors: by_type}` | Colours of the section boxes. See [Section colours](#section-colours). |
 | `notation`, `tuning`, `tab_position` | `{notation: both}` | Staff and/or tablature for bars with notes. See [Tablature](#guitar-tablature). |
 | `created`, `modified` | | Creation and last-save dates: written by the app, no need to touch them. |
+| `draft` | `{draft: $tmp=Idea.draft.txt}` | The song is a **draft**: in the library its card has the «Draft» ribbon. With `$tmp=` the file (`.txt` or `.pdf`) the song is written in for now, next to the song: it is shown before the sections, in the preview, in full screen and in the PDF, under the header and with the «Draft» ribbon at the top right; the `.chs` sections, if any, start on the page after. *Import › Draft (.txt, .pdf)* and *Insert › Draft* write it. See [Draft](#draft). |
 | `comment` (or `c`) | `{c: Guitar only}` | A **printed** line of text, like `{text}` (and as in ChordPro). For a note that is not printed: a line starting with `#`. |
+
+## Draft
+
+Sometimes a song is needed before there is time to write it in the `.chs`: for instance lyrics with the chords above, written in a hurry. `{draft: $tmp=file.txt}` in the header shows it as it is, in a fixed-width font (the columns stay aligned), under the song's header (title, key, time… those written in the `.chs`) and with the **Draft** ribbon on its pages. If the song already has sections, they come after, from the next page; once the song is written, remove the `{draft}` line.
+
+- **Import › Draft (.txt, .pdf)** in the library makes a new song that is only the draft: the title comes from the file and the song opens in the editor, to add the rest of the header.
+- **Insert › Draft** in the editor adds the draft to the open song (or changes it).
+
+Either way the file is copied next to the song as `name.draft.txt` (or `name.draft.pdf`), so it syncs and goes into the `.zip` with the song.
+
+A **PDF** can be a draft too (`{draft: $tmp=file.pdf}`, for instance a photo of a chart saved as PDF): each of its pages takes a whole page, with the **Draft** ribbon, and the `.chs` sections come after. The pages are drawn by the system's own PDF reader, on every platform; on Linux it takes Poppler, which GNOME and KDE desktops already have (without it, a page says so).
 
 ## Sections
 

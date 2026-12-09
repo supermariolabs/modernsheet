@@ -1,4 +1,4 @@
-# Lezione 13 di 25 — Intestazione e opzioni: intestazione completa, link, capotasto, righe senza stanghette, durate, [_] [%] [N.C.], opzioni di impaginazione.
+# Lezione 13 di 26 — Intestazione e opzioni: intestazione completa, link, capotasto, righe senza stanghette, durate, [_] [%] [N.C.], opzioni di impaginazione.
 # Brano originale: guida alle basi del formato .chs
 #   intestazione completa, opzioni per brano ({row_spacing}: spazio fra le righe; {bar_width}, anche per una sola sezione), righe con e senza stanghette, durate, continuazioni,
 #   stop, battuta vuota, accordi con basso, tonalità minore, {c: …} (riga stampata, come in ChordPro),

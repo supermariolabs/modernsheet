@@ -74,7 +74,7 @@ class LyricsLayout(Layout):
         self.chord_text = self.th.chord_size * self.CHORD_SCALE
         self.free = 4.5 * self.row_spacing                       # free space under every line
         self.STAFF_H = self.chord_text * 1.4                     # no staff: the diamond follows the chords' size
-        self.header()
+        self.start()
         shown = self.song.meta.get("chords", "show") if self.chords_option in ("auto", None, "") else self.chords_option
         self.chords = shown != "hide"
         cols = self.song.meta.get("columns", "1") if self.columns_option in ("auto", None, "") else str(self.columns_option)
@@ -121,7 +121,7 @@ class LyricsLayout(Layout):
         self.footer()
         self.c.save()
         dl = self.c.dl
-        dl.fonts = {n: p for n, p in self.metrics.paths().items() if n in fonts.fonts_for_theme(self.theme_name, self.font)}
+        dl.fonts = self.used_fonts()
         dl.warnings = list(self.song.warnings)
         return dl
 

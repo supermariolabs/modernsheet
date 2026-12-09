@@ -1,4 +1,4 @@
-# Lezione 9 di 25 — Ripetizioni e volte: ritornelli |: :|, case di volta, richiami con le volte.
+# Lezione 9 di 26 — Ripetizioni e volte: ritornelli |: :|, case di volta, richiami con le volte.
 # Brano originale: ritornelli, case di volta e richiami
 #   |: :| e :| x3, {volta: 1} {volta: 2} {volta: 3}, {volta: 1, 2}, {volta_end} e {volta_end: hook},
 #   {ref: … x2 | nota}, {ref: … $volta 2 = nome} (un giro dritto alla 2ª volta, con un altro nome),

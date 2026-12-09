@@ -1,4 +1,4 @@
-# Lezione 17 di 25 — Note nel brano: le note scritte nel .chs ({start_of_notes}): melodia, accordi sulle note e testo.
+# Lezione 17 di 26 — Note nel brano: le note scritte nel .chs ({start_of_notes}): melodia, accordi sulle note e testo.
 # Esempio con le note scritte nel .chs (SPEC §2.12b): lo stesso brano della lezione 019 (019_note_da_musicxml.chs),
 # con le zone notate dentro {start_of_notes} … {end_of_notes} invece che in file MusicXML.
 # Note come gli accordi (G, Bb, F#), durate come figure (8 = croma, 4. = semiminima puntata),

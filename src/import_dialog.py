@@ -1,7 +1,8 @@
 """The windows that import songs from another program (SPEC §9, §9c, §9g). ImportDialog: a file chosen from the disk or a
 pasted link. One of the two: filling one disables the other, clearing it enables both again. It says what it found, and
 Import is enabled only when there is something to import. `IREAL` and `CHORDSHEET` describe the two imports.
-PartsDialog: the parts of a MusicXML file to import (the chords found by themselves, the notes chosen)."""
+XmlImportDialog: a MusicXML file to import, into a new song or the open one: its parts (the chords found by
+themselves, the notes chosen), the bars, and a preview of what will be imported."""
 from __future__ import annotations
 
 import asyncio
@@ -132,30 +133,61 @@ class ImportDialog:
         return await self.fut
 
 
-class PartsDialog:
-    """MusicXML import (SPEC §9g): the part with the chords, found by itself, and a menu for the part whose notes are
-    imported (or none: only the chords). `await run()` returns ("ok", part number or None), or None if cancelled."""
+class XmlImportDialog:
+    """MusicXML import (SPEC §9g), for a new song and for bars put into the open one (Insert › MusicXML): the part with
+    the chords, found by itself; a menu for the part whose notes are imported (or none: only the chords); the bars, from
+    and to; for the open song, whether the bars become notes of the .chs or stay in the file ({musicxml} line); and a
+    preview, the bars drawn as they will be. `await run()` returns a dict (notes: part number or None, bars: (first,
+    last), mode: "notes" | "file"), or None if cancelled."""
     NONE = "none"
+    PREVIEW_H = 360
 
-    def __init__(self, page: ft.Page, file_name: str, infos: list, chords, default):
+    def __init__(self, page: ft.Page, file_name: str, root, infos: list, chords, default, *,
+                 insert: bool = False, keep_file: bool = True):
+        from modernsheet import musicxml_in
         self.page, self.fut = page, None
-        self.chords = chords
+        self.root, self.infos, self.chords, self.file_name = root, infos, chords, file_name
+        self.total = musicxml_in.measure_count(root)
+        self.insert = insert
+        self.width = max(360, min(760, (page.width or 900) - 80))
+        self.preview_gen = 0
         melody = [p for p in infos if p.melody]
         opts = [ft.DropdownOption(key=self.NONE, text=tr("mxl.notes_none"))] + [
             ft.DropdownOption(key=str(p.index), text=tr("mxl.part_notes", name=p.name, n=p.notes) +
                               (tr("mxl.with_lyrics") if p.lyrics else "")) for p in melody]
-        self.notes = ft.Dropdown(label=tr("mxl.notes"), options=opts, dense=True, width=440,
+        self.notes = ft.Dropdown(label=tr("mxl.notes"), options=opts, dense=True, width=360,
                                  value=str(default.index) if default else self.NONE,
                                  on_select=lambda e: self.refresh())
         said = tr("mxl.chords_in", name=chords.name, n=chords.chords) if chords else tr("mxl.no_chords")
+
+        def bar_field(tip, value):
+            return ft.TextField(value=str(value), dense=True, width=72, text_size=14, tooltip=tip,
+                                text_align=ft.TextAlign.CENTER, keyboard_type=ft.KeyboardType.NUMBER,
+                                on_change=lambda e: self.refresh())
+        self.first = bar_field(tr("mxl.from"), 1)
+        self.last = bar_field(tr("mxl.to"), max(self.total, 1))
+        # Insert: the bars become notes of the song, or the file stays outside it ({musicxml} line)
+        self.mode = ft.RadioGroup(value="notes", on_change=lambda e: self.refresh(), content=ft.Column(
+            tight=True, spacing=0, controls=[
+                ft.Radio(value="notes", label=tr("mxl.mode_notes")),
+                ft.Radio(value="file", label=tr("mxl.mode_file"), disabled=not keep_file)]))
         self.status = ft.Text("", size=13)
-        self.ok = ft.FilledButton(tr("import.ok"), on_click=lambda e: self.done(True))
-        self.content = ft.Container(width=480, content=ft.Column(tight=True, spacing=14, controls=[
+        self.preview = ft.Column(spacing=8, scroll=ft.ScrollMode.AUTO,
+                                 horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+        self.ok = ft.FilledButton(tr("wiz.insert" if insert else "import.ok"), on_click=lambda e: self.done(True))
+        self.content = ft.Container(width=self.width, content=ft.Column(tight=True, spacing=12, scroll=ft.ScrollMode.AUTO, controls=[
             ft.Row([ic.icon("file-music", ic.SMALL + 2, ft.Colors.PRIMARY),
                     ft.Text(file_name, size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)]),
             ft.Text(said, size=13, color=ft.Colors.GREEN_700 if chords else ft.Colors.ORANGE_800),
-            self.notes,
+            ft.Row(wrap=True, spacing=12, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                self.notes,
+                ft.Row(tight=True, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    ft.Text(tr("mxl.bars"), size=14), self.first, ft.Text("–"), self.last,
+                    ft.Text(tr("mxl.of_bars", n=self.total), size=12, color=ft.Colors.BLUE_GREY_600)])]),
+            *([self.mode] if insert else []),
             ft.Text(tr("mxl.help"), size=12, color=ft.Colors.BLUE_GREY_600),
+            ft.Container(self.preview, height=self.PREVIEW_H, bgcolor=ft.Colors.BLUE_GREY_50, border_radius=8,
+                         padding=8),
             self.status]))
         self.refresh(update=False)
 
@@ -163,22 +195,70 @@ class PartsDialog:
     def part(self) -> int | None:
         return None if self.notes.value in (None, self.NONE) else int(self.notes.value)
 
+    def bars(self) -> tuple[int, int] | None:
+        """The range written in the two fields, or None if it is not a range of the file's bars."""
+        try:
+            a, b = int(self.first.value or ""), int(self.last.value or "")
+        except ValueError:
+            return None
+        return (a, b) if 1 <= a <= b <= self.total else None
+
     def refresh(self, update: bool = True):
+        bars = self.bars()
         empty = self.chords is None and self.part is None          # nothing to import
-        self.ok.disabled = empty
-        self.status.value = tr("mxl.nothing") if empty else ""
+        keep_needs_notes = self.insert and self.mode.value == "file" and self.part is None
+        self.first.error = self.last.error = None if bars else " "
+        self.ok.disabled = empty or bars is None or keep_needs_notes
+        self.status.value = (tr("mxl.nothing") if empty else tr("mxl.bad_bars", n=self.total) if bars is None
+                             else tr("mxl.file_needs_notes") if keep_needs_notes else "")
         self.status.color = ft.Colors.RED_700
+        if not self.ok.disabled:
+            self.page.run_task(self.draw_preview, bars, self.part)
         if update:
             self.page.update()
+
+    async def draw_preview(self, bars, part):
+        """The bars as they will be imported, drawn by the engine (the song the import writes, laid out)."""
+        from modernsheet import musicxml_in, parse
+        from modernsheet.flet_view import page_shapes
+        from modernsheet.fonts import registry
+        from modernsheet.layout import layout_sheets
+        import flet.canvas as cv
+        self.preview_gen += 1
+        gen = self.preview_gen
+        notes = next((p for p in self.infos if p.index == part), None) if part else None
+
+        def build():
+            chs = musicxml_in.to_chs(self.root, self.chords, notes, Path(self.file_name).stem, bars).chs
+            return layout_sheets(parse(chs))
+        try:
+            dl = await asyncio.to_thread(build)
+        except Exception as err:                    # noqa: BLE001  a file the conversion cannot read
+            if gen == self.preview_gen:
+                self.preview.controls = [ft.Text(tr("mxl.preview_failed", err=err), size=12, color=ft.Colors.RED_700)]
+                self.page.update()
+            return
+        if gen != self.preview_gen:                  # another change came meanwhile: its preview wins
+            return
+        pw, ph = dl.page_size
+        scale = (self.width - 16 - 14) / pw
+        metrics = registry("realbook")
+        self.preview.controls = [
+            ft.Container(cv.Canvas(shapes=page_shapes(dl, i, metrics, scale), width=pw * scale,
+                                   height=ph * scale), bgcolor=ft.Colors.WHITE, width=pw * scale,
+                         height=min(ph, ph - dl.bottoms.get(i, 0) + 14) * scale,
+                         clip_behavior=ft.ClipBehavior.HARD_EDGE)
+            for i in range(len(dl.pages))]
+        self.page.update()
 
     def done(self, ok: bool):
         self.page.pop_dialog()
         if self.fut and not self.fut.done():
-            self.fut.set_result(("ok", self.part) if ok else None)
+            self.fut.set_result({"notes": self.part, "bars": self.bars(), "mode": self.mode.value} if ok else None)
 
     async def run(self):
         self.fut = asyncio.get_running_loop().create_future()
         self.page.show_dialog(ft.AlertDialog(
-            modal=True, title=ft.Text(tr("mxl.title")), content=self.content,
+            modal=True, title=ft.Text(tr("mxl.insert_title" if self.insert else "mxl.title")), content=self.content,
             actions=[ft.TextButton(tr("cancel"), on_click=lambda e: self.done(False)), self.ok]))
         return await self.fut

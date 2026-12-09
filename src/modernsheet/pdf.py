@@ -71,6 +71,24 @@ def _replay(c, op):
             else:
                 p.close()
         c.drawPath(p, stroke=int(stroke is not None), fill=int(fill is not None))
+    elif kind == "image":                      # a draft's PDF page, as a picture (pdf_pages, SPEC §2.2c)
+        import io
+        from reportlab.lib.utils import ImageReader
+        from . import pdf_pages
+        _, x, y, w, h, (path, index) = op
+        sizes = pdf_pages.sizes(path) or [(w, h)]
+        picture = pdf_pages.render(path, index, 2.5 * w / sizes[min(index, len(sizes) - 1)][0])   # about 180 dpi
+        if picture:
+            c.drawImage(ImageReader(io.BytesIO(picture)), x, y, w, h)
+    elif kind == "rtext":
+        _, cx, cy, s, font, size, rgb, angle = op
+        c.saveState()
+        c.setFillColorRGB(*rgb)
+        c.translate(cx, cy)
+        c.rotate(angle)
+        c.setFont(font, size)
+        c.drawCentredString(0, -0.35 * size, s)
+        c.restoreState()
     elif kind == "text":
         _, x, y, s, font, size, rgb, outline = op
         c.setFillColorRGB(*rgb)

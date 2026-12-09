@@ -83,7 +83,7 @@ Scrivi gli accordi in un formato di testo leggibile (`.chs`) e Modern Sheet li i
 {end_of_chorus}
 ```
 
-Il riferimento completo è su [modernsheet.app/it/formato](https://modernsheet.app/it/formato/); gli esempi in [`src/examples/`](src/examples/) sono un percorso di 25 lezioni, da `001_primi_accordi.chs` a `025_tutto_insieme.chs`, che mostrano tutte le funzioni, con i PDF in [`examples-pdf/`](examples-pdf/).
+Il riferimento completo è su [modernsheet.app/it/formato](https://modernsheet.app/it/formato/); gli esempi in [`src/examples/`](src/examples/) sono un percorso di 26 lezioni, da `001_primi_accordi.chs` a `026_bozza.chs`, che mostrano tutte le funzioni, con i PDF in [`examples-pdf/`](examples-pdf/).
 
 ## Avvio rapido
 

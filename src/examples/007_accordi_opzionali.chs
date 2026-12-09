@@ -1,4 +1,4 @@
-# Lezione 7 di 25 — Accordi opzionali: gli accordi tra parentesi, che si possono omettere.
+# Lezione 7 di 26 — Accordi opzionali: gli accordi tra parentesi, che si possono omettere.
 # Brano originale che mostra gli accordi opzionali, stampati tra parentesi:
 #   [(C)] oppure [C?]; si combinano con durate e segni ritmici, e si traspongono come gli altri
 {format: v2}

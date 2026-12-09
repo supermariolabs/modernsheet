@@ -1,4 +1,4 @@
-# Lezione 15 di 25 — Testo in due colonne: la vista Testo su due colonne.
+# Lezione 15 di 26 — Testo in due colonne: la vista Testo su due colonne.
 # Testo e accordi in due colonne ({columns: 2}): la vista Testo, con le parole che scorrono a sinistra e poi a destra.
 # Brano originale scritto per gli esempi di Modern Sheet.
 {format: v2}

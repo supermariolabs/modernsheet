@@ -51,7 +51,7 @@ from modernsheet.settings import EDITOR_SIZE_RANGE, SIZE_KEYS, SIZE_RANGE, Setti
 from modernsheet.theory import pretty_chord
 from note_editor import NoteDialog
 from visual_editor import VisualDialog, notes_blocks
-from import_dialog import CHORDSHEET, IREAL, ImportDialog, PartsDialog
+from import_dialog import CHORDSHEET, IREAL, ImportDialog, XmlImportDialog
 from midi_mapping import MappingDialog
 
 HERE = Path(__file__).resolve().parent
@@ -217,6 +217,7 @@ CARD_TITLE_BG = "#0066CC"     # same blue as the section boxes of the sheet
 EXAMPLES_COLOR = "#6A3FA0"    # the "Examples" folder (read only, part of the app): purple, with its own icon
 EXAMPLES_BG = "#F1EAFA"
 CARD_LYRICS_BG = "#2E7D32"    # songs of words and chords ({view: lyrics}): green, with a "Lyrics" label
+DRAFT_COLOR = "#F07D1A"       # a draft ({draft}, SPEC §2.2c): its ribbon, as on the pages (layout.Layout.DRAFT_INK)
 
 
 @dataclass
@@ -910,7 +911,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                            ft.PopupMenuItem(icon=ic.icon("music", ic.SMALL + 2), content=ft.Text(tr("ireal.title")),
                                             on_click=self.open_ireal),
                            ft.PopupMenuItem(icon=ic.icon("list-music", ic.SMALL + 2), content=ft.Text(tr("csm.title")),
-                                            on_click=self.open_chordsheet)]),
+                                            on_click=self.open_chordsheet),
+                           ft.PopupMenuItem(icon=ic.icon("square-pen", ic.SMALL + 2), content=ft.Text(tr("draft.menu")),
+                                            on_click=self.import_draft)]),
                 ic.button("settings", tr("settings"), self.show_settings),
                 ft.Container(width=4),
             ])
@@ -1603,19 +1606,28 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                 weight=ft.FontWeight.W_600 if hit else None, **one_line))
         title = ft.Container(
             bgcolor=CARD_LYRICS_BG if lyrics else CARD_TITLE_BG, height=60, alignment=ft.Alignment.CENTER_LEFT,
-            padding=ft.Padding.only(left=14, right=2, top=8, bottom=8),
+            padding=ft.Padding.only(left=44 if s.draft else 14, right=2, top=8, bottom=8),   # clear of the ribbon
             content=ft.Row(spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(s.title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE, max_lines=2,
                         overflow=ft.TextOverflow.ELLIPSIS, expand=True)] + (
                 [] if self.is_example(s.path) else [self.song_menu(s.path, s.title, ft.Colors.WHITE)])))
-        return ft.Card(
-            elevation=1, margin=0, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=ft.Container(
-                ink=True, tooltip=s.path.name, on_click=lambda e, p=s.path: self.open_song(p),
-                content=ft.Column(spacing=0, controls=[
-                    title,
-                    ft.Container(expand=True, padding=ft.Padding.only(left=14, right=14, top=10, bottom=12),
-                                 content=ft.Column(spacing=5, controls=rows))])))
+        body = ft.Container(
+            ink=True, tooltip=s.path.name, on_click=lambda e, p=s.path: self.open_song(p),
+            content=ft.Column(spacing=0, controls=[
+                title,
+                ft.Container(expand=True, padding=ft.Padding.only(left=14, right=14, top=10, bottom=12),
+                             content=ft.Column(spacing=5, controls=rows))]))
+        if s.draft:                     # a draft (SPEC §2.2c): a ribbon across the top left corner
+            body = ft.Stack(expand=True, controls=[ft.Container(body, expand=True), self.draft_ribbon()])
+        return ft.Card(elevation=1, margin=0, clip_behavior=ft.ClipBehavior.ANTI_ALIAS, content=body)
+
+    def draft_ribbon(self) -> ft.Control:
+        """The "draft" ribbon of a card, across its top left corner (the card clips it); a tap goes through."""
+        return ft.Container(
+            ft.Text(tr("draft.ribbon").upper(), size=11, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE,
+                    text_align=ft.TextAlign.CENTER),
+            width=130, height=22, alignment=ft.Alignment.CENTER, bgcolor=DRAFT_COLOR,
+            rotate=ft.Rotate(-0.785398), left=-38, top=18, ignore_interactions=True)
 
     def folder_card(self, name: str, count: int, path: Path) -> ft.Control:
         """A folder of the library: icon, name (up to two lines) and number of songs; the ⋮ menu sits in
@@ -3066,6 +3078,12 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         caret (blocks.insert) as one undo step."""
         if self.doc_index != 0:
             await self.switch_tab(0)
+        if block.id == "musicxml":                       # its own window: parts, bars, preview (SPEC §9g)
+            await self.insert_musicxml()
+            return
+        if block.id == "draft":                          # just a file to choose (SPEC §2.2c)
+            await self.insert_draft()
+            return
         text = self.text
         caret = self.insert_caret()
         ctx = blocks.context(text, blocks.target(text, caret))
@@ -4056,12 +4074,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if chords is None and not any(p.melody for p in infos):
             self.toast(tr("mxl.nothing"))
             return
-        choice = await PartsDialog(self.page, f.name, infos, chords, musicxml_in.default_notes(infos, chords)).run()
+        choice = await XmlImportDialog(self.page, f.name, root, infos, chords,
+                                       musicxml_in.default_notes(infos, chords)).run()
         if not choice:
             return
         dest = self.target_folder()
         try:
-            path, warnings = await asyncio.to_thread(musicxml_in.import_file, dest, data, f.name, choice[1])
+            path, warnings = await asyncio.to_thread(musicxml_in.import_file, dest, data, f.name, choice["notes"],
+                                                     choice["bars"])
         except (OSError, ValueError) as err:
             self.toast(tr("lib.import_chs_failed", err=err))
             return
@@ -4070,6 +4090,120 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.toast(tr("lib.imported_chs", name=path.name, folder=self.place_label(dest)) +
                    (tr("ireal.to_check", n=1) if warnings else ""))
         self.run(self.sync_now())
+
+    async def insert_musicxml(self):
+        """Insert › From MusicXML (SPEC §9g): a file, then the import window (parts, bars, preview); the bars go to the
+        caret as notes of the song, or as a {musicxml} line citing the file, copied next to the song if it is not
+        there yet. One undo step."""
+        files = await self.picker.pick_files(dialog_title=tr("mxl.choose"), with_data=True,
+                                             allowed_extensions=list(musicxml_in.EXTENSIONS))
+        if not files:
+            return
+        f = files[0]
+        src = Path(f.path) if f.path and Path(f.path).exists() else None
+        try:
+            data = src.read_bytes() if src else (f.bytes or b"")
+            root = await asyncio.to_thread(musicxml_in.read_root, data, f.name)
+        except Exception as err:                   # noqa: BLE001  not a MusicXML file, or damaged
+            self.toast(tr("mxl.bad", name=f.name, err=err))
+            return
+        infos = musicxml_in.parts(root)
+        chords = musicxml_in.chord_part(infos)
+        if chords is None and not any(p.melody for p in infos):
+            self.toast(tr("mxl.nothing"))
+            return
+        choice = await XmlImportDialog(self.page, f.name, root, infos, chords, musicxml_in.default_notes(infos, chords),
+                                       insert=True, keep_file=bool(self.base_dir)).run()
+        if not choice:
+            return
+        text, caret = self.text, self.insert_caret()
+        ctx = blocks.context(text, blocks.target(text, caret))
+        if choice["mode"] == "file" and self.base_dir:
+            try:
+                name = await asyncio.to_thread(library.place_file, self.base_dir, f.name, data, src)
+            except OSError as err:
+                self.toast(tr("lib.import_chs_failed", err=err))
+                return
+            snippet = musicxml_in.reference(name, choice["bars"], musicxml_in.measure_count(root), choice["notes"],
+                                            len(infos))
+            block = blocks.MUSICXML_BLOCK
+        else:
+            notes = next((p for p in infos if p.index == choice["notes"]), None) if choice["notes"] else None
+            chs = musicxml_in.to_chs(root, chords, notes, Path(f.name).stem, choice["bars"]).chs
+            snippet = musicxml_in.insertion(chs, ctx.key, ctx.time, bool(ctx.section), bool(ctx.bars_after))
+            # outside a section the file's own sections go in as they are
+            block = blocks.MUSICXML_BLOCK if ctx.section else blocks.Block("musicxml", "file-music", [],
+                                                                            lambda v, c: v["snippet"], "line")
+        new, start, end = blocks.insert(text, caret, block, {"snippet": snippet})
+        self.docs[0].history.record(self.text, new, time.monotonic(), group=False)
+        self.text = new
+        self.load_musicxml_docs()
+        self.show_doc()
+        self.editor.selection = ft.TextSelection(base_offset=start, extent_offset=end)
+        self.update_chrome()
+        self.page.update()
+        await self.render()
+
+    async def pick_draft(self):
+        """The draft's file, chosen: (file, its bytes, its path if it has one), or None."""
+        files = await self.picker.pick_files(dialog_title=tr("draft.choose"), with_data=True,
+                                             allowed_extensions=[x.lstrip(".") for x in library.DRAFT_TYPES])
+        if not files:
+            return None
+        f = files[0]
+        src = Path(f.path) if f.path and Path(f.path).exists() else None
+        try:
+            return f, (src.read_bytes() if src else (f.bytes or b"")), src
+        except OSError as err:
+            self.toast(tr("ed.open_failed", name=f.name, err=err))
+            return None
+
+    async def import_draft(self, e=None):
+        """Import › Draft (SPEC §2.2c): a new song that is only a draft, its text file copied next to it; opened in
+        the editor, to write its header and then the song."""
+        if not self.root:
+            return
+        picked = await self.pick_draft()
+        if not picked:
+            return
+        f, data, src = picked
+        dest = self.target_folder()
+        try:
+            path = await asyncio.to_thread(library.new_draft, dest, f.name, data, src)
+        except OSError as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        self.rescan()
+        self.open_song(path, edit=True)
+        self.toast(tr("lib.imported_chs", name=path.name, folder=self.place_label(dest)))
+        self.run(self.sync_now())
+
+    async def insert_draft(self):
+        """Insert › Draft (SPEC §2.2c): a text file, copied next to the song, cited by {draft: $tmp=…} in the header
+        (replacing the one there). One undo step."""
+        if not self.base_dir:
+            self.toast(tr("draft.save_first"))
+            return
+        picked = await self.pick_draft()
+        if not picked:
+            return
+        f, data, src = picked
+        try:
+            name = await asyncio.to_thread(library.place_file, self.base_dir, library.draft_name(f.name), data,
+                                     src if library.draft_suffix(f.name) else None)
+        except OSError as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        text = self.text
+        new, start, end = blocks.insert(text, self.insert_caret(), blocks.DRAFT_BLOCK,
+                                        {"draft": library.draft_ref(name)[len("{draft: "):-1]})
+        self.docs[0].history.record(text, new, time.monotonic(), group=False)
+        self.text = new
+        self.show_doc()
+        self.editor.selection = ft.TextSelection(base_offset=start, extent_offset=end)
+        self.update_chrome()
+        self.page.update()
+        await self.render()
 
     async def open_ireal(self, e=None):
         """Import from iReal Pro: its exported HTML page or a pasted link, in one window (import_dialog.py)."""

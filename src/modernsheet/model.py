@@ -151,6 +151,11 @@ class Song:
     midi: list = field(default_factory=list)        # {start_of_midi} … : midi.Step list, sent when the song opens
     key_written: bool = False  # the song's key comes from a {key} before the music (meta["key"] is C otherwise)
     links: list[Link] = field(default_factory=list)   # {link: …} lines, in order
+    # {draft} / {draft: $tmp=file.txt} (SPEC §2.2c): a song still to be written, and the file it is in meanwhile
+    draft: bool = False
+    draft_file: str = ""       # as written, relative to the song's folder
+    draft_text: str | None = None   # the file's text, when it could be read (.txt)
+    draft_pdf: str = ""        # the file's full path, a .pdf that is there (its pages drawn by pdf_pages)
 
     @property
     def bars(self) -> list[Bar]:

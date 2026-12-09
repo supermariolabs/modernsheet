@@ -1,6 +1,8 @@
 """Regression tests — Engine: examples, layout, PDF and screen output, transposition, navigation and rhythm
 marks, bar widths and row spacing. Run with `pytest` from the project folder."""
 import pytest
+import os
+import sys
 
 from modernsheet import layout, parse
 from modernsheet.fonts import registry
@@ -1259,3 +1261,71 @@ def test_voicings_on_the_sheet():
 
 def ops_bottom_of(dl):
     return dl.bottoms[0]
+
+
+def test_draft_pages(tmp_path):
+    """{draft} (SPEC §2.2c): with $tmp=file.txt the file's text on pages of its own after the header, each with the
+    ribbon (an "rtext" operation), the song's sections from the page after; without sections only the draft; a file
+    that is not there, or not a .txt, is a warning; {draft} after a section a warning."""
+    from modernsheet import layout
+    (tmp_path / "b.draft.txt").write_text("G   D\nciao\n" * 60)
+    head = "{format: v2}\n{title: B}\n{key: G}\n{draft: $tmp=b.draft.txt}\n"
+    only = parse(head, base_dir=tmp_path)
+    assert only.draft and only.draft_file == "b.draft.txt" and only.draft_text.startswith("G   D") and not only.warnings
+    dl = layout(only)
+    ribbons = [sum(1 for o in p if o[0] == "rtext") for p in dl.pages]
+    assert len(dl.pages) >= 2 and ribbons == [1] * len(dl.pages) and "Mono" in dl.fonts
+    both = layout(parse(head + "\n{start_of_verse: A}\n| [G] | [D] |\n{end_of_verse}\n", base_dir=tmp_path))
+    assert len(both.pages) == len(dl.pages) + 1 and not any(o[0] == "rtext" for o in both.pages[-1])
+    assert any(o[0] == "text" and o[3] == "B" for o in both.pages[0])          # the header on the draft's first page
+    lyr = layout(parse(head + "\n{start_of_verse: A}\nla [G]la\n{end_of_verse}\n", base_dir=tmp_path), view="lyrics")
+    assert sum(1 for o in lyr.pages[0] if o[0] == "rtext") == 1
+    plain = parse("{format: v2}\n{title: B}\n{draft}\n")
+    assert plain.draft and plain.draft_text is None and not plain.warnings
+    assert not any(o[0] == "rtext" for p in layout(plain).pages for o in p)
+    assert parse("{format: v2}\n{title: B}\n{draft: $tmp=none.txt}\n", base_dir=tmp_path).warnings
+    assert parse("{format: v2}\n{title: B}\n{draft: $tmp=x.doc}\n").warnings
+    assert parse("{format: v2}\n{title: B}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n{draft}\n").warnings
+    # a line too long for the page goes on below, the text never smaller than DRAFT_MIN
+    (tmp_path / "long.txt").write_text("x" * 400)
+    wide = layout(parse("{format: v2}\n{title: B}\n{draft: $tmp=long.txt}\n", base_dir=tmp_path))
+    mono = [o for o in wide.pages[0] if o[0] == "text" and o[4] == "Mono"]
+    assert len(mono) >= 3 and min(o[5] for o in mono) >= 7.0
+
+
+def test_draft_pdf_pages(tmp_path, monkeypatch):
+    """{draft: $tmp=file.pdf} (SPEC §2.2c): where the platform draws PDFs (pdf_pages; macOS/iPadOS with Quartz) each of
+    its pages fills one of ours ("image" operation) with the ribbon and no footer, the sections from the page after;
+    elsewhere one page with the header saying it is not implemented. All the backends draw it."""
+    from modernsheet import layout, pdf_pages
+    from modernsheet.pdf import pdf_bytes
+    from modernsheet.svg import page_svg
+    from modernsheet.fonts import registry
+    two = layout(parse("{format: v2}\n{title: Due}\n" + "{start_of_verse: A}\n" + "| [C] | [F] |\n" * 40 + "{end_of_verse}\n"))
+    assert len(two.pages) == 2
+    (tmp_path / "x.draft.pdf").write_bytes(pdf_bytes(two))
+    src = "{format: v2}\n{title: B}\n{key: G}\n{draft: $tmp=x.draft.pdf}\n\n{start_of_verse: A}\n| [G] |\n{end_of_verse}\n"
+    song = parse(src, base_dir=tmp_path)
+    assert song.draft_pdf.endswith("x.draft.pdf") and not song.warnings
+    if os.environ.get("MODERNSHEET_EXPECT_PDF_RENDER"):     # CI on Linux (Poppler installed) and Windows
+        assert pdf_pages.renderer() is not None, "no PDF renderer on " + sys.platform
+    if pdf_pages.renderer() is not None:
+        assert [len(s) for s in [pdf_pages.sizes(song.draft_pdf)]] == [2]
+        picture = pdf_pages.render(song.draft_pdf, 1, 1.0)
+        assert picture[:3] == b"\xff\xd8\xff" or picture[:4] == b"\x89PNG"           # a JPEG or a PNG
+        dl = layout(song)
+        assert [[o[0] for o in p if o[0] in ("image", "rtext")] for p in dl.pages] == [["image", "rtext"]] * 2 + [[]]
+        assert not any(o[0] == "text" and " - p. " in o[3] for p in dl.pages[:2] for o in p)    # no footer on them
+        assert b"/Image" in pdf_bytes(dl) or b"/XObject" in pdf_bytes(dl)
+        assert f"data:{pdf_pages.mime(picture)};base64," in page_svg(dl, 0, registry())
+    R = pdf_pages
+    assert [R.renderer_class(p) for p in ("darwin", "ios", "win32", "linux", "emscripten")] == \
+        [R.QuartzRenderer, R.QuartzRenderer, R.WindowsRenderer, R.PopplerRenderer, None]
+    assert R.renderer_class("linux", android=True) is R.AndroidRenderer
+    with pytest.raises(OSError):                       # each platform's own, elsewhere it does not load
+        (R.QuartzRenderer if sys.platform == "win32" else R.WindowsRenderer)()
+    monkeypatch.setattr(pdf_pages, "_RENDERER", [None])
+    dl = layout(parse(src, base_dir=tmp_path))
+    assert len(dl.pages) == 2 and not any(o[0] == "image" for p in dl.pages for o in p)
+    assert any(o[0] == "text" and o[3] == "Rendering PDF non ancora implementato su questa piattaforma" for o in dl.pages[0])
+    assert parse("{format: v2}\n{title: B}\n{draft: $tmp=none.pdf}\n", base_dir=tmp_path).warnings

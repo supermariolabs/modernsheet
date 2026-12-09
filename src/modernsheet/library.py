@@ -48,6 +48,7 @@ class SongFile:
     created: str = ""               # {created: YYYY-MM-DD HH:MM}, written by the app
     modified: str = ""              # {modified: …}, written by the app at every save
     view: str = ""                  # "lyrics" for a song of words and chords ({view: lyrics})
+    draft: bool = False             # {draft}: a draft, still to be written (SPEC §2.2c)
 
     @property
     def modified_at(self) -> datetime | None:
@@ -131,6 +132,8 @@ def read_info(path: Path) -> SongFile:
             continue
         if name == "tags":
             add_tags(info.tags, unescape(value))
+        elif name == "draft":
+            info.draft = True
         elif name == "view":
             info.view = value.strip().lower() if value.strip().lower() == "lyrics" else ""
         elif name == "composer" and not composer:
@@ -441,7 +444,7 @@ def delete_plan(path: Path, root: Path | None = None) -> DeletePlan:
         text = ""
     plan = DeletePlan(path, [path])
     wanted: dict[Path, Path] = {}                         # resolved → as shown (song folder / ref)
-    for ref in musicxml_refs(text):
+    for ref in cited_files(text):
         file = Path(os.path.normpath(path.parent / ref))
         if not file.is_file():
             plan.kept[file] = "missing"
@@ -454,7 +457,7 @@ def delete_plan(path: Path, root: Path | None = None) -> DeletePlan:
             if other.resolve() == path.resolve():
                 continue
             try:
-                refs = musicxml_refs(other.read_text(encoding="utf-8"))
+                refs = cited_files(other.read_text(encoding="utf-8"))
             except (OSError, UnicodeDecodeError):
                 continue
             for ref in refs:
@@ -539,7 +542,7 @@ def outside_refs(root: Path, folder: Path) -> list[tuple[Path, str]]:
         if song.is_relative_to(folder):
             continue
         try:
-            refs = musicxml_refs(song.read_text(encoding="utf-8"))
+            refs = cited_files(song.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError):
             continue
         out += [(song, ref) for ref in refs if Path(os.path.normpath(song.parent / ref)).is_relative_to(folder)]
@@ -649,7 +652,7 @@ def move_song(path: Path, folder: Path, root: Path) -> RenameResult:
     text = path.read_text(encoding="utf-8")
     if folder == path.parent:
         return RenameResult(path, [])
-    mapping = {ref: Path(os.path.relpath(os.path.normpath(path.parent / ref), folder)).as_posix() for ref in musicxml_refs(text)
+    mapping = {ref: Path(os.path.relpath(os.path.normpath(path.parent / ref), folder)).as_posix() for ref in cited_files(text)
                if not Path(ref).is_absolute()}
     return _relocate(path, folder / path.name, rewrite_musicxml_refs(text, mapping), root)
 
@@ -677,6 +680,29 @@ class ImportResult:
     missing: list[str]              # references that could not be copied (file not found / not available)
 
 
+def place_file(folder: Path, name: str, data: bytes, src: Path | None = None) -> str:
+    """A file a song will cite ({musicxml}, SPEC §9g), next to the song: its path from `folder` if it is already
+    inside it, else copied there under its name, or `name-2`… when another file has that name (the same bytes: that
+    one). Never overwrites. Returns the name to cite."""
+    folder = Path(folder)
+    if src is not None:
+        try:
+            return Path(src).resolve().relative_to(folder.resolve()).as_posix()
+        except ValueError:
+            pass
+    suffix = draft_suffix(name) or Path(name).suffix
+    stem = name[:len(name) - len(suffix)]
+    n = 1
+    while True:
+        cand = folder / (name if n == 1 else f"{stem}-{n}{suffix}")
+        if not cand.exists():
+            cand.write_bytes(data)
+            return cand.name
+        if cand.read_bytes() == data:
+            return cand.name
+        n += 1
+
+
 def import_song(dest: Path, name: str, text: str, src_dir: Path | None = None) -> ImportResult:
     """Import a .chs into the library folder `dest`, never overwriting: the song gets a free file name
     ("Name 2.chs"…) and the MusicXML files it cites (read from `src_dir`, the original's folder) are
@@ -687,7 +713,7 @@ def import_song(dest: Path, name: str, text: str, src_dir: Path | None = None) -
     stem = Path(name).stem if name.lower().endswith(EXT) else name
     path = new_song_path(dest, stem)
     mapping, copied, missing = {}, [], []
-    for ref in musicxml_refs(text):
+    for ref in cited_files(text):
         src = Path(os.path.normpath(src_dir / ref)) if src_dir else None
         if src is None or not src.is_file():
             missing.append(ref)
@@ -707,7 +733,8 @@ def import_song(dest: Path, name: str, text: str, src_dir: Path | None = None) -
 
 
 def rewrite_musicxml_refs(text: str, mapping: dict[str, str]) -> str:
-    """The source with its {musicxml: …} references renamed as in `mapping` (bar ranges kept)."""
+    """The source with its {musicxml: …} references (bar ranges kept) and its {draft: $tmp=…} file renamed as in
+    `mapping`."""
     if not mapping:
         return text
     lines = text.split("\n")
@@ -716,6 +743,11 @@ def rewrite_musicxml_refs(text: str, mapping: dict[str, str]) -> str:
         if not m:
             continue
         d_name, value = split_directive(m.group(1))
+        if d_name == "draft" and draft_file(value) in mapping and mapping[draft_file(value)] != draft_file(value):
+            indent = line[:len(line) - len(line.lstrip())]
+            new = mapping[draft_file(value)]
+            lines[i] = f'{indent}{{draft: $tmp={chr(34) + new + chr(34) if " " in new else new}}}'
+            continue
         file, bar, opts = value.partition("|")
         if d_name == "musicxml" and file.strip() in mapping and mapping[file.strip()] != file.strip():
             indent = line[:len(line) - len(line.lstrip())]
@@ -725,7 +757,7 @@ def rewrite_musicxml_refs(text: str, mapping: dict[str, str]) -> str:
 
 # ---- .zip archives (SPEC §8.6): a song with its MusicXML files, or the whole library, in one file that
 # goes in and out of the app through the system dialogs (iPad/Android have no shared folders)
-LIBRARY_EXTENSIONS = (".chs", ".musicxml", ".xml", ".mxl", ".setlist")     # files of a library (as synced, sync.py)
+LIBRARY_EXTENSIONS = (".chs", ".musicxml", ".xml", ".mxl", ".setlist", ".draft.txt", ".draft.pdf")     # files of a library (as synced, sync.py)
 ZIP_MAX_FILES = 5000
 ZIP_MAX_BYTES = 200 * 1024 * 1024          # uncompressed: a "zip bomb" is refused before anything is written
 
@@ -736,7 +768,7 @@ def song_zip(text: str, name: str, base_dir: Path | None) -> bytes:
     reference rewritten, so the archive opens anywhere). Missing files are left out."""
     files: dict[str, bytes] = {}
     mapping: dict[str, str] = {}
-    for ref in musicxml_refs(text):
+    for ref in cited_files(text):
         src = Path(os.path.normpath(base_dir / ref)) if base_dir else None
         if src is None or not src.is_file():
             continue
@@ -788,7 +820,7 @@ def folder_zip(folder: Path) -> bytes | None:
         text = files[rel].decode("utf-8", errors="replace")
         song_dir, here = (folder / rel).parent, rel.rpartition("/")[0]
         mapping: dict[str, str] = {}
-        for ref in musicxml_refs(text):
+        for ref in cited_files(text):
             src = os.path.normpath(str(song_dir / ref))
             if src.startswith(inside) or not os.path.isfile(src):
                 continue                                     # in the folder (already there), or missing
@@ -944,6 +976,41 @@ def new_song_text(title: str, now: datetime | None = None) -> str:
             f"{{start_of_verse: {tr('section.verse')}}}\n| [C] | [F] | [G7] | [C] |\n{{end_of_verse}}\n")
 
 
+DRAFT_TYPES = (".txt", ".pdf")       # the files a draft can be in (SPEC §2.2c)
+DRAFT_SUFFIXES = (".draft.txt", ".draft.pdf")   # a draft's file copied by the app: synced and zipped (other .txt/.pdf not)
+
+
+def draft_suffix(name: str) -> str:
+    """".draft.txt" / ".draft.pdf" if the name ends so, else ""."""
+    return next((s for s in DRAFT_SUFFIXES if name.lower().endswith(s)), "")
+
+
+def draft_name(name: str) -> str:
+    """The name a draft's file is copied under: "Song.txt" → "Song.draft.txt", "Song.pdf" → "Song.draft.pdf"."""
+    return name if draft_suffix(name) else Path(name).stem + ".draft" + Path(name).suffix.lower()
+
+
+def draft_ref(name: str) -> str:
+    """The {draft} line citing a file."""
+    return f'{{draft: $tmp={chr(34) + name + chr(34) if " " in name else name}}}'
+
+
+def new_draft(folder: Path, name: str, data: bytes, src: Path | None = None, now: datetime | None = None) -> Path:
+    """Import › Draft (SPEC §2.2c): a new song in `folder` that is only a draft, its file copied next to it
+    (place_file); the title from the heading on top of the text, else the file's name. Never overwrites."""
+    from . import chords_over
+    text = data.decode("utf-8", errors="replace") if Path(name).suffix.lower() == ".txt" else ""
+    stem = Path(name).stem.replace("_", " ").strip()
+    title = (chords_over.heading_title(text) if text and chords_over.looks_like(text) else "") or stem[:1].upper() + stem[1:]
+    title = re.sub(r"[{}]", "", title).strip() or tr("new_song")
+    file = place_file(folder, draft_name(name), data, src if draft_suffix(name) else None)
+    when = format_stamp(now or datetime.now())
+    path = new_song_path(folder, title)
+    path.write_text(f"{{format: v{CURRENT}}}\n{{title: {title}}}\n{draft_ref(file)}\n"
+                    f"{{created: {when}}}\n{{modified: {when}}}\n", encoding="utf-8")
+    return path
+
+
 def warning_line(warning: str) -> int | None:
     """Source line number of a parser warning ("line N: …"), if any."""
     m = LINE_RE.match(warning)
@@ -961,6 +1028,27 @@ def line_offset(text: str, line: int) -> int:
             return len(text)
         pos = nl + 1
     return pos
+
+
+def cited_files(text: str) -> list[str]:
+    """Every file a .chs source cites, which goes with it (copied, moved, deleted, zipped): its MusicXML files and its
+    draft's file ({draft: $tmp=file}, SPEC §2.2c)."""
+    out = musicxml_refs(text)
+    for line in text.splitlines():
+        m = DIRECTIVE_LINE_RE.match(line.strip())
+        if not m:
+            continue
+        name, value = split_directive(m.group(1))
+        file = draft_file(value) if name == "draft" else ""
+        if file and file not in out:
+            out.append(file)
+    return out
+
+
+def draft_file(value: str) -> str:
+    """The file of a {draft: $tmp=file} directive's value ("" if none)."""
+    m = re.fullmatch(r'\s*\$tmp\s*=\s*(?:"([^"]+)"|(.+?))\s*', value)
+    return (m.group(1) or m.group(2)).strip() if m else ""
 
 
 def musicxml_refs(text: str) -> list[str]:

@@ -38,6 +38,7 @@
 <li><a href="#regole-generali">Regole generali</a></li>
 <li><a href="#un-esempio">Un esempio</a></li>
 <li><a href="#intestazione">Intestazione</a></li>
+<li><a href="#bozza">Bozza</a></li>
 <li><a href="#sezioni">Sezioni</a><ul>
 <li><a href="#richiami">Richiami</a></li>
 </ul>
@@ -316,12 +317,25 @@
 <td>Date di creazione e di ultimo salvataggio: le scrive l'app, non serve toccarle.</td>
 </tr>
 <tr>
+<td><code>draft</code></td>
+<td><code>{draft: $tmp=Idea.draft.txt}</code></td>
+<td>Il brano è una <strong>bozza</strong>: nella libreria la card ha il nastro «Bozza». Con <code>$tmp=</code> il file (<code>.txt</code> o <code>.pdf</code>) in cui il brano è scritto per ora, accanto al brano: si vede prima delle sezioni, nell'anteprima, a schermo intero e nel PDF, sotto l'intestazione e con il nastro «Bozza» in alto a destra; le sezioni del <code>.chs</code>, se ci sono, cominciano dalla pagina dopo. La creano <em>Importa › Bozza (.txt, .pdf)</em> e <em>Inserisci › Bozza</em>. Vedi <a href="#bozza">Bozza</a>.</td>
+</tr>
+<tr>
 <td><code>comment</code> (o <code>c</code>)</td>
 <td><code>{c: Solo chitarra}</code></td>
 <td>Riga di testo <strong>stampata</strong>, come <code>{text}</code> (e come in ChordPro). Per una nota che non va stampata: una riga che inizia con <code>#</code>.</td>
 </tr>
 </tbody>
 </table>
+<h2 id="bozza">Bozza<a class="headerlink" href="#bozza">#</a></h2>
+<p>Capita di dover usare un brano prima di avere il tempo di scriverlo nel <code>.chs</code>: per esempio un testo con gli accordi sopra, scritto al volo. <code>{draft: $tmp=file.txt}</code> nell'intestazione lo mostra così com'è, in carattere a spaziatura fissa (le colonne restano allineate), sotto l'intestazione del brano (titolo, tonalità, tempo… quelli scritti nel <code>.chs</code>) e con il nastro <strong>Bozza</strong> sulle sue pagine. Se il brano ha già delle sezioni, vengono dopo, dalla pagina seguente; quando il brano è scritto, togli la riga <code>{draft}</code>.</p>
+<ul>
+<li><strong>Importa › Bozza (.txt, .pdf)</strong> nella libreria crea un brano nuovo che è solo la bozza: il titolo viene dal file e il brano si apre nell'editor, per aggiungere il resto dell'intestazione.</li>
+<li><strong>Inserisci › Bozza</strong> nell'editor aggiunge la bozza al brano aperto (o la cambia).</li>
+</ul>
+<p>In tutti e due i casi il file viene copiato accanto al brano come <code>nome.draft.txt</code> (o <code>nome.draft.pdf</code>), così si sincronizza e va nello <code>.zip</code> insieme al brano.</p>
+<p>Anche un <strong>PDF</strong> può fare da bozza (<code>{draft: $tmp=file.pdf}</code>, per esempio la foto di uno spartito salvata in PDF): ogni sua pagina occupa una pagina intera, con il nastro <strong>Bozza</strong>, e le sezioni del <code>.chs</code> vengono dopo. Le pagine le disegna il lettore PDF del sistema, su ogni piattaforma; su Linux serve Poppler, che i desktop GNOME e KDE hanno già (senza, al suo posto c'è una pagina che lo dice).</p>
 <h2 id="sezioni">Sezioni<a class="headerlink" href="#sezioni">#</a></h2>
 <pre><code>{start_of_verse: Strofa 1}
 | [C] | [F] |

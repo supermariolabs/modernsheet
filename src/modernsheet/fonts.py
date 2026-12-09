@@ -14,6 +14,7 @@ FONT_FILES = {
     "Sans": "DejaVuSans.ttf",
     "SansB": "DejaVuSans-Bold.ttf",
     "SansI": "DejaVuSans-Oblique.ttf",
+    "Mono": "DejaVuSansMono.ttf",         # the text of a draft (SPEC §2.2c): columns as typed
     # our names for the OFL fonts converted to TrueType (tools/make_fonts.py, FONTLOG.txt): the realbook theme's
     "Hand": "MSHand.ttf",                # SMuFL music glyphs, handwritten (from Petaluma, Steinberg)
     "HandScript": "MSHandScript.ttf",    # handwritten text and chord symbols (from Petaluma Script)

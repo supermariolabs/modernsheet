@@ -1,4 +1,4 @@
-# Lezione 16 di 25 — Un blues completo: un brano intero con tutto quello visto finora, e un font diverso.
+# Lezione 16 di 26 — Un blues completo: un brano intero con tutto quello visto finora, e un font diverso.
 # Esempio originale (testo e musica di esempio) — mostra tutte le funzioni del formato
 {format: v2}
 {title: 016 · Un blues completo}

@@ -12,6 +12,20 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.84.0 — 9 dicembre 2026 {#v0.84.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.84.0) · app per macOS, Windows, Linux e Android
+
+- **Bozze**: un brano da usare prima di avere il tempo di scriverlo. `{draft}` mette il nastro «Bozza» sulla sua scheda;
+  `{draft: $tmp=file.txt}` mostra il file di testo così com'è (per esempio il testo con gli accordi sopra), sotto
+  l'intestazione del brano e con il nastro sulle pagine, e anche un **PDF** (`$tmp=file.pdf`), con le sue pagine disegnate
+  dal lettore PDF del sistema. Le sezioni del `.chs`, quando ci sono, vengono dopo. Si creano da *Importa › Bozza (.txt,
+  .pdf)* nella libreria o da *Inserisci › Bozza* nell'editor; il file viene copiato accanto al brano
+  ([formato](/it/formato/#bozza)). Nuova lezione *026 · Bozza* negli esempi.
+- **Import da MusicXML con anteprima**: nella finestra scegli anche le **battute** da importare (dalla – alla) e vedi
+  sotto come verranno, disegnate. Lo stesso da **Inserisci › Da MusicXML**, che mette le battute nel brano aperto: convertite
+  in note del brano o lasciando il file con una riga `{musicxml}`.
+
 ## 0.80.0 — 9 dicembre 2026 {#v0.80.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.80.0) · app per macOS, Windows, Linux e Android

@@ -224,8 +224,24 @@ class Imported:
     warnings: list[str]
 
 
-def to_chs(root, chords: PartInfo | None, notes: PartInfo | None, title: str = "") -> Imported:
-    """The .chs of a lead sheet: chords from `chords`, notes from `notes` (None: only chords)."""
+def measure_count(root) -> int:
+    """How many bars the file has (its first part's)."""
+    first = root.find("part")
+    return len(first.findall("measure")) if first is not None else 0
+
+
+def bar_range(bars: tuple[int, int] | None, total: int) -> tuple[int, int]:
+    """A range of bars from 1, kept inside the file: (first, last); None: all of them."""
+    if not bars:
+        return 1, max(total, 1)
+    a = max(1, min(int(bars[0]), total))
+    return a, max(a, min(int(bars[1]), total))
+
+
+def to_chs(root, chords: PartInfo | None, notes: PartInfo | None, title: str = "",
+           bars: tuple[int, int] | None = None) -> Imported:
+    """The .chs of a lead sheet: chords from `chords`, notes from `notes` (None: only chords); only the bars from
+    bars[0] to bars[1] (from 1, both included; None: all), the first of them in the section its rehearsal mark began."""
     all_parts = root.findall("part")
     if chords is None and notes is None:
         raise ValueError("nothing to import: no chord symbols and no notes")
@@ -240,9 +256,19 @@ def to_chs(root, chords: PartInfo | None, notes: PartInfo | None, title: str = "
     if chords is None:
         for a in cms:
             a["harmonies"] = []
+    exs = [_extras(p) for p in all_parts]
+    if bars:                                             # only the bars asked for (SPEC §9g)
+        first, last = bar_range(bars, len(cms))
+        mark = next((e.rehearsal for e in reversed(cex[:first]) if e.rehearsal), "")
+        mark = mark or next((x[i].rehearsal for x in exs for i in range(min(first, len(x)) - 1, -1, -1)
+                             if x[i].rehearsal), "")
+        cms, cex = cms[first - 1:last], cex[first - 1:last]
+        nms, nex = (nms[first - 1:last], nex[first - 1:last]) if nms is not None else (nms, nex)
+        exs = [x[first - 1:last] for x in exs]
+        if cex and not cex[0].rehearsal and mark:
+            cex[0].rehearsal = mark                      # the first bar in the section it was in
     n = len(cms) if nms is None else min(len(cms), len(nms))
     # directions may sit in any part: a measure's rehearsal mark, signs and words from the first part that has them
-    exs = [_extras(p) for p in all_parts]
     for i in range(n):
         ex = cex[i]
         for other in exs:
@@ -448,15 +474,17 @@ def _meta(root) -> dict:
     return meta
 
 
-def import_file(dest: Path, data: bytes, name: str, notes_part: int | None) -> tuple[Path, list[str]]:
+def import_file(dest: Path, data: bytes, name: str, notes_part: int | None,
+                bars: tuple[int, int] | None = None) -> tuple[Path, list[str]]:
     """Save the .chs of a MusicXML file under `dest` (never overwriting): the chords from the chord part, the notes
-    from part number `notes_part` (None: no notes). Returns the new song and the conversion's warnings."""
+    from part number `notes_part` (None: no notes), the bars `bars` (None: all). Returns the new song and the
+    conversion's warnings."""
     from .library import new_song_path
     root = read_root(data, name)
     infos = parts(root)
     chords = chord_part(infos)
     notes = next((p for p in infos if p.index == notes_part), None) if notes_part else None
-    result = to_chs(root, chords, notes, Path(name).stem)
+    result = to_chs(root, chords, notes, Path(name).stem, bars)
     chs = result.chs
     if result.warnings:
         chs = chs.replace("{tags: musicxml}", "{tags: musicxml, import_warn}", 1)
@@ -464,3 +492,43 @@ def import_file(dest: Path, data: bytes, name: str, notes_part: int | None) -> t
     path = new_song_path(dest, result.title)
     path.write_text(chs, encoding="utf-8")
     return path, result.warnings
+
+
+def fragment(chs: str) -> tuple[str, str, str]:
+    """The bars of a converted file (to_chs) to put into a song (SPEC §9g): (its key, its time signature, the body:
+    sections with rows of chords and blocks of notes, without the header)."""
+    head, _, body = chs.partition("\n\n")
+    key = re.search(r"\{key:\s*([^}]*)\}", head)
+    time = re.search(r"\{time:\s*([^}]*)\}", head)
+    return (key.group(1).strip() if key else "C"), (time.group(1).strip() if time else "4/4"), body.strip("\n")
+
+
+def insertion(chs: str, ctx_key: str, ctx_time: str, in_section: bool, bars_after: bool = False) -> str:
+    """What converted bars write into a song at the caret: {key} and {time} where they differ from the song's there,
+    then the bars; inside a section without the file's own sections (their lines are left out). With bars after the
+    caret in the section (`bars_after`), the song's key and time again after the bars."""
+    key, time, body = fragment(chs)
+    lines = body.split("\n")
+    if in_section:
+        lines = [ln for ln in lines if not re.match(r"\s*\{(start|end)_of_(?!notes|midi)\w+", ln) and ln.strip()]
+    pre = ([f"{{key: {key}}}"] if key != ctx_key else []) + ([f"{{time: {time}}}"] if time.replace(" ", "") !=
+                                                            ctx_time.replace(" ", "") else [])
+    back = ([f"{{key: {ctx_key}}}"] if key != ctx_key else []) + \
+        ([f"{{time: {ctx_time}}}"] if time.replace(" ", "") != ctx_time.replace(" ", "") else [])
+    if not in_section and pre:                           # outside a section: the changes go into its first lines
+        first = next((i for i, ln in enumerate(lines) if re.match(r"\{start_of_(?!notes|midi)", ln)), -1)
+        lines[first + 1:first + 1] = pre
+        pre = []
+    return "\n".join(pre + lines + (back if in_section and bars_after else []))
+
+
+def reference(name: str, bars: tuple[int, int] | None, total: int, part: int | None, parts_count: int) -> str:
+    """The {musicxml} line that shows bars of a file kept outside the song: `| 3-6` for some of its bars,
+    `part=N` when the file has several parts (SPEC §2.12)."""
+    opts = []
+    a, b = bar_range(bars, total)
+    if (a, b) != (1, total):
+        opts.append(f"{a}-{b}" if b != a else f"{a}")
+    if part and parts_count > 1:
+        opts.append(f"part={part}")
+    return f"{{musicxml: {name}" + (" | " + " ".join(opts) if opts else "") + "}"

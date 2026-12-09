@@ -494,10 +494,114 @@ class Layout:
         self.c.line(L, line_y, R, line_y)
         self.y = line_y - 14
 
+    # -- a draft (SPEC §2.2c): the text of the file it is in, before the song ----------------------------------
+    DRAFT_SIZE = 10.5                   # the draft's text, at most: smaller (down to DRAFT_MIN) so its lines fit
+    DRAFT_MIN = 7.0
+    DRAFT_INK = (0.94, 0.49, 0.10)      # the ribbon
+
+    def start(self):
+        """The header; then, for a draft with a text file ({draft: $tmp=file.txt}), its text on pages of its own,
+        each with the ribbon, and the song's sections from the page after the last of them. A PDF file
+        ({draft: $tmp=file.pdf}) instead: its pages, each filling one of ours, without the header."""
+        if self.song.draft_pdf:
+            self.draft_pdf_pages()
+            return
+        self.header()
+        text = self.song.draft_text
+        if text is None:
+            return
+        self.ribbon()
+        lines = text.expandtabs(8).replace("\r\n", "\n").replace("\r", "\n").rstrip("\n").split("\n")
+        L, R = self.st.margin, self.page_w - self.st.margin
+        per_char = self.text_width("M", "Mono", 1000) / 1000           # monospaced: one width for every character
+        longest = max((len(ln.rstrip()) for ln in lines), default=0)
+        size = max(self.DRAFT_MIN, min(self.DRAFT_SIZE, (R - L) / max(longest * per_char, 1)))
+        fits = max(int((R - L) / (per_char * size)), 1)
+        lead = size * 1.3
+        for ln in lines:
+            ln = ln.rstrip()
+            parts = [ln[i:i + fits] for i in range(0, len(ln), fits)] or [""]   # a longer line goes on below
+            for part in parts:
+                if self.y - lead < self.st.margin:
+                    self.footer()
+                    self.c.showPage()
+                    self.page += 1
+                    self.y = self.page_h - self.st.margin
+                    self.ribbon()
+                self.y -= lead
+                if part:
+                    self.text(L, self.y + lead * 0.25, part, "Mono", size, self.th.ink)
+        if self.song.sections:
+            self.footer()
+            self.c.showPage()
+            self.page += 1
+            self.y = self.page_h - self.st.margin
+
+    bare = False                        # drawing a draft's PDF pages: no footer
+
+    def draft_pdf_pages(self):
+        """The pages of a draft's PDF (pdf_pages), each scaled to fit one of ours, on top, with the ribbon; where PDFs
+        cannot be drawn (or this one cannot be read), a page with the header saying so. Then the sections, from the
+        page after."""
+        from . import pdf_pages
+        from .i18n import tr
+        path = self.song.draft_pdf
+        try:
+            sizes = pdf_pages.sizes(path)
+            problem = "" if sizes else tr("draft.pdf_unsupported")
+        except OSError:
+            sizes, problem = None, tr("draft.pdf_unreadable")
+        W, H = self.page_w, self.page_h
+        if problem:
+            self.header()
+            self.c.setFillColorRGB(*self.th.grey)
+            self.c.setFont(self.th.text, 12)
+            self.c.drawCentredString(W / 2, (self.y + self.st.margin) / 2, problem)
+            self.ribbon()
+            sizes = [None]
+        self.bare = not problem
+        for i, size in enumerate(sizes):
+            if size is not None:
+                if i:
+                    self.footer()
+                    self.c.showPage()
+                    self.page += 1
+                k = min(W / size[0], H / size[1])
+                w, h = size[0] * k, size[1] * k
+                self.c.drawPdfPage((W - w) / 2, H - h, w, h, path, i)
+                self.ribbon()
+        self.y = self.st.margin                             # the page is full
+        if self.song.sections:
+            self.footer()
+            self.bare = False
+            self.c.showPage()
+            self.page += 1
+            self.y = self.page_h - self.st.margin
+
+    def ribbon(self):
+        """The "draft" ribbon across the page's top right corner."""
+        from .i18n import tr
+        W, H = self.page_w, self.page_h
+        a, b = 84.0, 54.0                                # where the band meets the edges, from the corner
+        self.c.setFillColorRGB(*self.DRAFT_INK)
+        p = self.c.beginPath()
+        p.moveTo(W - a, H)
+        p.lineTo(W - b, H)
+        p.lineTo(W, H - b)
+        p.lineTo(W, H - a)
+        p.close()
+        self.c.drawPath(p, stroke=0, fill=1)
+        self.c.setFillColorRGB(1, 1, 1)
+        self.c.setFont("SansB", 10)
+        m = (a + b) / 4
+        self.c.drawRotatedCentred(W - m, H - m, tr("draft.ribbon").upper(), -45)
+
     def footer(self):
         bottom = ops_bottom(self.c.dl.pages[-1])       # what the page holds, before the footer (DisplayList.bottoms)
         if bottom is not None:
             self.c.dl.bottoms[len(self.c.dl.pages) - 1] = bottom
+        if self.bare:                                  # a page of a draft's PDF: its own, nothing over it
+            return
         txt = f"{self.song.meta.get('title', '')} - p. {self.page}"
         self.text((self.page_w - self.text_width(txt, self.th.text, 8.5)) / 2, self.st.margin - 20,
                   txt, self.th.text, 8.5, self.th.grey)
@@ -1705,9 +1809,10 @@ class Layout:
 
     # -- drawing -------------------------------------------------------------
     def run(self) -> DisplayList:
-        """Lay out the whole song: plan the rows, then draw header, sections and rows page by page."""
+        """Lay out the whole song: plan the rows, then draw header (and a draft's text), sections and rows page by
+        page."""
         self.plan()
-        self.header()
+        self.start()
         first_row = True
         last_bar = self.song.bars[-1] if self.song.bars else None
         boxes = None                         # the line of boxes being filled: (its top, next x, a short {ref} in it)
@@ -1739,9 +1844,14 @@ class Layout:
         self.footer()
         self.c.save()
         dl = self.c.dl
-        dl.fonts = {n: p for n, p in self.metrics.paths().items() if n in fonts.fonts_for_theme(self.theme_name, self.font)}
+        dl.fonts = self.used_fonts()
         dl.warnings = list(self.song.warnings)
         return dl
+
+    def used_fonts(self) -> dict:
+        """The faces the pages draw with, by name → file (for the PDF)."""
+        names = fonts.fonts_for_theme(self.theme_name, self.font) | ({"Mono"} if self.song.draft_text is not None else set())
+        return {n: p for n, p in self.metrics.paths().items() if n in names}
 
     def custom_section_colors(self) -> dict:
         """{section_colors: intro=#3366ff, verse=#33cc66, chorus=#ff9900, Bridge=#ff33cc}

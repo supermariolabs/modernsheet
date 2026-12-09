@@ -568,3 +568,29 @@ def test_index_target_goes_to_the_next_letter_there_is():
     assert index_target(["A", "D"], "Z") == "D"
     assert index_target(["M", "D", "A"], "K", descending=True) == "D"
     assert index_target([], "A") is None
+
+
+def test_drafts_in_the_library(tmp_path):
+    """Import › Draft (SPEC §2.2c): a new song citing its file, copied next to it as name.draft.txt (synced and zipped;
+    other .txt files not); the card knows it is a draft; the file goes with the song when it moves."""
+    from modernsheet import library as L, sync
+    path = L.new_draft(tmp_path, "Idea veloce.txt", b"C  G\nla la\n")
+    text = path.read_text()
+    assert "{draft: $tmp=\"Idea veloce.draft.txt\"}" in text and (tmp_path / "Idea veloce.draft.txt").exists()
+    info = L.read_info(path)
+    assert info.draft and info.title == "Idea veloce"
+    song = parse(text, base_dir=tmp_path)
+    assert song.draft_text == "C  G\nla la\n" and not song.warnings
+    assert L.cited_files(text) == ["Idea veloce.draft.txt"]
+    assert sync.is_synced("Idea veloce.draft.txt") and not sync.is_synced("notes.txt")
+    assert sync.is_synced("a.draft.pdf") and not sync.is_synced("a.pdf") and L.draft_name("Foglio.PDF") == "Foglio.draft.pdf"
+    pdf = L.new_draft(tmp_path, "Foglio.pdf", b"%PDF-1.4 fake")
+    assert "{draft: $tmp=Foglio.draft.pdf}" in pdf.read_text() and L.read_info(pdf).title == "Foglio"
+    assert L.new_draft(tmp_path, "Idea veloce.txt", b"other").name == "Idea veloce 2.chs"
+    assert (tmp_path / "Idea veloce-2.draft.txt").read_bytes() == b"other"
+    (tmp_path / "Sub").mkdir()
+    moved = L.move_song(path, tmp_path / "Sub", tmp_path)
+    assert '{draft: $tmp="../Idea veloce.draft.txt"}' in moved.path.read_text()
+    renamed = L.rewrite_musicxml_refs("{draft: $tmp=a.draft.txt}\n", {"a.draft.txt": "x/a b.draft.txt"})
+    assert renamed == '{draft: $tmp="x/a b.draft.txt"}\n'
+    assert not L.read_info(tmp_path / "Idea veloce 2.chs").view and "draft" in __import__("modernsheet.blocks", fromlist=["HEADER"]).HEADER

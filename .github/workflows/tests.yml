@@ -18,6 +18,24 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+      # Poppler: drafts in PDF are drawn by it on Linux (pdf_pages.py), and the test must find it
+      - run: sudo apt-get update -q && sudo apt-get install -y -q libpoppler-glib8 || sudo apt-get install -y -q libpoppler-glib8t64
       - run: pip install -r requirements.txt
       - run: python modernsheet_cli.py --check src/examples/*.chs
       - run: pytest -q
+        env:
+          MODERNSHEET_EXPECT_PDF_RENDER: "1"
+
+  # Windows draws drafts in PDF with its own reader (Windows.Data.Pdf, pdf_pages.py): just those tests
+  pdf-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests/test_engine.py -k draft
+        env:
+          MODERNSHEET_EXPECT_PDF_RENDER: "1"

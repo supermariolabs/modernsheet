@@ -31,6 +31,21 @@ def page_svg(dl: DisplayList, page_index: int, metrics, scale: float = 1.0) -> s
             _, segs, fill, stroke, lw = op
             d = " ".join(f"{s[0]}{' '.join(f'{v:.2f}' for v in s[1:])}" for s in segs)
             out.append(f'<path d="{d}" {paint(fill, stroke, lw)}/>')
+        elif k == "image":
+            import base64
+            from . import pdf_pages
+            _, x, y, w, h, (path, index) = op
+            sizes = pdf_pages.sizes(path) or [(w, h)]
+            picture = pdf_pages.render(path, index, 2 * w / max(sizes[min(index, len(sizes) - 1)][0], 1))
+            if picture:
+                out.append(f'<image x="{x:.2f}" y="{y:.2f}" width="{w:.2f}" height="{h:.2f}" '
+                           f'href="data:{pdf_pages.mime(picture)};base64,{base64.b64encode(picture).decode()}"/>')
+        elif k == "rtext":
+            _, cx, cy, s, font, size, c, angle = op
+            face = metrics.faces[font]
+            out.append(f'<text x="{cx:.2f}" y="{cy:.2f}" fill="{c}" text-anchor="middle" dominant-baseline="central" '
+                       f'transform="rotate({angle:.1f} {cx:.2f} {cy:.2f})" '
+                       f'style="font-family:\'{face.family}\';font-size:{size:.2f}px">{escape(s)}</text>')
         elif k == "text":
             _, x, top, s, font, size, c, outline, base = op
             face = metrics.faces[font]

@@ -12,6 +12,20 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.84.0 — December 9, 2026 {#v0.84.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.84.0) · apps for macOS, Windows, Linux and Android
+
+- **Drafts**: a song to use before there is time to write it. `{draft}` puts the «Draft» ribbon on its card;
+  `{draft: $tmp=file.txt}` shows the text file as it is (for instance lyrics with the chords above), under the song's
+  header and with the ribbon on its pages, and a **PDF** too (`$tmp=file.pdf`), its pages drawn by the system's own PDF
+  reader. The `.chs` sections, if any, come after. *Import › Draft (.txt, .pdf)* in the library and *Insert › Draft* in
+  the editor make them; the file is copied next to the song ([format](/en/format/#draft)). New lesson *026 · Bozza* in
+  the examples.
+- **MusicXML import with a preview**: in the window you also choose the **bars** to import (from – to) and see below how
+  they will look, drawn. The same from **Insert › From MusicXML**, which puts the bars into the open song: converted into
+  notes of the song or keeping the file with a `{musicxml}` line.
+
 ## 0.80.0 — December 9, 2026 {#v0.80.0}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.80.0) · apps for macOS, Windows, Linux and Android

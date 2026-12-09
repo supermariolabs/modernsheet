@@ -751,3 +751,82 @@ def test_musicxml_import_parts_and_sections(tmp_path):
     assert all(b.notation for b in song.bars) and song.bars[0].notation.notes[0].octave == 2 and not song.warnings
     with pytest.raises(ValueError):
         mi.read_root(b"<score-timewise/>", "t.xml")
+
+
+def test_musicxml_bars_preview_and_insert(tmp_path):
+    """MusicXML import with a range of bars (SPEC §9g): to_chs keeps only bars a–b, the first in the section its
+    rehearsal mark began; import_file the same; Insert › From MusicXML writes the bars at the caret as notes
+    (musicxml_in.insertion: {key}/{time} where they differ from the song's there, the file's sections left out inside
+    a section) or as a {musicxml} line citing the file (musicxml_in.reference), copied next to the song without
+    overwriting anything (library.place_file); the window (XmlImportDialog) checks the range."""
+    from modernsheet import blocks, library, musicxml_in as mi, parse
+    ex = Path(__file__).resolve().parents[1] / "src" / "examples"
+    data = (ex / "due_parti.musicxml").read_bytes()
+    root = mi.read_root(data, "due_parti.musicxml")
+    infos = mi.parts(root)
+    chords, voice = mi.chord_part(infos), infos[1]
+    assert mi.measure_count(root) == 4 and mi.bar_range((3, 9), 4) == (3, 4) and mi.bar_range(None, 4) == (1, 4)
+    whole = parse(mi.to_chs(root, chords, voice).chs)
+    part = parse(mi.to_chs(root, chords, voice, bars=(2, 3)).chs)
+    assert len(whole.bars) == 4 and len(part.bars) == 2 and not part.warnings
+    assert [e.chord for e in part.bars[0].events if e.chord] == [e.chord for e in whole.bars[1].events if e.chord]
+    path, _ = mi.import_file(tmp_path, data, "due_parti.musicxml", voice.index, (2, 3))
+    assert len(parse(path.read_text()).bars) == 2
+
+    chs = mi.to_chs(root, chords, voice, bars=(2, 3)).chs
+    inside = mi.insertion(chs, "F", "3/4", True)
+    assert inside.startswith("{key: C}\n{time: 4/4}\n{start_of_notes}") and "start_of_part" not in inside
+    assert mi.insertion(chs, "C", "4/4", True).startswith("{start_of_notes}")
+    assert mi.insertion(chs, "F", "3/4", True, bars_after=True).endswith("{end_of_notes}\n{key: F}\n{time: 3/4}")
+    song = "{format: v2}\n{title: S}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n| [C] | [G] |\n{end_of_verse}\n"
+    caret = song.index("| [G] |") + len("| [G] |")
+    ctx = blocks.context(song, blocks.target(song, caret))
+    new, a, b = blocks.insert(song, caret, blocks.MUSICXML_BLOCK,
+                              {"snippet": mi.insertion(chs, ctx.key, ctx.time, bool(ctx.section))})
+    out = parse(new)
+    assert len(out.bars) == 4 and not out.warnings and out.bars[2].notation is not None
+
+    assert mi.reference("due_parti.musicxml", (2, 3), 4, 2, 2) == "{musicxml: due_parti.musicxml | 2-3 part=2}"
+    assert mi.reference("x.mxl", None, 4, 1, 1) == "{musicxml: x.mxl}"
+    (tmp_path / "song").mkdir()
+    d = tmp_path / "song"
+    assert library.place_file(d, "due_parti.musicxml", data) == "due_parti.musicxml"
+    assert library.place_file(d, "due_parti.musicxml", data) == "due_parti.musicxml"          # the same: that one
+    assert library.place_file(d, "due_parti.musicxml", b"<other/>") == "due_parti-2.musicxml"    # never overwritten
+    (d / "sub").mkdir()
+    (d / "sub" / "x.musicxml").write_bytes(data)
+    assert library.place_file(d, "x.musicxml", data, d / "sub" / "x.musicxml") == "sub/x.musicxml"
+    ref = mi.reference("due_parti.musicxml", (2, 3), 4, 2, 2)
+    linked = parse(song.replace("| [C] | [G] |", ref), base_dir=d)
+    assert len(linked.bars) == 2 and not linked.warnings, linked.warnings
+
+
+def test_xml_import_dialog_checks_bars_and_mode():
+    """XmlImportDialog: Import/Insert only with a range of the file's bars; keeping the file needs a part with notes;
+    the answer says part, bars and mode."""
+    import sys
+    from types import SimpleNamespace as NS
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import musicxml_in as mi
+    from import_dialog import XmlImportDialog
+    ex = Path(__file__).resolve().parents[1] / "src" / "examples"
+    root = mi.read_root((ex / "due_parti.musicxml").read_bytes(), "due_parti.musicxml")
+    infos = mi.parts(root)
+    page = NS(width=900, update=lambda *a: None, run_task=lambda *a: None, pop_dialog=lambda: None)
+    d = XmlImportDialog(page, "due_parti.musicxml", root, infos, mi.chord_part(infos), infos[1], insert=True)
+    assert d.bars() == (1, 4) and not d.ok.disabled
+    d.first.value, d.last.value = "3", "2"
+    d.refresh()
+    assert d.bars() is None and d.ok.disabled
+    d.first.value, d.last.value = "2", "3"
+    d.mode.value = "file"
+    d.notes.value = d.NONE
+    d.refresh()
+    assert d.ok.disabled                                 # the file kept, but no notes to show
+    d.notes.value = "2"
+    d.refresh()
+    assert not d.ok.disabled
+    import asyncio
+    d.fut = asyncio.new_event_loop().create_future()
+    d.done(True)
+    assert d.fut.result() == {"notes": 2, "bars": (2, 3), "mode": "file"}

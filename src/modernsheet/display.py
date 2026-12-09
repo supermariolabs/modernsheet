@@ -10,6 +10,10 @@ Operations (tuples, first item is the kind):
     ("circle", cx, cy, r, fill_rgb|None, stroke_rgb|None, width)
     ("path",   [("M",x,y) | ("L",x,y) | ("C",x1,y1,x2,y2,x,y) | ("Z",)],
                fill_rgb|None, stroke_rgb|None, width)
+    ("image",  x, y, w, h, source)                         a picture filling the box, y = bottom edge; source =
+                                                             (pdf path, page index): a page of a draft's PDF
+    ("rtext",  cx, cy, string, font, size, fill_rgb, angle)   text centred on (cx, cy), turned `angle` degrees
+                                                             counterclockwise (the draft ribbon, SPEC §2.2c)
     ("text",   x, y, string, font, size, fill_rgb, outline_width)   y = baseline;
                outline_width > 0 → also stroke the glyph outline (faux bold)
     ("link",   x0, y0, x1, y1, url)       a clickable area of the PDF (nothing is drawn; screens skip it)
@@ -109,7 +113,7 @@ def ops_bottom(ops: list[tuple]) -> float | None:
         kind = o[0]
         if kind == "line":
             ys += [o[2], o[4]]
-        elif kind in ("rect", "link"):
+        elif kind in ("rect", "link", "image"):
             ys.append(o[2])
         elif kind == "circle":
             ys.append(o[2] - o[3])
@@ -117,6 +121,8 @@ def ops_bottom(ops: list[tuple]) -> float | None:
             ys += [g[i] for g in o[1] for i in range(2, len(g), 2)]
         elif kind == "text":
             ys.append(o[2] - 0.3 * o[5])
+        elif kind == "rtext":
+            ys.append(o[2] - 0.5 * o[5])
     return min(ys) if ys else None
 
 
@@ -135,6 +141,10 @@ def moved(o: tuple, k: float = 1.0, dx: float = 0.0) -> tuple:
         return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3], o[4] * k)
     if kind == "link":
         return (kind, *xy(o[1:5]), o[5])
+    if kind == "rtext":
+        return (kind, *xy(o[1:3]), o[3], o[4], o[5] * k, o[6], o[7])
+    if kind == "image":
+        return (kind, *xy(o[1:3]), o[3] * k, o[4] * k, o[5])
     return (kind, *xy(o[1:3]), o[3], o[4], o[5] * k, o[6], o[7] * k)
 
 
@@ -221,6 +231,15 @@ class Surface:
     def drawString(self, x, y, text):
         s = self._state
         self._add(("text", x, y, text, s["font"], s["size"], s["fill"], 0.0))
+
+    def drawPdfPage(self, x, y, w, h, path, index):
+        """Page `index` of a PDF file in the box (an "image" operation; the backends draw it with pdf_pages)."""
+        self._add(("image", x, y, w, h, (path, index)))
+
+    def drawRotatedCentred(self, cx, cy, text, angle):
+        """Text centred on (cx, cy), turned `angle` degrees counterclockwise (an "rtext" operation)."""
+        s = self._state
+        self._add(("rtext", cx, cy, text, s["font"], s["size"], s["fill"], angle))
 
     def drawCentredString(self, x, y, text):
         s = self._state

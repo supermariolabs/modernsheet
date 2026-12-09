@@ -63,6 +63,18 @@ def page_shapes(dl: DisplayList, page_index: int, metrics, scale: float = 1.0) -
                 shapes.append(cv.Path(elements=els, paint=fill_paint(fill)))
             if stroke:
                 shapes.append(cv.Path(elements=list(els), paint=stroke_paint(stroke, lw)))
+        elif k == "image":                        # a draft's PDF page, as a picture (pdf_pages, SPEC §2.2c)
+            from . import pdf_pages
+            _, x, y, w, h, (path, index) = op
+            sizes = pdf_pages.sizes(path) or [(w, h)]
+            picture = pdf_pages.render(path, index, 2 * w / sizes[min(index, len(sizes) - 1)][0])
+            if picture:
+                shapes.append(cv.Image(picture, x, y, w, h))
+        elif k == "rtext":
+            import math
+            _, cx, cy, s, font, size, c, angle = op
+            shapes.append(cv.Text(cx, cy, s, style=ft.TextStyle(font_family=font, size=size, height=1.0, color=c),
+                                  alignment=ft.Alignment.CENTER, rotate=math.radians(angle)))
         elif k == "text":
             _, x, top, s, font, size, c, outline, _base = op
             style = ft.TextStyle(font_family=font, size=size, height=1.0, color=c)

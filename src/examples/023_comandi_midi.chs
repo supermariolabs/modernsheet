@@ -1,4 +1,4 @@
-# Lezione 23 di 25 — Comandi MIDI: i comandi MIDI che l'app invia all'apertura del brano ({start_of_midi}).
+# Lezione 23 di 26 — Comandi MIDI: i comandi MIDI che l'app invia all'apertura del brano ({start_of_midi}).
 # Esempio di comandi MIDI (SPEC §2.12d): all'apertura del brano l'app invia questi messaggi al dispositivo
 # predefinito scelto in Impostazioni › MIDI (nessun dispositivo: non invia nulla); quelli dopo "port Expander"
 # vanno alla porta a cui, nelle impostazioni, hai dato il nome "Expander". Il blocco non si stampa sullo

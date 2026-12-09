@@ -1,4 +1,4 @@
-# Lezione 14 di 25 — Vista Testo: la vista Testo: le parole con gli accordi sopra la sillaba, senza pentagramma.
+# Lezione 14 di 26 — Vista Testo: la vista Testo: le parole con gli accordi sopra la sillaba, senza pentagramma.
 # Brano originale per la vista Testo: parole con gli accordi sopra la sillaba, senza battute (come un ChordPro importato).
 # Togliendo {view: lyrics} e aggiungendo le stanghette diventa uno spartito.
 {format: v2}

@@ -1,4 +1,4 @@
-# Lezione 24 di 25 — Stile Clean: un inno tradizionale nello stile Clean, con il font Classico.
+# Lezione 24 di 26 — Stile Clean: un inno tradizionale nello stile Clean, con il font Classico.
 {format: v2}
 {title: 024 · Stile Clean}
 {subtitle: Amazing Grace}
