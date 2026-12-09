@@ -51,6 +51,7 @@ class Chord:
     fermata: bool = False
     diamond: bool = False
     note: str = ""
+    voicing: str = ""              # the piano voicing as written, "$left=3,7 $right=9,b5" (SPEC §2.4c), kept
 
     @classmethod
     def read(cls, raw: str) -> "Chord":
@@ -61,7 +62,8 @@ class Chord:
             note, raw = " ".join(m.group(1).split()), raw[:m.start()] + " " + raw[m.end():]
         words = raw.split()
         head = words[0] if words else ""
-        marks = {w.lower() for w in words[1:]}
+        marks = {w.lower() for w in words[1:] if not w.startswith("$")}
+        voicing = " ".join(w for w in words[1:] if w.startswith("$"))
         push = len(head) - len(head.lstrip("<"))
         head = head.lstrip("<")
         name, colon, dur = head.partition(":")
@@ -79,13 +81,15 @@ class Chord:
         if len(name) > 2 and name.startswith("(") and name.endswith(")") and name.count("(") == name.count(")"):
             optional, name = True, strip_tail(name[1:-1]).removesuffix("?")
         return cls(name, dur.strip() or None, min(push, 2), optional, "~" in tail or "tie" in marks or "~" in marks,
-                   tail.count(","), "fermata" in marks, "diamond" in marks or "<>" in marks, note)
+                   tail.count(","), "fermata" in marks, "diamond" in marks or "<>" in marks, note, voicing)
 
     def write(self) -> str:
         name = f"({self.name})" if self.optional else self.name
         out = "<" * self.push + name + (f":{self.dur}" if self.dur else "") + ("~" if self.tie else "") + "," * self.strokes
         out += " fermata" if self.fermata else ""
         out += " diamond" if self.diamond else ""
+        if self.voicing and self.name not in ("_", "/", "%", "N.C."):     # a symbol has no voicing
+            out += f" {self.voicing}"
         out += f' "{self.note}"' if self.note else ""
         return f"[{out}]"
 

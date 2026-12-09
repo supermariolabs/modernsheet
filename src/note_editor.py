@@ -250,6 +250,20 @@ def action_look(action: str) -> tuple[str, dict]:
         "tie": (tr("ned.k_tie"), dict(text="⌒", text_size=18, label=tr("ned.tie"))),
         "group": (tr("ned.k_group"), dict(text="⌈3⌉", bold=True, label=tr("ned.group"))),
         "ungroup": (tr("ned.k_ungroup"), dict(icon="x", width=40)),
+        # the chords' own (midi_map.CHORDS_ONLY), as the chord palette shows them
+        "enharmonic": (tr("ced.k_enharmonic"), dict(glyph=GLYPHS["sharp"], width=62)),
+        "bass": (tr("ced.bass_tip"), dict(text=tr("ced.bass_short"), bold=True)),
+        "beats_auto": (tr("ced.k_auto"), dict(text=tr("ced.auto"), width=58)),
+        **{f"beats_{d}": (tr("ced.k_dur", k=d), dict(text=d.replace("0.5", "½").replace(".5", "½"), width=40))
+           for d in ("0.5", "1", "1.5", "2", "3", "4")},
+        "slash": (tr("ced.k_slash"), dict(glyph="\uE101", width=40)),
+        "repeat_chord": (tr("ced.repeat_chord"), dict(text="%", bold=True, width=40)),
+        "stop": (tr("ced.stop"), dict(text="N.C.", bold=True, width=48)),
+        "optional": (tr("ced.optional"), dict(text="( )", width=40)),
+        "push": (tr("ced.push"), dict(text="‹", text_size=22, width=40)),
+        "tie_mark": (tr("ced.tie"), dict(text="⌒", text_size=18, width=40)),
+        "fermata": (tr("ced.fermata"), dict(glyph=GLYPHS["fermata"], width=40)),
+        "diamond": (tr("ced.diamond"), dict(glyph="\uE0DD", width=40)),
     }[action]
 
 
@@ -660,11 +674,16 @@ class NoteDialog:
         if self.fut is None or self.fut.done() or self.typing:
             return
         action = midi_map.action_for(self.mappings.get(self.mapping) or {}, ev.key)
-        if self.host is not None and not self.host.notes_active():
-            # the visual editor is on the chords: no notes written there, but the mapped arrows and undo still work,
-            # so that a pad that went on into a row of chords can come back
+        if self.host is not None and (not self.host.notes_active() or self.host.on_note_chord()):
+            # the visual editor is on the chords (a row's, or the one over a note): the mapping is the same, its
+            # actions press the chord palette's buttons (ChordDialog.midi_action); the arrows and undo work anyway,
+            # so that a pad that went on into a row of chords can come back. No notes are written there
+            if action and self.host.chords.midi_action(action):
+                return
             if action in midi_map.ON_CHORDS:
                 self.host.do(self.actions()[action])
+            return
+        if action in midi_map.CHORDS_ONLY:      # a chords' action on the notes: nothing
             return
         if action:
             self.do(self.actions()[action])

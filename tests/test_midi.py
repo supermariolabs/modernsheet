@@ -245,7 +245,7 @@ def test_decoder_events():
 
 def test_midi_mapping_model():
     from modernsheet import midi_map as mm
-    assert len(mm.ACTIONS) == len(set(mm.ACTIONS)) == 31 and "dots2" in mm.ACTIONS and "space" in mm.ACTIONS and "chord" in mm.ACTIONS and "fig8" in mm.ACTIONS
+    assert len(mm.ACTIONS) == len(set(mm.ACTIONS)) == 48 and "dots2" in mm.ACTIONS and "space" in mm.ACTIONS and "chord" in mm.ACTIONS and "fig8" in mm.ACTIONS
     m = mm.assign({}, "fig8", "note 36 ch10")
     m = mm.assign(m, "chord", "cc 20=127 ch1")
     m = mm.assign(m, "fig4", "note 36 ch10")        # an event used again moves to the new action
@@ -350,7 +350,13 @@ def test_mapped_arrows_and_undo_work_on_the_chords_too():
     from modernsheet.midi_in import Event
     from visual_editor import VisualDialog
 
-    assert [g for g, _ in midi_map.GROUPS] == ["piano", "edit", "duration", "rest", "more"]
+    assert [g for g, _ in midi_map.GROUPS] == ["piano", "edit", "duration", "rest", "more",
+                                              "c_piano", "c_duration", "c_symbols", "c_marks"]
+    # one mapping for both palettes: the shared actions first, then the notes' and the chords' own
+    assert [m for m, _ in midi_map.sections()] == ["both", "notes", "chords"]
+    assert midi_map.mode("left") == midi_map.mode("up") == midi_map.mode("space") == "both"
+    assert midi_map.mode("fig4") == midi_map.mode("oct_up") == "notes" and midi_map.mode("beats_2") == "chords"
+    assert sorted(a for _, gs in midi_map.sections() for _, ids in gs for a in ids) == sorted(midi_map.ACTIONS)
 
     class Page:
         width, overlay = 1100, []
@@ -378,6 +384,54 @@ def test_mapped_arrows_and_undo_work_on_the_chords_too():
     assert "\n".join(d.current_lines()) == before and d.mode == "chords"
     n.midi_event(Event("note", 10, 36))                  # ←: back to the notes
     assert d.mode == "notes"
+
+
+def test_one_mapping_for_notes_and_chords():
+    """The chord palette answers the same mapping (SPEC §2.12c): a shared action (↑) by its event on both, a chords'
+    own action (a duration in beats) only on the chords, a notes' own (a figure) only on the notes; the mapped buttons
+    of the chord palette get the orange border."""
+    import asyncio
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from modernsheet import chords_edit
+    from modernsheet.midi_in import Event
+    from note_editor import MAPPED
+    from visual_editor import VisualDialog
+
+    class Page:
+        width, overlay = 1100, []
+
+        def update(self, *a):
+            pass
+
+        def run_task(self, *a):
+            pass
+    text = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse: A}\n"
+            "{start_of_notes}\n| C4 D E F |\n{end_of_notes}\n| [F] [G] |\n{end_of_verse}\n")
+    lines = text.splitlines()
+    found = chords_edit.find_section(text, 6)
+    pad = {"up": "note 40 ch10", "beats_2": "note 41 ch10", "fig2": "note 42 ch10", "right": "note 37 ch10"}
+    d = VisualDialog(Page(), lines[:found.start], found, lines[found.start:found.end + 1], {}, caret_line=1,
+                     mappings={"Pad": pad}, mapping="Pad")
+    d.draw()
+    n = d.notes
+    n.fut = asyncio.new_event_loop().create_future()
+    assert d.to_notes(0, 0)
+    n.ed.select(0, 3)
+    n.midi_event(Event("note", 10, 42))                  # a figure on the notes: F becomes a half
+    n.midi_event(Event("note", 10, 41))                  # a chords' action on the notes: nothing
+    n.midi_event(Event("note", 10, 37))                  # →: into the chords, on [F]
+    assert d.mode == "chords"
+    n.midi_event(Event("note", 10, 37))                  # → again, by the chord palette's button: [F] chosen
+    assert d.chords.ed.current().chord.name == "F"
+    d.chords.refresh()
+    assert d.chords.action_buttons["beats_2"].border.top.color == MAPPED
+    n.midi_event(Event("note", 10, 40))                  # ↑ on the chords: F → F#/G♭
+    n.midi_event(Event("note", 10, 41))                  # 2 beats
+    n.midi_event(Event("note", 10, 42))                  # a notes' action on the chords: nothing
+    out = "\n".join(d.current_lines())
+    assert "F2 |" in out and "| [F#:2] [G] |" in out, out
 
 
 def test_page_turns_from_midi():

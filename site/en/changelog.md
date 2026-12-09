@@ -12,6 +12,20 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.80.0 — December 9, 2026 {#v0.80.0}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.80.0) · apps for macOS, Windows, Linux and Android
+
+- **Piano voicings**: `[C7 $left=3,7 $right=9,b5]` says which degrees of the chord each hand plays. In the preview, with
+  the mouse on the chord or tapping it, a small keyboard shows with the left hand in orange and the right in green; a
+  chord without a voicing shows its own notes from the root. In *Appearance › Chords and notes › Voicings* the
+  keyboards go on the sheet and in the PDF too: *Show* the written ones, *All* every chord the first time it comes
+  ([format](/en/format/#piano-voicings)).
+- **One MIDI mapping for notes and chords**: the shared buttons answer the same pad in both palettes, and the chords'
+  own can be mapped too (♯/♭, Bass, durations, symbols, marks).
+- **Full screen, Whole page**: the page is shown down to its last section, without the empty space at the bottom, so a
+  short song shows bigger.
+
 ## 0.75.1 — December 9, 2026 {#v0.75.1}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.75.1) · apps for macOS, Windows, Linux and Android

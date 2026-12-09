@@ -43,7 +43,7 @@ from modernsheet import musicxml_in
 from modernsheet import blocks, chordpro, chords_edit, chords_over, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
 from modernsheet import __version__, fonts, keyfind, midi_out, report
 from modernsheet import ui_icons as ic
-from modernsheet.flet_view import FLET_FONTS, page_shapes
+from modernsheet.flet_view import FLET_FONTS, page_shapes, voicing_layer
 from modernsheet.fonts import registry
 from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
@@ -3529,9 +3529,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             if self.show_editor and not self.fullscreen:
                 width = (width - 1) / 2
             self.scale = max(0.3, min(MAX_SCALE, (width - 2 * 16 - 8) / pw))
+            # full screen, whole page (SPEC §8.2): the pages down to their lowest content, the empty space over the
+            # footer (and the footer) left out, so that a short song is shown bigger
+            shown_h = self.dl.used_height() if self.single_mode() else ph
             if self.fullscreen:                  # SPEC §8.2: whole page or screen width; continuous: times the zoom
                 self.scale = single_page_scale((pw, ph), *self.viewport())
-                if self.page_mode():
+                if self.single_mode():
+                    self.scale = single_page_scale((pw, shown_h), *self.viewport())
+                elif self.page_mode():
                     self.scale = self.fit_scale(self.full_fit)
                 else:
                     self.follow_fit()
@@ -3541,12 +3546,16 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             metrics = registry(self.opts["theme"])
             self.page_views = [
                 ft.Container(
-                    width=pw * self.scale, height=ph * self.scale, bgcolor=ft.Colors.WHITE,
+                    width=pw * self.scale, height=shown_h * self.scale, bgcolor=ft.Colors.WHITE,
+                    clip_behavior=ft.ClipBehavior.HARD_EDGE,
                     shadow=ft.BoxShadow(blur_radius=8, color=ft.Colors.with_opacity(0.25, ft.Colors.BLACK)),
                     content=ft.Stack([
                         cv.Canvas(shapes=page_shapes(self.dl, i, metrics, self.scale),
                                   width=pw * self.scale, height=ph * self.scale),
-                        self.frame_canvas(i, pw * self.scale, ph * self.scale)]))
+                        self.frame_canvas(i, pw * self.scale, ph * self.scale),
+                        # chords with a piano voicing: the keyboard while the mouse is on them (SPEC §2.4c)
+                        *voicing_layer(self.dl, i, metrics, self.scale,
+                                       tap=not (self.fullscreen and self.page_mode()))]))
                 for i in range(len(self.dl.pages))]
             if self.fullscreen:
                 self.pages.controls = []

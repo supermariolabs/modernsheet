@@ -1149,3 +1149,113 @@ def test_bars_per_line_beyond_the_page(width):
     counts, warnings = rows(24)
     assert 4 <= counts[0] < 24 and set(counts[:-1]) == {counts[0]} and counts[-1] <= counts[0]
     assert warnings == [f"24 bars per line do not fit the page: {counts[0]} per line"]
+
+
+def test_piano_voicing():
+    """[C7 $left=3,7 $right=9,b5] (SPEC §2.4c): the degrees each hand plays (a chord without: its own notes from
+    the root, right hand), the chord's own when written plainly
+    (7 of C7 is B♭, of Cmaj7 B; 3 of Cm E♭), the major scale's altered by b/#; each hand stacked upwards, the left
+    from the octave under middle C, the right above the left; a keyboard of the fewest octaves C–B over the chord,
+    kept for the app (DisplayList.voicings), never drawn on the page; it follows a transposition; the visual
+    editor keeps it; wrong degrees warn."""
+    from modernsheet import parser, voicing
+    from modernsheet.chords_edit import Chord
+    from modernsheet.layout import layout_sheets
+
+    assert voicing.pitches("C7", ["3", "7"], ["9", "b5"]) == ([52, 58], [62, 66])
+    assert voicing.pitches("Cmaj7", ["7", "3"], ["9"]) == ([59, 64], [74])
+    assert voicing.pitches("Cm7b5", ["3"], ["5"]) == ([51], [54])
+    assert voicing.pitches("C7b9", [], ["9"]) == ([], [61])
+    assert voicing.pitches("Bb7/D", ["3", "7"], []) == ([50, 56], [])
+    assert voicing.pitches("%", ["3"], []) is None
+    assert list(voicing.octaves([52, 58], [62, 66])) == [4, 5]
+    assert voicing.read_degrees("3, 7,x") == (["3", "7"], ["x"])
+
+    src = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse}\n"
+           "| [C7 $left=3,7 $right=9,b5 \"$ text\"] [F] | [% $left=3] [G $hand=1] [A $left=3,15] |\n{end_of_verse}\n")
+    song = parser.parse(src)
+    e = song.sections[0].bars[0].events[0]
+    assert (e.chord, e.left, e.right, e.note) == ("C7", ("3", "7"), ("9", "b5"), "$ text")
+    assert len(song.warnings) == 3, song.warnings          # a voicing on %, $hand, degree 15
+    plain = parser.parse(src.replace(' $left=3,7 $right=9,b5', ''))
+    dl, dl0 = layout_sheets(song), layout_sheets(plain)
+    assert dl.pages == dl0.pages                             # nothing on the page
+    assert len(dl.voicings) == len(dl0.voicings) == 4         # every chord: C7 written, F G A (A's 15 is not a degree)
+    assert voicing.chord_degrees("C6/9") == ["1", "3", "5", "6", "9"]
+    assert voicing.chord_degrees("C7#9b13") == ["1", "3", "5", "7", "#9", "b13"]
+    assert voicing.chord_degrees("Cm7b5") == ["1", "3", "5", "7"] and voicing.chord_degrees("Csus4") == ["1", "4", "5"]
+    assert voicing.default_pitches("Cm7") == ([], [60, 63, 67, 70])        # from the root, right hand only
+    assert voicing.default_pitches("Bb/D") == ([], [70, 74, 77]) and voicing.default_pitches("N.C.") is None
+    f_ops = dl.voicings[1][5]
+    assert voicing.LEFT_RGB not in {o[6] for o in f_ops if o[0] == "rect"}
+    page, x0, y0, x1, y1, ops = dl.voicings[0]
+    assert page == 0 and ops[0][0] == "rect" and ops[0][2] >= y1   # the keyboard over the chord
+    assert len([o for o in ops if o[0] == "rect"]) == 1 + 2 * 12   # frame + two octaves of keys
+    colors = {o[6] for o in ops if o[0] == "rect"}
+    assert voicing.LEFT_RGB in colors and voicing.RIGHT_RGB in colors
+    up = parser.parse(src, transpose=2).sections[0].bars[0].events[0]
+    assert up.chord == "D7" and up.left == ("3", "7")
+
+    c = Chord.read('C7:2 fermata $left=3,7 $right=9,b5 "x"')
+    assert c.write() == '[C7:2 fermata $left=3,7 $right=9,b5 "x"]'
+    c.name = "/"
+    assert c.write() == '[/:2 fermata "x"]'
+
+
+def test_used_height_leaves_out_the_space_over_the_footer():
+    """Full screen, whole page (SPEC §8.2): the pages are shown down to their lowest content (DisplayList.bottoms,
+    measured before the footer), so a short song comes out bigger; the tallest page decides, the same scale for all;
+    a page without a footer (chords view) keeps the whole height; two pages on a sheet keep their bottoms."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from main import single_page_scale
+    from modernsheet.layout import layout_sheets, layout_two_up
+
+    short = layout_sheets(load(EX / "001_primi_accordi.chs"))
+    pw, ph = short.page_size
+    used = short.used_height()
+    assert 150 < used < ph / 2
+    footer = [o for o in short.pages[0] if o[0] == "text" and " - p. 1" in o[3]][0]
+    assert ph - used + 14 > footer[2]                       # the footer is left out
+    assert single_page_scale((pw, used), 1000, 800) > 1.5 * single_page_scale((pw, ph), 1000, 800)
+    long = layout_sheets(load(EX / "025_tutto_insieme.chs"))
+    assert len(long.pages) == 2 and long.used_height() == ph - min(long.bottoms.values()) + 14
+    two = layout_two_up(load(EX / "025_tutto_insieme.chs"))
+    assert len(two.pages) == 1 and 0 in two.bottoms
+
+
+def test_voicings_on_the_sheet():
+    """{voicings: hide|show|all} (SPEC §2.4c), also the Appearance panel and --voicings: hide (default) nothing on
+    the sheet; show the written voicings; all every chord the first time it comes (a written voicing once more);
+    the keyboards take a lane on top of their row, so the row grows and nothing overlaps."""
+    from modernsheet import parser, voicing
+    from modernsheet.layout import layout_sheets
+
+    src = ("{format: v2}\n{title: X}\n{key: C}\n{time: 4/4}\n\n{start_of_verse}\n"
+           "| [C7 $left=3,7] [F] | [C7] | [F] [G7] | [C7 $left=3,7] |\n| [A] | [A] | [A] | [A] |\n{end_of_verse}\n")
+
+    def keyboards(dl):        # the frames of the printed keyboards
+        return [o for o in dl.pages[0] if o[0] == "rect" and o[6] == (1.0, 1.0, 1.0) and o[5] > 1]
+    base = layout_sheets(parser.parse(src))
+    assert keyboards(base) == []
+    show = layout_sheets(parser.parse(src.replace("{key: C}", "{key: C}\n{voicings: show}")))
+    assert len(keyboards(show)) == 2                        # the two written ones
+    every = parser.parse(src.replace("{key: C}", "{key: C}\n{voicings: all}"))
+    dl = layout_sheets(every)
+    assert len(keyboards(dl)) == 5                          # C7 written, F, C7, G7 (first times), A once
+    assert len(keyboards(layout_sheets(parser.parse(src), voicings="all"))) == 5        # the option (CLI)
+    assert len(keyboards(layout_sheets(every, voicings="hide"))) == 0
+    colors = {o[6] for o in dl.pages[0] if o[0] == "rect"}
+    assert voicing.LEFT_RGB in colors and voicing.RIGHT_RGB in colors
+    frames = sorted(keyboards(dl), key=lambda o: (-o[2], o[1]))
+    row1 = [f for f in frames if abs(f[2] - frames[0][2]) < 1]
+    assert all(a[1] + a[3] <= b[1] for a, b in zip(row1, row1[1:]))      # side by side, never on top of each other
+    assert min(f[2] for f in frames) > 0
+    assert ops_bottom_of(dl) < ops_bottom_of(base)          # the rows grew
+    bad = parser.parse(src.replace("{key: C}", "{key: C}\n{voicings: maybe}"))
+    assert any("voicings 'maybe'" in w for w in bad.warnings)
+
+
+def ops_bottom_of(dl):
+    return dl.bottoms[0]

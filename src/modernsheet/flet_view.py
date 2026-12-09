@@ -73,3 +73,34 @@ def page_shapes(dl: DisplayList, page_index: int, metrics, scale: float = 1.0) -
                                                           stroke_width=outline, stroke_join=ft.StrokeJoin.ROUND))
                 shapes.append(cv.Text(x, top, s, style=ostyle, alignment=ft.Alignment.TOP_LEFT))
     return shapes
+
+
+def voicing_layer(dl: DisplayList, page_index: int, metrics, scale: float = 1.0, tap: bool = True) -> list:
+    """The page's piano voicings (DisplayList.voicings, SPEC §2.4c) for the app's preview: a canvas, empty, and over
+    each chord a transparent box; with the mouse on the box the canvas draws that chord's keyboard, and a tap on it
+    (tablets: no mouse) shows it until the chord is tapped again or another one is. tap=False where a tap does
+    something else (turning the page in full screen). To put on top of the page's canvas, in its Stack."""
+    import flet as ft
+    import flet.canvas as cv
+
+    pw, ph = dl.page_size
+    layer = cv.Canvas(width=pw * scale, height=ph * scale)
+    out: list = [layer]
+    tapped: list = [None]                      # the keyboard shown by a tap
+    for page, x0, y0, x1, y1, ops in dl.voicings:
+        if page != page_index:
+            continue
+        shapes = page_shapes(DisplayList(page_size=dl.page_size, pages=[ops]), 0, metrics, scale)
+
+        def hover(e, shapes=shapes):
+            tapped[0] = None
+            layer.shapes = shapes if e.data in (True, "true") else []
+            layer.update()
+
+        def click(e, shapes=shapes):
+            tapped[0] = None if tapped[0] is shapes else shapes
+            layer.shapes = tapped[0] or []
+            layer.update()
+        out.append(ft.Container(left=x0 * scale, top=(ph - y1) * scale, width=(x1 - x0) * scale,
+                                height=(y1 - y0) * scale, on_hover=hover, on_click=click if tap else None))
+    return out

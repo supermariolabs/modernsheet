@@ -12,6 +12,20 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.80.0 — 9 dicembre 2026 {#v0.80.0}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.80.0) · app per macOS, Windows, Linux e Android
+
+- **Voicing per pianoforte**: `[C7 $left=3,7 $right=9,b5]` dice quali gradi dell'accordo suona ogni mano. Nell'anteprima,
+  passando con il mouse sull'accordo o toccandolo, compare una piccola tastiera con la sinistra in arancione e la destra
+  in verde; un accordo senza voicing mostra le sue note dalla tonica. In *Aspetto › Accordi e note › Voicing* le tastiere
+  si mettono anche sul foglio e nel PDF: *Mostra* quelle scritte, *Tutti* ogni accordo la prima volta che compare
+  ([formato](/it/formato/#voicing-per-pianoforte)).
+- **Un solo mapping MIDI per note e accordi**: i pulsanti in comune rispondono allo stesso pad nelle due palette, e si
+  possono mappare anche quelli degli accordi (♯/♭, Basso, durate, simboli, segni).
+- **Schermo intero, Pagina intera**: la pagina si mostra fino all'ultima sezione, senza lo spazio vuoto in fondo, così un
+  brano corto si vede più grande.
+
 ## 0.75.1 — 9 dicembre 2026 {#v0.75.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.75.1) · app per macOS, Windows, Linux e Android

@@ -50,6 +50,9 @@ class Event:
                                # "/" a slash; "%" a repeat sign. "" for chords and for lyrics before the first chord
     written: float | None = None   # the duration written (:n), in quarters: a [%:1] at the end of a short bar fills
                                    # it (dur) but shows one slash
+    # piano voicing (SPEC §2.4c, voicing.py): the degrees each hand plays, [C7 $left=3,7 $right=9,b5]
+    left: tuple[str, ...] = ()
+    right: tuple[str, ...] = ()
 
 
 @dataclass

@@ -7,9 +7,13 @@ import re
 import zlib
 from dataclasses import dataclass, replace
 
+from .voicing import PAD, WHITE_H, default_pitches as default_voicing, keyboard_ops, pitches as voicing_pitches, \
+    size as voicing_size
+
+VOICING_MODES = ("hide", "show", "all")         # {voicings}: piano keyboards on the sheet (SPEC §2.4c)
 from . import fonts
 from . import tab as tab_mod
-from .display import DisplayList, Surface
+from .display import DisplayList, Surface, ops_bottom
 from .model import *  # noqa: F401,F403
 from .musicxml import NOTE_TYPES, STEPS, Note  # noqa: F401
 from .parser import HALF
@@ -157,13 +161,19 @@ class Layout:
                  note_names: str = "letters", label_colors: str = "theme", style: Style | None = None,
                  staff_size: float = 100, chord_size: float = 100, lyric_size: float = 100,
                  note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None,
-                 columns: int | str = "auto", chords: str = "auto", font: str = ""):
+                 columns: int | str = "auto", chords: str = "auto", font: str = "", voicings: str = "auto"):
         self.font = fonts.font_choice(theme, font)        # one of the theme's fonts (SPEC §4)
         self.metrics = fonts.registry(theme, self.font)
         self.theme_name = theme
         self.columns_option = columns            # the lyrics view only (SPEC §4.9): auto, the song's {columns}
         self.chords_option = chords              # the lyrics view only: show, or hide them (for singers)
         self.song = song
+        # piano voicings on the sheet (SPEC §2.4c): hide, show (the written ones), all (each chord the first time);
+        # the option (CLI) over the song's {voicings}, hidden by default
+        self.voicings_mode = voicings if voicings in VOICING_MODES else song.meta.get("voicings", "hide")
+        self.printed = self.plan_voicings()
+        self.voicing_base: float | None = None     # in a row being drawn: the bottom of its keyboards' lane
+        self.voicing_next = 0.0                    # and where the next keyboard may start
         # sizes as percentages of the theme's (the app's Aspect panel, SPEC §4.2): staff and notes, chord
         # symbols, lyrics, annotations and {text} lines; each kept between 50 % and 200 %
         # a song's own {staff_size} … win over the options (the app's preferences), unless view_force: the
@@ -362,8 +372,70 @@ class Layout:
             w += self.metrics.stringWidth(SMUFL["diamond"], self.mf(SMUFL["diamond"]), self.STAFF_H * self.DIAMOND_SCALE) + 3
         return w
 
+    PRINT_K = 0.62                  # a keyboard on the sheet, against the one the app shows over a chord
+
+    def plan_voicings(self) -> dict[int, tuple]:
+        """The chords whose keyboard goes on the sheet (id of the event → the hands' notes), in the song's order:
+        "show" the written voicings, "all" every chord too, but only the first time that chord with that voicing
+        comes (a C7 once, a C7 with its own $left/$right once more)."""
+        if self.voicings_mode not in ("show", "all"):
+            return {}
+        out, seen = {}, set()
+        for b in self.song.bars:
+            for e in b.events:
+                if not e.chord or e.symbol:
+                    continue
+                written = bool(e.left or e.right)
+                if self.voicings_mode == "show" and not written:
+                    continue
+                hands = voicing_pitches(e.chord, list(e.left), list(e.right)) if written else default_voicing(e.chord)
+                if not hands:
+                    continue
+                key = (e.chord, tuple(hands[0]), tuple(hands[1]))
+                if self.voicings_mode == "all" and key in seen:
+                    continue
+                seen.add(key)
+                out[id(e)] = hands
+        return out
+
+    def voicing_room(self, row) -> float:
+        """The lane on top of a row for the keyboards printed over its chords (none without them)."""
+        if not any(id(e) in self.printed for b in row for e in b.events):
+            return 0.0
+        return (WHITE_H + 2 * PAD) * self.PRINT_K + 4
+
+    def voicing(self, e, name, x0, y0, x1, y1):
+        """A chord's piano voicing (SPEC §2.4c), the written one or the chord's notes: the keyboard over the chord's box, inside the page (under the chord
+        when there is no room above), kept in DisplayList.voicings for the app; nothing drawn on the page."""
+        left, right = getattr(e, "left", ()), getattr(e, "right", ())
+        # without $left/$right: the chord's notes from the root up, right hand only (0.78)
+        hands = voicing_pitches(name, list(left), list(right)) if (left or right) else default_voicing(name)
+        if not hands:
+            return
+        w, h = voicing_size(*hands)
+        dx = self.c.dx
+        kx = min(max(2.0, (x0 + x1) / 2 + dx - w / 2), self.page_w + dx - w - 2)
+        ky = y1 + 2 if y1 + 2 + h <= self.page_h - 2 else y0 - 2 - h
+        self.c.dl.voicings.append((len(self.c.dl.pages) - 1, x0 + dx, y0, x1 + dx, y1,
+                                   keyboard_ops(*hands, kx, ky)))
+        printed = self.printed.get(id(e))
+        if printed and self.voicing_base is not None:
+            # on the sheet: in the row's top lane, from the chord on, never over the keyboard before it
+            pw_, _ = voicing_size(*printed, self.PRINT_K)
+            px = min(max(x0, self.voicing_next), self.page_w - self.st.margin - pw_)
+            for o in keyboard_ops(*printed, px, self.voicing_base, self.PRINT_K):
+                self.c._add(o)
+            self.voicing_next = px + pw_ + 3
+
     def draw_event(self, x, y, e, size) -> float:
         """Draw the chord and its marks from x (baseline y); returns the right edge."""
+        x_start = x
+        x = self._draw_event(x, y, e, size)
+        if e.chord and not e.symbol:
+            self.voicing(e, e.chord, x_start, y - size * 0.3, x, y + size * 0.9)
+        return x
+
+    def _draw_event(self, x, y, e, size) -> float:
         th = self.th
         if e.push:
             x = self.text(x, y + size * 0.3, self.push_text(e), th.chord, size * self.PUSH_SCALE,
@@ -423,6 +495,9 @@ class Layout:
         self.y = line_y - 14
 
     def footer(self):
+        bottom = ops_bottom(self.c.dl.pages[-1])       # what the page holds, before the footer (DisplayList.bottoms)
+        if bottom is not None:
+            self.c.dl.bottoms[len(self.c.dl.pages) - 1] = bottom
         txt = f"{self.song.meta.get('title', '')} - p. {self.page}"
         self.text((self.page_w - self.text_width(txt, self.th.text, 8.5)) / 2, self.st.margin - 20,
                   txt, self.th.text, 8.5, self.th.grey)
@@ -688,7 +763,8 @@ class Layout:
         above, below = self.notation_room(row)
         gap = self.st.row_height - 20 - self.STAFF_H          # the free space under a plain row's staff
         return (self.st.row_height + gap * (self.row_spacing - 1) + above + below
-                + (self.VOLTA_ROOM if self.row_has_volta(row) else 0) + self.mark_room(row) + self.note_room(row))
+                + (self.VOLTA_ROOM if self.row_has_volta(row) else 0) + self.mark_room(row) + self.note_room(row)
+                + self.voicing_room(row))
 
     # -- annotations, as if a yellow highlighter had gone over them
     HIGHLIGHT = (1.0, 0.945, 0.42)           # the stroke (opaque: it lies under the text, over nothing else)
@@ -1772,8 +1848,12 @@ class Layout:
         has_volta = self.row_has_volta(row)
         mark_room = self.mark_room(row)
         row_top = self.y
+        v_room = self.voicing_room(row)
         top = (self.y - 20 - self.notation_room(row)[0] - (self.VOLTA_ROOM if has_volta else 0) - mark_room
-               - self.note_room(row))
+               - self.note_room(row) - v_room)
+        # the keyboards printed over the row's chords (SPEC §2.4c): a lane at its top
+        self.voicing_base = row_top - v_room + 2 if v_room else None
+        self.voicing_next = 0.0
         self.cur_row_lyrics = self.row_has_lyrics(row)
         self.cur_row = row
         L = self.st.margin
@@ -1848,6 +1928,8 @@ class Layout:
                     self.annotation(cx + 1, chord_y + size * 0.95 + 2, e.note, b, e)
                 self.hit("notechord", b, k, cx - 2, chord_y - size * 0.3, end + 2,
                          chord_y + size * 0.9 + (self.NOTE_SIZE + 4 if annotated else 0))
+                if chord:
+                    self.voicing(e, chord, cx, chord_y - size * 0.3, end, chord_y + size * 0.9)
         lyric_y = min(top - self.STAFF_H - 14, self.row_lo - 11)
         if self.row_lyrics:
             for lx, lyr, b, k, w in self.row_lyrics:

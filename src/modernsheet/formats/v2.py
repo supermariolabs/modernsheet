@@ -22,6 +22,15 @@ class Parser(v1.Parser):
         """{orientation: portrait|landscape} (0.68.1, SPEC §4.2): the sheet upright or sideways, the song's own.
         {view: chords} (0.72, SPEC §4.9b): the song as a grid of chords; the other views as in format 1."""
         name, value = v1.split_directive(body)
+        if name == "voicings":                  # 0.80, SPEC §2.4c: piano keyboards on the sheet
+            if self.song.sections:
+                self.warn("{voicings} applies to the whole song: write it in the header, before the first section")
+            v = value.strip().lower()
+            if v in ("hide", "show", "all"):
+                self.song.meta["voicings"] = v
+            else:
+                self.warn(f"voicings '{value}': expected hide, show or all")
+            return
         if name == "view" and value.strip().lower() == "chords":
             self.song.meta["view"] = "chords"
             return
@@ -34,6 +43,40 @@ class Parser(v1.Parser):
             self.song.meta["orientation"] = v
         else:
             self.warn(f"orientation '{value}': expected portrait or landscape")
+
+    VOICING_RE = v1.re.compile(r"(?<!\S)\$(\w+)=(\S*)")
+
+    def event(self, raw: str):
+        """A chord token as in format 1, plus a piano voicing (0.77, SPEC §2.4c): $left=3,7 $right=9,b5, the
+        degrees of the chord each hand plays, separated by commas."""
+        hands: dict[str, list[str]] = {}
+
+        def take(m) -> str:
+            hand, value = m.group(1).lower(), m.group(2)
+            if hand not in ("left", "right"):
+                self.warn(f"'${m.group(1)}': a voicing is $left=… or $right=…")
+                return " "
+            from ..voicing import read_degrees
+            good, bad = read_degrees(value)
+            for b in bad:
+                self.warn(f"${hand}: '{b}' is not a degree (1-13, with b or # before it: 3,7 or 9,b5)")
+            hands[hand] = good
+            return " "
+        if "$" in raw:
+            note = v1.re.search(r'"[^"]*"?', raw)
+            if note:                                    # a "$" inside an annotation is text
+                raw = self.VOICING_RE.sub(take, raw[:note.start()]) + note.group(0) + \
+                    self.VOICING_RE.sub(take, raw[note.end():])
+            else:
+                raw = self.VOICING_RE.sub(take, raw)
+        e = super().event(raw)
+        if hands:
+            if e.chord in (None, "/", self.STOP) or e.symbol:
+                self.warn("a voicing ($left, $right) needs a chord")
+            else:
+                e.left, e.right = tuple(hands.get("left", ())), tuple(hands.get("right", ()))
+                self.read_events[-1].left, self.read_events[-1].right = e.left, e.right
+        return e
 
     def musicxml_measures(self, path: Path, file: str, opts: str) -> list[dict]:
         """{musicxml: file | 3-6 part=2} (SPEC §2.12): the part chosen by number or name (part="Voce"), chord

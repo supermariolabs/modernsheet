@@ -141,7 +141,7 @@ Note sul parser:
 | `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up`, `ChordsLayout(Layout)` e `chord_grid` (vista Accordi, SPEC §4.9b) |
 | `lyrics_view.py` | vista Testo: parole con gli accordi sopra, una o due colonne, senza accordi | `LyricsLayout(Layout)`, `atoms`, `Atom` |
 | `fonts.py` | font e misure del testo | `FONT_FILES`, `THEME_FONTS`, `FACES`, `font_choice`, `fonts_for_theme`, `registry`, `FontRegistry.stringWidth` |
-| `display.py` | il formato di uscita | `DisplayList`, `Surface`, `moved` |
+| `display.py` | il formato di uscita (con `DisplayList.bottoms` / `used_height`: fin dove arriva il contenuto, per la *Pagina intera* dello schermo intero) | `DisplayList`, `Surface`, `moved`, `ops_bottom` |
 | `tab.py` | diteggiatura per la tablatura (programmazione dinamica) | `parse_tuning`, `fingering`, `assign`, `string_names` |
 
 Note sul layout:
@@ -184,7 +184,8 @@ Note sul layout:
 | `report.py` | segnalazioni di errore (dati tecnici ripuliti) | `ErrorLog`, `remember`, `details`, `payload`, `send` |
 | `midi_out.py` | invio MIDI con le API di sistema via ctypes (CoreMIDI, WinMM, ALSA) | `ports`, `send`, `send_song`, `resolve` |
 | `midi_in.py` | ricezione MIDI (tastiera per l'editor delle note), stesse API | `inputs`, `listen`, `Decoder` |
-| `midi_map.py` | mapping evento MIDI → azione dell'editor delle note | `ACTIONS`, `clean`, `assign`, `action_for`, `describe` |
+| `voicing.py` | voicing per pianoforte (`$left` `$right`, SPEC §2.4c): gradi → note di ciascuna mano, tastiera come operazioni della DisplayList (`DisplayList.voicings`, mostrata dall'app al passaggio del mouse con `flet_view.voicing_layer`) | `read_degrees`, `interval`, `pitches`, `chord_degrees`, `default_pitches`, `octaves`, `keyboard_ops` |
+| `midi_map.py` | mapping evento MIDI → azione dell'editor visuale, uno solo per note e accordi (`ChordDialog.midi_action` preme i pulsanti degli accordi) | `ACTIONS`, `BOTH`, `CHORDS_ONLY`, `mode`, `sections`, `clean`, `assign`, `action_for`, `describe` |
 | `ui_icons.py` | icone Lucide come immagini Flet (importa flet: usato solo dall'app) | `icon`, `button`, `set_icon`, `set_enabled` |
 | `cli.py` | la CLI del motore | `main` |
 

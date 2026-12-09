@@ -153,6 +153,9 @@ class MappingDialog:
         button = tool(tr("map.learn_tip", what=tip), lambda e, a=action: self.learn(a), **look)
         if action == "dots2":
             button = double_dot(button)
+        elif action == "enharmonic":
+            from chord_editor import sharp_flat
+            button = sharp_flat(button)
         label = ft.Text("", size=11, text_align=ft.TextAlign.CENTER, no_wrap=True, weight=ft.FontWeight.W_600)
         channel = ft.Text("", size=10, text_align=ft.TextAlign.CENTER, no_wrap=True, color=ft.Colors.BLUE_GREY_500)
         # every cell is the same size: the event on two lines under the button, the X in the corner
@@ -204,7 +207,15 @@ class MappingDialog:
             if not self.fut.done():
                 self.fut.set_result(ok)
 
-        groups = [tool_group(tr(f"ned.g_{g}"), [self.cell(a) for a in ids]) for g, ids in midi_map.GROUPS]
+        # one mapping for both palettes (SPEC §2.12c): the actions they share, then the notes' and the chords' own,
+        # each part titled; its groups as in the palettes
+        parts = []
+        for m, groups_m in midi_map.sections():
+            parts.append(ft.Text(tr(f"map.mode_{m}"), size=13, weight=ft.FontWeight.W_600,
+                                 color=ft.Colors.ON_SURFACE_VARIANT))
+            parts.append(ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
+                                controls=[tool_group(tr(f"ned.g_{g}"), [self.cell(a) for a in ids]) for g, ids in groups_m]))
+        groups = parts
         monitor = self.monitor_box = ft.Container(
             width=300, height=146, bgcolor=MON_BG, border_radius=12,
             padding=ft.Padding.only(left=12, right=12, top=6, bottom=10),
@@ -220,8 +231,7 @@ class MappingDialog:
                         border=ft.Border.all(1, ft.Colors.with_opacity(0.35, MON_DIM)), ink=True,
                         tooltip=tr("map.mon_clear_tip"), on_click=self.clear_monitor)]),
                 ft.Container(height=4), self.mon_event, self.mon_detail, self.mon_action]))
-        groups[0] = ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
-                           controls=[groups[0], monitor])       # the monitor beside "Insert", where there is room
+        groups[1].controls.append(monitor)       # the monitor with the shared groups, where there is room
         self.fill_inputs()
         self.open_input()
         width = max(320, min(980, (self.page.width or 900) - 120))

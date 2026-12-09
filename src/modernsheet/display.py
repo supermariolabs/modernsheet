@@ -34,6 +34,12 @@ class DisplayList:
     # (page, kind, bar, stem, x0, y0, x1, y1) with kind "bar" (stem -1), "note", "chord", "notechord" (a chord symbol over a stem of notated bars) or "lyric" (a syllable: of stem k of notated bars, of event k of a bar of chords); bar = index in
     # song.bars, stem = index of the stem (a note, notes on one stem, or a rest) or of the chord event in the bar
     hits: list[tuple] = field(default_factory=list)
+    # piano voicings (SPEC §2.4c), shown by the app when the mouse is on their chord, not drawn on the page:
+    # (page, x0, y0, x1, y1, ops), the chord's box and the keyboard's operations, placed over it
+    voicings: list[tuple] = field(default_factory=list)
+    # page index → the lowest y drawn on it before its footer (ops_bottom), for the full screen's whole page that
+    # leaves out the empty space over the footer (SPEC §8.2); a page without a footer is not there
+    bottoms: dict[int, float] = field(default_factory=dict)
 
     def on_sheet(self, k: float, sheet: tuple[float, float], across: int = 1) -> "DisplayList":
         """The same drawing with every coordinate, size and line width times k, on sheets of size `sheet` that
@@ -46,7 +52,20 @@ class DisplayList:
             pages[-1] += [moved(o, k, i % across * step) for o in page]
         hits = [(h[0] // across, *h[1:4], h[4] * k + h[0] % across * step, h[5] * k,
                  h[6] * k + h[0] % across * step, h[7] * k) for h in self.hits]
-        return replace(self, page_size=sheet, pages=pages, hits=hits)
+        voicings = [(v[0] // across, v[1] * k + v[0] % across * step, v[2] * k, v[3] * k + v[0] % across * step,
+                     v[4] * k, [moved(o, k, v[0] % across * step) for o in v[5]]) for v in self.voicings]
+        bottoms: dict[int, float] = {}
+        for i, b in self.bottoms.items():
+            bottoms[i // across] = min(bottoms.get(i // across, b * k), b * k)
+        return replace(self, page_size=sheet, pages=pages, hits=hits, voicings=voicings, bottoms=bottoms)
+
+    def used_height(self, pad: float = 14.0) -> float:
+        """The height of the pages down to the lowest content of any of them, footers and the empty space over them
+        left out, plus `pad`; the whole page when a page has no footer to measure by."""
+        H = self.page_size[1]
+        if not self.pages or any(i not in self.bottoms for i in range(len(self.pages))):
+            return H
+        return min(H, H - min(self.bottoms.values()) + pad)
 
 
 class _Path:
@@ -81,6 +100,24 @@ class _TextObject:
 
     def textOut(self, s):
         self.chunks.append(s)
+
+
+def ops_bottom(ops: list[tuple]) -> float | None:
+    """The lowest y of a page's operations (text from its baseline, a little under it for the descenders)."""
+    ys: list[float] = []
+    for o in ops:
+        kind = o[0]
+        if kind == "line":
+            ys += [o[2], o[4]]
+        elif kind in ("rect", "link"):
+            ys.append(o[2])
+        elif kind == "circle":
+            ys.append(o[2] - o[3])
+        elif kind == "path":
+            ys += [g[i] for g in o[1] for i in range(2, len(g), 2)]
+        elif kind == "text":
+            ys.append(o[2] - 0.3 * o[5])
+    return min(ys) if ys else None
 
 
 def moved(o: tuple, k: float = 1.0, dx: float = 0.0) -> tuple:

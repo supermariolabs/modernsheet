@@ -52,6 +52,9 @@ def main(argv=None):
                     help="the theme's font: realbook hand (default) or brush; clean sans (default), engraved or legible")
     ap.add_argument("--chords", choices=["auto", "show", "hide"], default="auto",
                     help="lyrics view: hide the chords (the words alone, for singers); auto: what the song says ({chords})")
+    ap.add_argument("--voicings", choices=["auto", "hide", "show", "all"], default="auto",
+                    help="piano voicings on the sheet: show the written ones ($left/$right), all (each chord the first "
+                         "time it comes); auto: what the song says ({voicings}, hidden by default)")
     ap.add_argument("--page-fit", choices=PAGE_FITS, default="none",
                     help="(before 0.68.1, still read) one: shrink everything so that the whole song is on one page; two: "
                          "the same as --columns 2 --orientation landscape")
@@ -83,7 +86,7 @@ def main(argv=None):
             render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
                        staff_size=args.staff_size, chord_size=args.chord_size, lyric_size=args.lyric_size,
                        note_size=args.note_size, page_fit=args.page_fit, view=args.view, columns=args.columns,
-                       orientation=args.orientation, chords=args.chords, font=args.font,
+                       orientation=args.orientation, chords=args.chords, font=args.font, voicings=args.voicings,
                        paper=args.paper, theme=args.theme, chord_symbols=args.chord_symbols,
                        note_names=args.note_names, label_colors=args.label_colors)
             print(f"{src} -> {out}")

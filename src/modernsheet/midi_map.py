@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import re
 
-# the actions of the note editor's palette, in its groups and their order, except the piano keys:
-# ids used in the mappings
+# the actions of the palettes of the visual editor, notes and chords, in their groups and order, except the piano
+# keys: ids used in the mappings. ONE mapping for both palettes (SPEC §2.12c): an action both have (Edit, ↑ ↓, the
+# placeholder `_`) works on either, by the same event; the others only in their own mode. MODES: the groups'
 GROUPS: list[tuple[str, list[str]]] = [
     ("piano", ["up", "down", "oct_up", "oct_down"]),          # beside the piano keys (those are not mapped)
     ("edit", ["bar_before", "left", "right", "delete", "add_bar", "dup_bar", "repeat_start", "repeat_end", "double_bar",
@@ -19,10 +20,28 @@ GROUPS: list[tuple[str, list[str]]] = [
     ("duration", ["fig1", "fig2", "fig4", "fig8", "fig16", "fig32", "fig64", "dot", "dots2"]),
     ("rest", ["rest", "bar_rest", "space"]),
     ("more", ["chord", "tie", "group", "ungroup"]),   # temporary: its name is still to be chosen
+    ("c_piano", ["enharmonic", "bass"]),
+    ("c_duration", ["beats_auto", "beats_0.5", "beats_1", "beats_1.5", "beats_2", "beats_3", "beats_4"]),
+    ("c_symbols", ["slash", "repeat_chord", "stop"]),
+    ("c_marks", ["optional", "push", "tie_mark", "fermata", "diamond"]),
 ]
 ACTIONS = [a for _, ids in GROUPS for a in ids]
-# what a mapping still does while the visual editor is on the chords (SPEC §2.12c): move through the section's bars
-# (back to the notes too) and undo; notes played are not written there
+BOTH = {"up", "down", "space", "bar_before", "left", "right", "delete", "add_bar", "dup_bar", "repeat_start",
+        "repeat_end", "double_bar", "undo", "redo"}       # the actions of both palettes
+CHORDS_ONLY = {a for g, ids in GROUPS if g.startswith("c_") for a in ids}
+
+
+def mode(action: str) -> str:
+    """Where an action works: "both", "notes" or "chords"."""
+    return "chords" if action in CHORDS_ONLY else "both" if action in BOTH else "notes"
+
+
+def sections() -> list[tuple[str, list[tuple[str, list[str]]]]]:
+    """The mapping window's sections, in common, notes only, chords only: each its groups (in GROUPS' order) with
+    their actions of that mode."""
+    return [(m, [(g, [a for a in ids if mode(a) == m]) for g, ids in GROUPS if any(mode(a) == m for a in ids)])
+            for m in ("both", "notes", "chords")]
+# what a mapping still does on the chords when the chord palette has no such button (SPEC §2.12c)
 ON_CHORDS = ("left", "right", "undo", "redo")
 
 KEY_RE = re.compile(r"(note|pc) (\d{1,3}) ch(\d{1,2})|(cc) (\d{1,3})=(\d{1,3}) ch(\d{1,2})")

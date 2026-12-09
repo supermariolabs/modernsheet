@@ -183,6 +183,7 @@ In `section_colors` a key can be a section's **label** (`Chorus`), its **kind** 
 | `[C] [/] [/] [/]` | **slashes**: a beat each, as a chord (in format v1 this was `[C,,,]`) |
 | `[C fermata]` | **fermata** |
 | `[C diamond]` or `[C <>]` | **diamond**: held chord, let ring |
+| `[C7 $left=3,7 $right=9,b5]` | **piano voicing**: the degrees of each hand, [below](#piano-voicings) |
 | `[A "1st"]` | **annotation** above the chord, highlighted in yellow; `[% "repeat"]` on a repeated bar, `["---"]` an annotation on its own (also in sung lyrics) |
 
 They combine with each other and with the duration, in this order: push, name (optionally in parentheses), `:duration`, `~` and commas, then the words: `[<(G7):2~ fermata]`. They are notation only: they do not move the chord in time.
@@ -191,6 +192,25 @@ They combine with each other and with the duration, in this order: push, name (o
 | [C,,,] | [<F~] [F] | [(G7)] [A "1st"] | [C diamond] [/] |
 | [Dm7:3] [G7:1 fermata] | [C] | [% "repeat"] | [C] |
 ```
+
+### Piano voicings
+
+`[C7 $left=3,7 $right=9,b5]` says which **degrees of the chord** each hand plays, separated by commas: here the left
+hand the third and the seventh, the right hand the ninth and the flat fifth. In the app's preview, with the mouse on
+the chord (or tapping it, on iPad and phones), a small keyboard shows over it with the left hand's keys in **orange**
+and the right hand's in **green**. On the sheet (and in the PDF) the keyboards are there with `{voicings: show}` (those
+of the written voicings) or `{voicings: all}` (every chord, the first time it comes), also from *Appearance › Chords
+and notes › Voicings*: they sit in a lane over the row; with `{voicings: hide}`, the default, they are not. A chord **without a voicing** shows its own notes from
+the root, right hand only (C7: C E G B♭).
+
+- A degree written plainly is **the chord's**: the 7 of C7 is B♭, that of Cmaj7 is B, the 3 of Cm is E♭, the 9 of
+  C7b9 is D♭; a degree the chord does not say is the major scale's. `b` and `#` alter it: `b5`, `#11`, `b13`.
+- Each hand **goes up** in the order written: the left starts in the octave below middle C, the right above the
+  left's last note. So `$left=7,3` puts the seventh under the third.
+- The keyboard has the whole octaves, C to B, that are needed; a dot marks middle C.
+- A tap shows the keyboard, another tap on the same chord hides it. In full screen by page a tap turns the page, so
+  there the keyboard shows with the mouse only.
+- The voicing follows a transposition, as it holds degrees, not notes.
 
 ## Bar lines, repeats and endings
 

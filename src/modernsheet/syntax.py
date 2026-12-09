@@ -191,6 +191,7 @@ _PLAIN = [
     ("note_names", "note_names: ‹italian›}"),
     ("orientation", "orientation: ‹landscape›}"),
     ("chords", "chords: ‹hide›}"),
+    ("voicings", "voicings: ‹show›}"),
     ("font", "font: ‹brush›}"),
     ("row_spacing", "row_spacing: ‹wide›}"),
     ("staff_size", "staff_size: ‹120%›}"),

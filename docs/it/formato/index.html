@@ -46,6 +46,7 @@
 <li><a href="#accordi-e-durate">Accordi e durate</a><ul>
 <li><a href="#battute">Battute</a></li>
 <li><a href="#segni-dentro-laccordo">Segni dentro l'accordo</a></li>
+<li><a href="#voicing-per-pianoforte">Voicing per pianoforte</a></li>
 </ul>
 </li>
 <li><a href="#stanghette-ritornelli-e-volte">Stanghette, ritornelli e volte</a></li>
@@ -715,6 +716,10 @@
 <td><strong>rombo</strong>: accordo tenuto, lasciar suonare</td>
 </tr>
 <tr>
+<td><code>[C7 $left=3,7 $right=9,b5]</code></td>
+<td><strong>voicing</strong> per pianoforte: i gradi di ciascuna mano, <a href="#voicing-per-pianoforte">qui sotto</a></td>
+</tr>
+<tr>
 <td><code>[A "1°"]</code></td>
 <td><strong>annotazione</strong> sopra l'accordo, evidenziata in giallo; <code>[% "ripeti"]</code> su una battuta ripetuta, <code>["---"]</code> un'annotazione da sola (anche nel testo cantato)</td>
 </tr>
@@ -802,6 +807,24 @@
 <line x1="161.25" y1="186.00" x2="161.25" y2="208.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
 <line x1="164.65" y1="186.00" x2="164.65" y2="208.40" stroke="#6b6b6b" stroke-width="3.20" stroke-linecap="butt"/>
 </svg></figure></div>
+<h3 id="voicing-per-pianoforte">Voicing per pianoforte<a class="headerlink" href="#voicing-per-pianoforte">#</a></h3>
+<p><code>[C7 $left=3,7 $right=9,b5]</code> dice quali <strong>gradi dell'accordo</strong> suona ogni mano, separati da virgole: qui la sinistra
+la terza e la settima, la destra la nona e la quinta bemolle. Nell'anteprima dell'app, passando con il mouse
+sull'accordo (o toccandolo, su iPad e telefoni), compare sopra una piccola tastiera con i tasti della mano sinistra in
+<strong>arancione</strong> e quelli della destra in <strong>verde</strong>. Sul foglio (e nel PDF) le tastiere ci sono con <code>{voicings: show}</code>
+(quelle dei voicing scritti) o <code>{voicings: all}</code> (ogni accordo, la prima volta che compare), anche da <em>Aspetto ›
+Accordi e note › Voicing</em>: stanno in una fascia sopra la riga; con <code>{voicings: hide}</code>, il predefinito, no. Un accordo <strong>senza voicing</strong> mostra le sue note
+dalla tonica, con la sola mano destra (C7: C E G B♭).</p>
+<ul>
+<li>Un grado scritto senza alterazioni è quello <strong>dell'accordo</strong>: il 7 di C7 è B♭, quello di Cmaj7 è B, il 3 di Cm è E♭,
+  il 9 di C7b9 è D♭; un grado che l'accordo non dice è quello della scala maggiore. <code>b</code> e <code>#</code> lo alterano: <code>b5</code>, <code>#11</code>, <code>b13</code>.</li>
+<li>Ogni mano <strong>sale</strong> nell'ordine scritto: la sinistra parte dall'ottava sotto il Do centrale, la destra sopra l'ultima
+  nota della sinistra. Quindi <code>$left=7,3</code> mette la settima sotto la terza.</li>
+<li>La tastiera ha le ottave intere, da Do a Si, che servono; un puntino segna il Do centrale.</li>
+<li>Un tocco mostra la tastiera, un altro tocco sullo stesso accordo la nasconde. A schermo intero per pagine il tocco
+  gira pagina, quindi lì la tastiera compare solo con il mouse.</li>
+<li>Il voicing segue la trasposizione, perché sono gradi e non note.</li>
+</ul>
 <h2 id="stanghette-ritornelli-e-volte">Stanghette, ritornelli e volte<a class="headerlink" href="#stanghette-ritornelli-e-volte">#</a></h2>
 <table>
 <thead>

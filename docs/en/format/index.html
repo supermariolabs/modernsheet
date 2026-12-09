@@ -46,6 +46,7 @@
 <li><a href="#chords-and-durations">Chords and durations</a><ul>
 <li><a href="#bars">Bars</a></li>
 <li><a href="#marks-inside-the-chord">Marks inside the chord</a></li>
+<li><a href="#piano-voicings">Piano voicings</a></li>
 </ul>
 </li>
 <li><a href="#bar-lines-repeats-and-endings">Bar lines, repeats and endings</a></li>
@@ -715,6 +716,10 @@
 <td><strong>diamond</strong>: held chord, let ring</td>
 </tr>
 <tr>
+<td><code>[C7 $left=3,7 $right=9,b5]</code></td>
+<td><strong>piano voicing</strong>: the degrees of each hand, <a href="#piano-voicings">below</a></td>
+</tr>
+<tr>
 <td><code>[A "1st"]</code></td>
 <td><strong>annotation</strong> above the chord, highlighted in yellow; <code>[% "repeat"]</code> on a repeated bar, <code>["---"]</code> an annotation on its own (also in sung lyrics)</td>
 </tr>
@@ -801,6 +806,24 @@
 <line x1="161.25" y1="186.00" x2="161.25" y2="208.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
 <line x1="164.65" y1="186.00" x2="164.65" y2="208.40" stroke="#6b6b6b" stroke-width="3.20" stroke-linecap="butt"/>
 </svg></figure></div>
+<h3 id="piano-voicings">Piano voicings<a class="headerlink" href="#piano-voicings">#</a></h3>
+<p><code>[C7 $left=3,7 $right=9,b5]</code> says which <strong>degrees of the chord</strong> each hand plays, separated by commas: here the left
+hand the third and the seventh, the right hand the ninth and the flat fifth. In the app's preview, with the mouse on
+the chord (or tapping it, on iPad and phones), a small keyboard shows over it with the left hand's keys in <strong>orange</strong>
+and the right hand's in <strong>green</strong>. On the sheet (and in the PDF) the keyboards are there with <code>{voicings: show}</code> (those
+of the written voicings) or <code>{voicings: all}</code> (every chord, the first time it comes), also from <em>Appearance › Chords
+and notes › Voicings</em>: they sit in a lane over the row; with <code>{voicings: hide}</code>, the default, they are not. A chord <strong>without a voicing</strong> shows its own notes from
+the root, right hand only (C7: C E G B♭).</p>
+<ul>
+<li>A degree written plainly is <strong>the chord's</strong>: the 7 of C7 is B♭, that of Cmaj7 is B, the 3 of Cm is E♭, the 9 of
+  C7b9 is D♭; a degree the chord does not say is the major scale's. <code>b</code> and <code>#</code> alter it: <code>b5</code>, <code>#11</code>, <code>b13</code>.</li>
+<li>Each hand <strong>goes up</strong> in the order written: the left starts in the octave below middle C, the right above the
+  left's last note. So <code>$left=7,3</code> puts the seventh under the third.</li>
+<li>The keyboard has the whole octaves, C to B, that are needed; a dot marks middle C.</li>
+<li>A tap shows the keyboard, another tap on the same chord hides it. In full screen by page a tap turns the page, so
+  there the keyboard shows with the mouse only.</li>
+<li>The voicing follows a transposition, as it holds degrees, not notes.</li>
+</ul>
 <h2 id="bar-lines-repeats-and-endings">Bar lines, repeats and endings<a class="headerlink" href="#bar-lines-repeats-and-endings">#</a></h2>
 <table>
 <thead>

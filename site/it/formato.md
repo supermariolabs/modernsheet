@@ -183,6 +183,7 @@ In `section_colors` la chiave può essere l'**etichetta** di una sezione (`Ritor
 | `[C] [/] [/] [/]` | **barre**: un movimento ciascuna, come un accordo (nel formato v1 si scriveva `[C,,,]`) |
 | `[C fermata]` | **corona** |
 | `[C diamond]` o `[C <>]` | **rombo**: accordo tenuto, lasciar suonare |
+| `[C7 $left=3,7 $right=9,b5]` | **voicing** per pianoforte: i gradi di ciascuna mano, [qui sotto](#voicing-per-pianoforte) |
 | `[A "1°"]` | **annotazione** sopra l'accordo, evidenziata in giallo; `[% "ripeti"]` su una battuta ripetuta, `["---"]` un'annotazione da sola (anche nel testo cantato) |
 
 Si combinano tra loro e con la durata, in quest'ordine: anticipo, nome (eventualmente tra parentesi), `:durata`, `~` e virgole, poi le parole: `[<(G7):2~ fermata]`. Sono solo notazione: non spostano l'accordo nel tempo.
@@ -191,6 +192,25 @@ Si combinano tra loro e con la durata, in quest'ordine: anticipo, nome (eventual
 | [C,,,] | [<F~] [F] | [(G7)] [A "1°"] | [C diamond] [/] |
 | [Dm7:3] [G7:1 fermata] | [C] | [% "ripeti"] | [C] |
 ```
+
+### Voicing per pianoforte
+
+`[C7 $left=3,7 $right=9,b5]` dice quali **gradi dell'accordo** suona ogni mano, separati da virgole: qui la sinistra
+la terza e la settima, la destra la nona e la quinta bemolle. Nell'anteprima dell'app, passando con il mouse
+sull'accordo (o toccandolo, su iPad e telefoni), compare sopra una piccola tastiera con i tasti della mano sinistra in
+**arancione** e quelli della destra in **verde**. Sul foglio (e nel PDF) le tastiere ci sono con `{voicings: show}`
+(quelle dei voicing scritti) o `{voicings: all}` (ogni accordo, la prima volta che compare), anche da *Aspetto ›
+Accordi e note › Voicing*: stanno in una fascia sopra la riga; con `{voicings: hide}`, il predefinito, no. Un accordo **senza voicing** mostra le sue note
+dalla tonica, con la sola mano destra (C7: C E G B♭).
+
+- Un grado scritto senza alterazioni è quello **dell'accordo**: il 7 di C7 è B♭, quello di Cmaj7 è B, il 3 di Cm è E♭,
+  il 9 di C7b9 è D♭; un grado che l'accordo non dice è quello della scala maggiore. `b` e `#` lo alterano: `b5`, `#11`, `b13`.
+- Ogni mano **sale** nell'ordine scritto: la sinistra parte dall'ottava sotto il Do centrale, la destra sopra l'ultima
+  nota della sinistra. Quindi `$left=7,3` mette la settima sotto la terza.
+- La tastiera ha le ottave intere, da Do a Si, che servono; un puntino segna il Do centrale.
+- Un tocco mostra la tastiera, un altro tocco sullo stesso accordo la nasconde. A schermo intero per pagine il tocco
+  gira pagina, quindi lì la tastiera compare solo con il mouse.
+- Il voicing segue la trasposizione, perché sono gradi e non note.
 
 ## Stanghette, ritornelli e volte
 

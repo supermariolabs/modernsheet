@@ -21,7 +21,7 @@ from modernsheet.i18n import tr
 from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
 from note_editor import (EDIT_W, GLYPHS, GROUP_GAP, OCT_W, PAGE_ROWS, PIANO_W, RIGHT_W, SCALE, Live, Pager,
-                         edit_tools, editor_actions, music_glyph, fields_slot, paged_layout, palette_grid, piano_column, piano_stack,
+                         MAPPED, edit_tools, editor_actions, event_text, music_glyph, fields_slot, paged_layout, palette_grid, piano_column, piano_stack,
                          TOOL_BORDER, TOOL_H, palette_layout, show_clear, text_field, tool, tool_group)
 
 QUAL_W = 170                     # the Quality group (its menu, 150)
@@ -158,6 +158,10 @@ class ChordDialog:
         self.dur_buttons: dict[str | None, ft.Control] = {}
         self.mark_buttons: dict[str, ft.Control] = {}
         self.piano_buttons: dict[int, ft.Control] = {}      # the Keyboard's keys, by pitch class
+        # the palette's buttons a MIDI mapping can press (midi_map.ACTIONS: the mapping is the note editor's, one for
+        # both palettes), and their tooltips without the mapped event
+        self.action_buttons: dict[str, ft.Control] = {}
+        self.base_tips: dict[str, str] = {}
         self.bass = False                         # the Bass switch: roots, ♯ ♭ and ⌫ act on the chord's bass
         self.bass_button: ft.Control | None = None
 
@@ -242,6 +246,28 @@ class ChordDialog:
             btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if v else ft.Colors.SURFACE
         self.show_bass()
         self.show_quality(c.name if c else "")
+        self.mark_mapped()
+
+    def midi_action(self, action: str) -> bool:
+        """A mapped MIDI event (SPEC §2.12c) on the chords: it presses the palette's button of that action, which acts
+        on the chosen chord of a row or on the chord over a note as a tap would. False if there is no such button, or
+        it is off there."""
+        b = self.action_buttons.get(action)
+        if b is None or b.disabled or b.on_click is None:
+            return False
+        b.on_click(None)
+        return True
+
+    def mark_mapped(self):
+        """The buttons the visual editor's chosen MIDI mapping presses: an orange border and the event in the tooltip,
+        as in the note palette."""
+        notes = getattr(self.host, "notes", None)
+        mapping = (notes.mappings.get(notes.mapping) or {}) if notes is not None else {}
+        for action, c in self.action_buttons.items():
+            key = mapping.get(action)
+            what = " · ".join(x for x in event_text(key) if x) if key else ""
+            c.tooltip = self.base_tips[action] + (f"\nMIDI: {what}" if key else "")
+            c.border = ft.Border.all(2, MAPPED) if key else ft.Border.all(1, TOOL_BORDER)
 
     def show_quality(self, name: str):
         """The quality button shows the chosen chord's quality: its menu name, or as written (grey) when it is not in
@@ -543,6 +569,13 @@ class ChordDialog:
             "repeat_end": act(ed.repeat_end, nact("repeat_end")),
             "double_bar": act(ed.double_bar, nact("double_bar"))})
         edit_buttons["delete"].tooltip = tr("ced.k_delete")
+        # what a MIDI mapping can press here (the actions' names as in the note palette where they are the same)
+        mapped = {**edit_buttons, "up": steps[0], "down": steps[1], "enharmonic": enh, "bass": bass,
+                  **{"beats_auto" if d is None else f"beats_{d}": b for d, b in self.dur_buttons.items()},
+                  **dict(zip(["space", "slash", "repeat_chord", "stop"][-len(symbols):], symbols)),
+                  **{"tie_mark" if m == "tie" else m: b for m, b in self.mark_buttons.items() if m != "strokes"}}
+        self.action_buttons = mapped
+        self.base_tips = {a: b.tooltip for a, b in mapped.items()}
         edit = tool_group(tr("ned.g_edit"), list(edit_buttons.values()))
         duration = tool_group(tr("ced.g_duration"), durs)
         quality = tool_group(tr("ced.g_quality"), quals)

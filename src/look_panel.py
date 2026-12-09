@@ -21,10 +21,10 @@ from modernsheet.settings import SIZE_KEYS, SIZE_RANGE
 TABS = ("page", "chords", "sizes")
 # the options of each tab; each one is a directive of the song's header with the same name
 TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "orientation"),
-            "chords": ("chords", "chord_symbols", "note_names", "label_colors", "notation"),
+            "chords": ("chords", "chord_symbols", "note_names", "label_colors", "notation", "voicings"),
             "sizes": (*SIZE_KEYS, "row_spacing")}
 LOOK_KEYS = tuple(k for keys in TAB_KEYS.values() for k in keys)
-DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show"}     # not preferences: what a song is without them
+DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show", "voicings": "hide"}     # not preferences: what a song is without them
 ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
 SIZE_STEP = 10
 EDGE_COLOR = ft.Colors.OUTLINE_VARIANT
@@ -137,8 +137,12 @@ class LookPanel:
         self.hide_seg = choice([("show", tr("ed.chords.show"), None), ("hide", tr("ed.chords.hide"), tr("ed.chords_tip"))],
                                opt("chords"))
         self.hide_row = option(tr("ed.look.chords"), self.hide_seg)
+        # piano voicings on the sheet (SPEC §2.4c): none, the written ones, every chord the first time
+        self.voicings_seg = choice([(v, tr(f"ed.voicings.{v}"), tr(f"ed.voicings_tip.{v}")) for v in ("hide", "show", "all")],
+                                   opt("voicings"))
         chords = [self.hide_row, option(tr("ed.look.symbols"), self.jazz_seg), option(tr("ed.look.names"), self.names_seg),
-                  option(tr("ed.look.sections"), self.colors_seg), self.notation_row]
+                  option(tr("ed.look.sections"), self.colors_seg), self.notation_row,
+                  option(tr("ed.look.voicings"), self.voicings_seg)]
 
         # sizes (− 100 % +): a trial on this view, over the song's own sizes and the preferences; "Save in the song"
         # writes them into its header
@@ -289,7 +293,8 @@ class LookPanel:
         """Every control as the sheet is shown, the tabs and the footer as the trial is."""
         segs = {"view": self.view_seg, "theme": self.theme_seg, "bar_width": self.width_seg, "columns": self.columns_seg,
                 "orientation": self.orient_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
-                "label_colors": self.colors_seg, "notation": self.notation_seg, "chords": self.hide_seg}
+                "label_colors": self.colors_seg, "notation": self.notation_seg, "chords": self.hide_seg,
+                "voicings": self.voicings_seg}
         theme = str(self.look_value("theme"))
         if [s.value for s in self.font_seg.segments] != list(fonts.THEME_FONTS[theme]):
             self.font_seg.segments = choice(font_options(theme), None).segments
