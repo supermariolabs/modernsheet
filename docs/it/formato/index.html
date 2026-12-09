@@ -1001,28 +1001,14 @@
 <td><code>{bars_per_line}</code> (senza valore)</td>
 <td>torna al valore delle impostazioni (4)</td>
 </tr>
-<tr>
-<td><code>{br}</code> in una riga di battute</td>
-<td>la battuta in cui compare comincia una nuova riga</td>
-</tr>
-<tr>
-<td><code>{br}</code> fra due sezioni senza battute (o <code>{ref: … $short}</code>)</td>
-<td>il box che segue comincia una nuova riga, invece di stare accanto al precedente</td>
-</tr>
-<tr>
-<td><code>{bar_width: uniform}</code></td>
-<td><strong>Griglia</strong>: battute tutte larghe uguali e allineate in colonna anche fra sezioni diverse; una battuta affollata occupa due posti invece di rimpicciolire le sigle</td>
-</tr>
-<tr>
-<td><code>{bar_width: fit}</code></td>
-<td><strong>Riempi</strong>: ogni battuta larga quanto le serve (in proporzione ai movimenti); si va a capo solo quando le battute non ci stanno</td>
-</tr>
-<tr>
-<td><code>{row_spacing: wide}</code></td>
-<td>più spazio fra le righe (<code>compact</code>, <code>normal</code>, <code>wide</code>, <code>extra</code>, o <code>50%</code>–<code>300%</code>)</td>
-</tr>
 </tbody>
 </table>
+<p>Se chiedi più battute di quante ne stanno nella pagina (per esempio 16 su un foglio verticale), Modern Sheet usa il numero più alto che ci sta, uguale in tutte le righe, e te lo dice con un avviso. In orizzontale o su due colonne ne stanno di più.
+| <code>{br}</code> in una riga di battute | la battuta in cui compare comincia una nuova riga |
+| <code>{br}</code> fra due sezioni senza battute (o <code>{ref: … $short}</code>) | il box che segue comincia una nuova riga, invece di stare accanto al precedente |
+| <code>{bar_width: uniform}</code> | <strong>Griglia</strong>: battute tutte larghe uguali e allineate in colonna anche fra sezioni diverse; una battuta affollata occupa due posti invece di rimpicciolire le sigle |
+| <code>{bar_width: fit}</code> | <strong>Riempi</strong>: ogni battuta larga quanto le serve (in proporzione ai movimenti); si va a capo solo quando le battute non ci stanno |
+| <code>{row_spacing: wide}</code> | più spazio fra le righe (<code>compact</code>, <code>normal</code>, <code>wide</code>, <code>extra</code>, o <code>50%</code>–<code>300%</code>) |</p>
 <p><code>bar_width</code> e <code>bars_per_line</code> nell'intestazione valgono per il brano, fra due sezioni da lì in avanti, dentro una sezione solo per quella; nell'app le impostazioni e la barra sopra lo spartito danno il valore predefinito.</p>
 <h2 id="segni-di-navigazione">Segni di navigazione<a class="headerlink" href="#segni-di-navigazione">#</a></h2>
 <table>

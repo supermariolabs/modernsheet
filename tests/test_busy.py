@@ -70,3 +70,20 @@ def test_only_actions_arm_the_veil(veil):
     assert busy.veil_for(control(on_scroll=print), "scroll") is None
     assert busy.veil_for(ft.TextField(on_change=print), "change") is None       # typing
     assert busy.BaseControl._trigger_event is busy._trigger_event                # the hook into Flet is in place
+
+
+def test_overlays_clear_of_system_bars():
+    """The full screen's bar and the report button keep clear of the system's bars (page.media.padding); on a narrow
+    screen the bar takes the whole width, so that it wraps instead of going off on the left (SPEC §8.2)."""
+    import main
+    page = NS(width=412, window=NS(width=412),
+              media=NS(padding=ft.Padding(left=0, top=40, right=0, bottom=48)))
+    fake = NS(page=page, fullscreen=False, exit_fullscreen_btn=NS(left=None, top=None, right=None),
+              report_btn=NS(right=None, bottom=None))
+    fake.system_insets = lambda: main.App.system_insets(fake)
+    main.App.place_overlays(fake)
+    assert (fake.exit_fullscreen_btn.left, fake.exit_fullscreen_btn.top, fake.exit_fullscreen_btn.right) == (16, 52, 16)
+    assert (fake.report_btn.right, fake.report_btn.bottom) == (20, 64)
+    page.width, page.media = 1512, NS(padding=None)                 # desktop: no bars, a wide screen
+    main.App.place_overlays(fake)
+    assert fake.exit_fullscreen_btn.left is None and fake.exit_fullscreen_btn.top == 12 and fake.report_btn.bottom == 16

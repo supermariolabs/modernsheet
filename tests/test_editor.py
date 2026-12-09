@@ -1019,8 +1019,8 @@ def test_appearance_every_option_is_a_trial_saved_in_one_go():
     for seg, value in ((p.theme_seg, "realbook"), (p.jazz_seg, "jazz"), (p.columns_seg, "2"), (p.view_seg, "lead"),
                        (p.orient_seg, "landscape"), (p.notation_seg, "tab"), (p.colors_seg, "by_type"), (p.names_seg, "italian"),
                        (p.width_seg, "fit")):
-        seg.on_change(NS(control=NS(selected=[value])))
-    p.hide_seg.on_change(NS(control=NS(selected=["hide"])))
+        seg.pick(value)
+    p.hide_seg.pick("hide")
     assert p.trial.pop("chords") == "hide" and p.header_values() and DEFAULT_SHOW(p)
     p.step_look("chord_size", -10)
     p.step_look("row_spacing", 30)
@@ -1035,7 +1035,7 @@ def test_appearance_every_option_is_a_trial_saved_in_one_go():
                                  "orientation": "landscape", "notation": "tab", "label_colors": "by_type",
                                  "note_names": "italian", "bar_width": "fit", "chord_size": "110%", "row_spacing": "wide"}
     assert p.trial_meta()["row_spacing"] == "130%"
-    p.jazz_seg.on_change(NS(control=NS(selected=["text"])))                    # the song's own again
+    p.jazz_seg.pick("text")                    # the song's own again
     assert "chord_symbols" not in p.trial
     p.drop_look()
     assert p.trial == {} and p.look_save.disabled and not any(t.content.value.endswith(" •") for t in p.look_tabs.values())
@@ -1098,9 +1098,9 @@ def test_appearance_fonts_follow_the_style():
     from types import SimpleNamespace as NS
     p = _panel()
     assert [s.value for s in p.font_seg.segments] == ["hand", "brush"] and p.look_value("font") == "hand"
-    p.font_seg.on_change(NS(control=NS(selected=["brush"])))
+    p.font_seg.pick("brush")
     assert p.trial == {"font": "brush"} and p.header_values() == {"font": "brush"}
-    p.theme_seg.on_change(NS(control=NS(selected=["clean"])))
+    p.theme_seg.pick("clean")
     assert "font" not in p.trial and [s.value for s in p.font_seg.segments] == ["sans", "engraved", "legible"]
     assert p.look_value("font") == "sans"
     p.set_look("font", "engraved")

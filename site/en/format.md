@@ -232,6 +232,8 @@ Line breaks in the file **do not** decide the rows of the sheet: bars per row do
 | `{bars_per_line: 6}` inside a section | 6 bars per row in that section |
 | `{bars_per_line: 6}` between two sections | 6 bars per row from there on (the same for `{bar_width}` and `{notation}`) |
 | `{bars_per_line}` (no value) | back to the settings' value (4) |
+
+If you ask for more bars than fit the page (16 on an upright sheet, say), Modern Sheet uses the highest number that fits, the same in every row, and tells you with a warning. Landscape or two columns fit more.
 | `{br}` in a row of bars | the bar it is in starts a new row |
 | `{br}` between two sections without bars (or `{ref: … $short}`) | the next box starts a new line, instead of standing beside the previous one |
 | `{bar_width: uniform}` | **Grid**: all bars equally wide and aligned in columns, even across sections; a crowded bar takes two places instead of shrinking the chords |

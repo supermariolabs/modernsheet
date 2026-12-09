@@ -12,6 +12,19 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.72.4 — 9 dicembre 2026 {#v0.72.4}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.72.4) · app per macOS, Windows, Linux e Android
+
+- **Pannello Aspetto più compatto**: ogni opzione è un riquadro con i pulsanti come la palette dell'editor visuale, e i
+  riquadri si affiancano: su un tablet in orizzontale ogni scheda sta in una riga.
+- **Battute per riga oltre la pagina**: se chiedi più battute di quante ne stanno (per esempio 16 su un foglio verticale),
+  Modern Sheet usa il numero più alto che ci sta, uguale in tutte le righe, con un avviso; prima le righe venivano
+  irregolari e le colonne disallineate ([formato](/it/formato/#impaginazione)).
+- **Schermo intero su telefoni e tablet**: la barra in alto e il pulsante delle segnalazioni stanno dentro le barre di
+  sistema invece di finirci sotto, e su uno schermo stretto la barra va a capo. Il pulsante per uscire è ora solo
+  un'icona, così la barra occupa meno spazio.
+
 ## 0.72.0 — 7 dicembre 2026 {#v0.72.0}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.72.0) · app per macOS, Windows, Linux e Android

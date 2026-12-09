@@ -12,6 +12,18 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.72.4 — December 9, 2026 {#v0.72.4}
+
+[GitHub release]({{repo}}/releases/tag/v0.72.4) · apps for macOS, Windows, Linux and Android
+
+- **A more compact Appearance panel**: every option is a box with buttons like the visual editor's palette, and the boxes
+  sit side by side: on a tablet in landscape each tab fits one row.
+- **Bars per line beyond the page**: if you ask for more bars than fit (16 on an upright sheet, say), Modern Sheet uses
+  the highest number that fits, the same in every row, with a warning; before, rows came out uneven and the columns out
+  of line ([format](/en/format/#layout)).
+- **Full screen on phones and tablets**: the top bar and the report button stay inside the system bars instead of under
+  them, and on a narrow screen the bar wraps. The button to leave is now an icon alone, so the bar takes less room.
+
 ## 0.72.0 — December 7, 2026 {#v0.72.0}
 
 [GitHub release]({{repo}}/releases/tag/v0.72.0) · apps for macOS, Windows, Linux and Android

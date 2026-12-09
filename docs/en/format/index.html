@@ -1000,28 +1000,14 @@
 <td><code>{bars_per_line}</code> (no value)</td>
 <td>back to the settings' value (4)</td>
 </tr>
-<tr>
-<td><code>{br}</code> in a row of bars</td>
-<td>the bar it is in starts a new row</td>
-</tr>
-<tr>
-<td><code>{br}</code> between two sections without bars (or <code>{ref: … $short}</code>)</td>
-<td>the next box starts a new line, instead of standing beside the previous one</td>
-</tr>
-<tr>
-<td><code>{bar_width: uniform}</code></td>
-<td><strong>Grid</strong>: all bars equally wide and aligned in columns, even across sections; a crowded bar takes two places instead of shrinking the chords</td>
-</tr>
-<tr>
-<td><code>{bar_width: fit}</code></td>
-<td><strong>Fit</strong>: each bar as wide as it needs (in proportion to its beats); a row wraps only when the bars do not fit</td>
-</tr>
-<tr>
-<td><code>{row_spacing: wide}</code></td>
-<td>more space between rows (<code>compact</code>, <code>normal</code>, <code>wide</code>, <code>extra</code>, or <code>50%</code>–<code>300%</code>)</td>
-</tr>
 </tbody>
 </table>
+<p>If you ask for more bars than fit the page (16 on an upright sheet, say), Modern Sheet uses the highest number that fits, the same in every row, and tells you with a warning. Landscape or two columns fit more.
+| <code>{br}</code> in a row of bars | the bar it is in starts a new row |
+| <code>{br}</code> between two sections without bars (or <code>{ref: … $short}</code>) | the next box starts a new line, instead of standing beside the previous one |
+| <code>{bar_width: uniform}</code> | <strong>Grid</strong>: all bars equally wide and aligned in columns, even across sections; a crowded bar takes two places instead of shrinking the chords |
+| <code>{bar_width: fit}</code> | <strong>Fit</strong>: each bar as wide as it needs (in proportion to its beats); a row wraps only when the bars do not fit |
+| <code>{row_spacing: wide}</code> | more space between rows (<code>compact</code>, <code>normal</code>, <code>wide</code>, <code>extra</code>, or <code>50%</code>–<code>300%</code>) |</p>
 <p><code>bar_width</code> and <code>bars_per_line</code> in the header apply to the song, between two sections from there on, inside a section to that section only; in the app, the settings and the bar above the sheet give the default.</p>
 <h2 id="navigation-signs">Navigation signs<a class="headerlink" href="#navigation-signs">#</a></h2>
 <table>

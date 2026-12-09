@@ -60,6 +60,7 @@ PAGE_GAP = 18
 MAX_SCALE = 2.2
 
 
+FULL_BAR_WIDTH = 660          # about the full screen bar's width on one line (below it, it wraps)
 FULL_BAR_OPACITY = 0.25         # the full screen's buttons over the music, as the report button
 SINGLE_MARGIN = 8              # free points around the page in single page full screen
 
@@ -418,6 +419,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.build_settings()
         self.build_setlist_screen()
         page.on_resize = self.on_resize
+        page.on_media_change = lambda e: self.place_overlays(update=True)
+        self.place_overlays()
         page.on_keyboard_event = self.on_key
         if page.platform in DESKTOP:
             page.window.prevent_close = True
@@ -1047,7 +1050,33 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                                                   max_lines=2, overflow=ft.TextOverflow.ELLIPSIS),
                 ft.TextButton(tr("lib.examples_ok"), on_click=done)]))
 
+    def system_insets(self) -> tuple[float, float, float, float]:
+        """The room taken by the system's bars and cut-outs (left, top, right, bottom): on a phone the status bar above
+        and the navigation bar below; nothing on desktop."""
+        pad = getattr(getattr(self.page, "media", None), "padding", None)
+        return tuple(float(getattr(pad, side, 0) or 0) for side in ("left", "top", "right", "bottom")) if pad \
+            else (0.0, 0.0, 0.0, 0.0)
+
+    def place_overlays(self, update: bool = False):
+        """The controls drawn over the whole window, out of the SafeArea, kept clear of the system's bars (SPEC §8.2):
+        the full screen's buttons at the top, the report button at the bottom right."""
+        left, top, right, bottom = self.system_insets()
+        # a narrow screen (a phone upright): the bar gets the whole width and wraps, else it would go off on the left;
+        # a wide one keeps it compact at the right, so that the rest of the strip stays the music's
+        width = self.page.width or getattr(self.page.window, "width", None) or 1000
+        narrow = width - left - right < FULL_BAR_WIDTH
+        self.exit_fullscreen_btn.left = 16 + left if narrow else None
+        self.exit_fullscreen_btn.top = 12 + top
+        self.exit_fullscreen_btn.right = 16 + right
+        self.report_btn.right, self.report_btn.bottom = 20 + right, 16 + bottom
+        if update:
+            with contextlib.suppress(RuntimeError, AssertionError):     # not on the screen now
+                self.report_btn.update()
+                if self.fullscreen:
+                    self.exit_fullscreen_btn.update()
+
     def on_resize(self, e=None):
+        self.place_overlays(update=True)
         if self.screen == "setlist":
             self.run(self.preview_song())
         if self.screen == "editor":
@@ -2344,15 +2373,15 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                               controls=[self.editor_panel, self.divider, self.preview_panel])
         # full screen: only the pages, plus an always visible way out (also Esc)
         # semi-transparent over the music, as the report button; the mouse over it makes it whole
+        # placed inside the system bars and cut-outs (place_overlays); on a narrow screen the bar wraps, right-aligned
         self.exit_fullscreen_btn = ft.Container(
             right=16, top=12, opacity=FULL_BAR_OPACITY, animate_opacity=150,
             on_hover=lambda e: self.hover_full_bar(e.data in (True, "true")),
-            content=ft.Row(tight=True, spacing=10, controls=[self.turn_bar, self.view_bar, self.zoom_bar, ft.FilledTonalButton(
-                tr("ed.exit_fullscreen"), icon=ic.icon("minimize", ic.SMALL + 2, ft.Colors.ON_SECONDARY_CONTAINER),
-                tooltip=tr("ed.exit_fullscreen_tip"),
-                on_click=lambda e: self.set_fullscreen(False),
-                style=ft.ButtonStyle(bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50),
-                                     elevation=3))]))
+            content=ft.Row(wrap=True, spacing=10, run_spacing=8, alignment=ft.MainAxisAlignment.END, controls=[self.turn_bar, self.view_bar, self.zoom_bar,
+                # the way out: its icon alone, round as the zoom's pill (the tooltip names it)
+                ft.Container(bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50), border_radius=20, width=40,
+                             height=40, alignment=ft.Alignment.CENTER, content=ic.button(
+                                 "minimize", tr("ed.exit_fullscreen_tip"), lambda e: self.set_fullscreen(False), size=18))]))
 
     def open_song(self, path: Path, edit: bool = False):
         """Open a song in view mode (the sheet alone); `edit` opens the editor too (new songs)."""
@@ -2627,6 +2656,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if self.page.platform in DESKTOP:
             self.page.window.full_screen = on
         if on:
+            self.place_overlays()                  # the screen as it is now (a phone may have been turned)
             self.full_x, self.full_y, self.full_room = 0.0, 0.0, None
             self.full_fit = self.settings.full_fit
             self.zoom, self.zoom_custom = 1.0, False     # every time from the fit chosen (whole page or width)

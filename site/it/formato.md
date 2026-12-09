@@ -232,6 +232,8 @@ Gli a capo del file **non** decidono gli a capo dello spartito: contano le battu
 | `{bars_per_line: 6}` dentro una sezione | 6 battute per riga in quella sezione |
 | `{bars_per_line: 6}` fra due sezioni | 6 battute per riga da lì in avanti (lo stesso per `{bar_width}` e `{notation}`) |
 | `{bars_per_line}` (senza valore) | torna al valore delle impostazioni (4) |
+
+Se chiedi più battute di quante ne stanno nella pagina (per esempio 16 su un foglio verticale), Modern Sheet usa il numero più alto che ci sta, uguale in tutte le righe, e te lo dice con un avviso. In orizzontale o su due colonne ne stanno di più.
 | `{br}` in una riga di battute | la battuta in cui compare comincia una nuova riga |
 | `{br}` fra due sezioni senza battute (o `{ref: … $short}`) | il box che segue comincia una nuova riga, invece di stare accanto al precedente |
 | `{bar_width: uniform}` | **Griglia**: battute tutte larghe uguali e allineate in colonna anche fra sezioni diverse; una battuta affollata occupa due posti invece di rimpicciolire le sigle |

@@ -1446,7 +1446,7 @@ class Layout:
         the margin (bar_widths), while a row ended by {br}, a section end or a later ending keeps
         its natural widths. A 2nd (3rd…) ending always starts a line of its own, right-aligned under
         the 1st (right_rows), and nothing else joins it (SPEC §2.7)."""
-        bpl = sec.bars_per_line or self.bpl_default
+        bpl = self.section_bpl(sec)
         rows, row, used = [], [], 0.0
         fit_avail = self.page_w - 2 * self.st.margin - 60
         late_volta, break_next = False, False
@@ -1462,6 +1462,8 @@ class Layout:
             if row and (b.break_before or full or used + cost > cap + 1e-6 or starts_late or break_next):
                 if self.bar_width == "fit" and not (b.break_before or starts_late or break_next):
                     self.full_rows.add(id(row[0]))   # closed for lack of room: it spans the whole width
+                    if not full:
+                        self.cramped = True          # before its bars per line: fit_cap asks for fewer
                 rows.append(row)
                 row, used = [], 0.0
             break_next = False
@@ -1475,6 +1477,38 @@ class Layout:
         if row:
             rows.append(row)
         return rows, bpl
+
+    def section_bpl(self, sec: Section) -> int:
+        """Bars per line of a section: its own, the song's or the option, but no more than fit the page (bars_cap)."""
+        asked = sec.bars_per_line or self.bpl_default
+        if self.section_mode(sec) == "fit":
+            return min(asked, self.fit_caps.get(id(sec), asked))
+        return min(asked, self.bpl_caps.get("uniform", asked))
+
+    def fit_cap(self, sec: Section) -> int:
+        """Fit mode: the most bars per line, up to the asked number, with which no row of the section has to close
+        early for lack of room (so that every row has the same number of bars); at least 4."""
+        asked = sec.bars_per_line or self.bpl_default
+        mode, self.bar_width = self.bar_width, "fit"
+        k = asked
+        while k > 4:
+            self.fit_caps[id(sec)] = k
+            self.cramped = False
+            self.build_rows(sec)
+            if not self.cramped:
+                break
+            k -= 1
+        self.fit_caps[id(sec)] = k
+        self.full_rows, self.bar_width = set(), mode
+        return k
+
+    def bars_cap(self, sections: list[Section], room: float) -> int:
+        """Uniform mode: how many bars fit a row of `room` points so that every bar that fits a row of 4 still fits one
+        place (SPEC §2.10): asking for more would make most bars take two places, and the rows uneven. Bars crowded
+        even 4 to a row are left out (they span more places anyway). At least 4."""
+        needs = [self.bar_need(b) for s in sections for b in s.bars]
+        normal = [n for n in needs if n <= room / 4 + 1e-6]
+        return max(4, int(room // max(normal))) if normal else 4
 
     def section_notation(self, sec: Section) -> str:
         """staff / both / tab for a section: the viewer's forced choice, else the section's own
@@ -1519,10 +1553,19 @@ class Layout:
         self.full_rows: set[int] = set()        # fit rows that wrapped because the next bar did not fit
         # the grid (uniform bar width, aligned columns) is shared by all the uniform sections
         uniform = [s for s in self.song.sections if self.section_mode(s) == "uniform"]
-        self.max_bars = max([s.bars_per_line or self.bpl_default for s in uniform] or [4])
+        asked = max([s.bars_per_line or self.bpl_default for s in uniform] or [4])
         self.max_prefix = self.prefix_width([Bar(4, 4, self.song.meta["key"])], True)
+        # more bars per line than fit the page: fewer, the same in every row (bars_cap, fit_cap)
+        self.bpl_caps: dict[str, int] = {}
+        self.fit_caps: dict[int, int] = {}
+        for sec in self.song.sections:
+            if self.section_mode(sec) == "fit" and (sec.bars_per_line or self.bpl_default) > 4:
+                self.fit_cap(sec)
         for _ in range(3):                      # prefix width and row breaks depend on each other
-            self.uniform_bw = (self.page_w - 2 * self.st.margin - self.max_prefix) / self.max_bars
+            room = self.page_w - 2 * self.st.margin - self.max_prefix
+            self.bpl_caps["uniform"] = self.bars_cap(uniform, room)
+            self.max_bars = min(asked, self.bpl_caps["uniform"])
+            self.uniform_bw = room / self.max_bars
             self.layout = []
             self.full_rows = set()
             for sec in self.song.sections:
@@ -1536,6 +1579,11 @@ class Layout:
             if abs(new_prefix - self.max_prefix) < 0.5:
                 break
             self.max_prefix = new_prefix
+        for sec in self.song.sections:          # said once per number asked, in the song's warnings
+            n, cap = sec.bars_per_line or self.bpl_default, self.section_bpl(sec)
+            note = f"{n} bars per line do not fit the page: {cap} per line"
+            if cap < n and note not in self.song.warnings:
+                self.song.warnings.append(note)
 
     def bar_widths(self, row, bpl, x):
         """Widths of the bars of a row starting at x. uniform: slots × grid width. fit: proportional

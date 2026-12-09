@@ -857,7 +857,6 @@ CATALOG: dict[str, dict[str, str]] = {
     "ed.hide_editor": {"it": "Solo vista (chiudi l'editor)", "en": "View only (close the editor)"},
     "ed.show_editor": {"it": "Modifica", "en": "Edit"},
     "ed.fullscreen": {"it": "Schermo intero", "en": "Full screen"},
-    "ed.exit_fullscreen": {"it": "Esci da schermo intero", "en": "Exit full screen"},
     "ed.exit_fullscreen_tip": {"it": "Esci da schermo intero (Esc)", "en": "Exit full screen (Esc)"},
     "ed.not_saved_tooltip": {"it": "Non salvato su file: usa \"Salva con nome\"",
                              "en": "Not saved to a file: use \"Save as\""},

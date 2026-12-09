@@ -1129,3 +1129,23 @@ def test_chords_view():
     assert layout_class(opened) is ChordsLayout
     old = parse("{format: v1}\n{view: chords}\n{start_of_verse: A}\n| [C] |\n{end_of_verse}\n")
     assert "view" not in old.meta and old.warnings
+
+
+@pytest.mark.parametrize("width", ["uniform", "fit"])
+def test_bars_per_line_beyond_the_page(width):
+    """More bars per line than fit the page (SPEC §2.10): fewer, the same number in every row (but the last), with a
+    warning; a number that fits is kept as asked, without warnings."""
+    from modernsheet.layout import Layout
+    row = "| [C] | [Am7] | [Dm7] | [G7] | [C] | [F] | [Bbmaj7] | [E7b9] "
+
+    def rows(n):
+        song = parse(f"{{format: v2}}\n{{title: T}}\n{{key: C}}\n{{time: 4/4}}\n{{bars_per_line: {n}}}\n"
+                     f"{{bar_width: {width}}}\n{{start_of_verse: A}}\n{row * 6}||\n{{end_of_verse}}\n")
+        lay = Layout(song)
+        lay.plan()
+        return [len(r) for _, rs, _ in lay.layout for r in rs], song.warnings
+    counts, warnings = rows(8)
+    assert set(counts) == {8} and not warnings
+    counts, warnings = rows(24)
+    assert 4 <= counts[0] < 24 and set(counts[:-1]) == {counts[0]} and counts[-1] <= counts[0]
+    assert warnings == [f"24 bars per line do not fit the page: {counts[0]} per line"]
