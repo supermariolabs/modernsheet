@@ -49,8 +49,9 @@ from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
 from modernsheet.settings import EDITOR_SIZE_RANGE, SIZE_KEYS, SIZE_RANGE, Settings, env
 from modernsheet.theory import pretty_chord
-from note_editor import NoteDialog
+from note_editor import NoteDialog, GROUP_GAP, SELECT as NSELECT, TOOL_BORDER, TOOL_H, tool as ntool, tool_group
 from visual_editor import VisualDialog, notes_blocks
+import devlog
 from import_dialog import CHORDSHEET, IREAL, ImportDialog, XmlImportDialog
 from midi_mapping import MappingDialog
 
@@ -181,6 +182,12 @@ COMMIT = running_commit()                    # read once, at start: the code tha
 
 
 DEFAULT_LIBRARY = "Modern Sheet"             # the library of a new installation, in the app's data folder
+
+
+def home_on_this_machine(path: str | None) -> bool:
+    """Whether a folder the device gave (its Documents) is on the machine running this Python: on the iPad itself
+    yes; with `flet run --ios` the code runs on the computer, and the iPad's /var/mobile/… is not there."""
+    return bool(path) and Path(path).is_dir()
 
 
 def default_library(data: str | None = None) -> Path:
@@ -412,6 +419,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self._closing = False                     # the window is going away: no new sync
         self._running_syncer: sync.Syncer | None = None
         self._undo_key: tuple[str, float] | None = None   # ⌘Z / ⌘⇧Z just pressed: (action, when)
+        self._ac_key = 0.0                         # Ctrl+Space just pressed (when): its space in the field is undone
+        self._space_at: tuple[float, int] | None = None   # the last edit was one space typed: (when, where)
         self._lazy, self._unfilled = False, {}    # library rows still empty: id → what makes their content
         self._setlists_shown = None               # the setlist files when the library was last drawn
         self._drawn, self._remounted = None, True          # what the library list shows; it is new on the page
@@ -477,9 +486,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if self.page.platform != ft.PagePlatform.IOS or env("LIBRARY"):
             return
         try:
-            self.home = await self.paths.get_application_documents_directory()
+            home = await self.paths.get_application_documents_directory()
         except Exception:                         # noqa: BLE001 — without it the data folder still works
             return
+        # `flet run --ios`: Python runs on the computer and the iPad only shows the app, so the path is the iPad's
+        # (/var/mobile/…), which is not here: keep the data folder of this machine (home_on_this_machine)
+        if not home_on_this_machine(home):
+            return
+        self.home = home
         data = os.environ.get("FLET_APP_STORAGE_DATA")
         if data and self.home:
             try:
@@ -1548,17 +1562,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                 [(tr("cancel"), None), (tr("lib.rename"), "ok")])
         if choice != "ok":
             return
-        self._renaming = True                       # no sync starts while files move
-        try:
-            # a running sync is stopped after the file in hand (its progress is saved: the next sync, started
-            # right after the rename, goes on from there); waiting for it to end took minutes on a big library
-            if self._syncing and getattr(self, "_running_syncer", None) is not None:
-                self._running_syncer.stop.set()
-            for _ in range(300):                     # one file more (a slow upload) at most ~1 minute
-                if not self._syncing:
-                    break
-                await asyncio.sleep(0.2)
-            else:
+        async with self.files_moving() as free:     # the sync paused, as for every operation on files
+            if not free:
                 self.toast(tr("lib.rename_busy"))
                 return
             try:
@@ -1569,8 +1574,6 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             except OSError as err:
                 self.toast(tr("lib.rename_failed", err=err))
                 return
-        finally:
-            self._renaming = False
         if self.cwd and self.cwd.is_relative_to(path):
             self.cwd = result.path / self.cwd.relative_to(path)
         self.rescan()
@@ -2256,6 +2259,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             border=ft.Border.all(1, "#454B57"), padding=ft.Padding.symmetric(vertical=4),
             shadow=ft.BoxShadow(blur_radius=12, color=ft.Colors.with_opacity(0.5, ft.Colors.BLACK)),
             content=self.ac_list)
+        # the code's stack is as tall as its lines: under the last one the popup would be cut off (and not clickable),
+        # so while it is open this spacer makes the stack reach its bottom
+        self.ac_room = ft.Container(height=0)
         # line numbers: one per source line, on its first visual row (a long line wraps), the caret's brighter
         self.numbers = ft.Text(spans=[], style=code_style(NUMBER_COLOR), text_align=ft.TextAlign.RIGHT)
         self.gutter = ft.Container(self.numbers, width=GUTTER_MIN, bgcolor=GUTTER_BG, alignment=ft.Alignment.TOP_RIGHT,
@@ -2267,6 +2273,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                          padding=ft.Padding.only(left=CODE_PAD, top=CODE_PAD - HIGHLIGHT_SHIFT, bottom=CODE_PAD,
                                                  right=CODE_PAD + CURSOR_W + 1)),
             self.editor,
+            self.ac_room,
             self.ac_popup,
         ])
         self.code_view = ft.Column(
@@ -2376,7 +2383,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.song_midi = []
         # {link: …}: the song's references (a recording, a video), opened in the system's browser (SPEC §2.2)
         self.links_row = ft.Row(spacing=4, tight=True, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
-        self.song_links = []
+        self.song_links, self.draft_import = [], None
         bar = ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
             ft.Text(tr("ed.transpose"), color=ft.Colors.BLUE_GREY_700),
             ic.button("minus", tr("ed.semitone_down"), lambda e: self.set_transpose(-1)),
@@ -2417,6 +2424,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     def open_song(self, path: Path, edit: bool = False):
         """Open a song in view mode (the sheet alone); `edit` opens the editor too (new songs)."""
+        devlog.log("song", path=str(path), edit=edit)
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as err:
@@ -2648,8 +2656,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.name, self.base_dir, self.path = path.stem, path.parent, path
         self.docs, self.doc_index, self.notes = [Doc("chs", path.name, path, text, text)], 0, []
         self.transpose, self.opts, self.show_editor, self.error = semis, opts, False, None
-        self.dl, self.song_title, _, (self.bar_lines, self.song_view, self.song_midi, links) = built
-        self.show_links(links)
+        self.dl, self.song_title, _, (self.bar_lines, self.song_view, self.song_midi, links, draft) = built
+        self.show_links(links, draft)
 
     def set_fullscreen(self, on: bool, redraw: bool = True):
         """Full screen: no app bar, toolbar, editor or status, just the pages (window full screen on
@@ -2893,6 +2901,13 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if self.doc.kind != "chs":               # MusicXML tabs are read only
             return
         old, new = self.doc.text, self.editor.value or ""
+        if self._ac_key and time.monotonic() - self._ac_key < 0.5 and len(new) == len(old) + 1 and \
+                any(new == old[:i] + " " + old[i:] for i in range(len(old) + 1)):
+            # Ctrl+Space also reached the text field, which typed the space: not a space, the completion's key
+            self._ac_key = 0.0
+            self.editor.value = old
+            self.page.update()
+            return
         if self._undo_key and time.monotonic() - self._undo_key[1] < 0.5:
             # ⌘Z / Ctrl+Z also reached the text field, which undid on its own: use the app's history instead
             action, self._undo_key = self._undo_key[0], None
@@ -2916,6 +2931,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             self.editor.value = old
             await self.accept_completion(self.ac_index, caret=self.ac_caret)
             return
+        spaced = [i for i in range(len(old) + 1) if len(new) == len(old) + 1 and new == old[:i] + " " + old[i:]]
+        self._space_at = (time.monotonic(), spaced[-1]) if spaced else None    # Ctrl+Space may come right after
         self.doc.text = new
         self.doc.history.observe(old, new, time.monotonic())   # also the text field's own undo / redo
         self.refresh_insert_menu()
@@ -2955,6 +2972,34 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             self.hide_completions()
             self.page.update()
 
+    def complete_by_hand(self):
+        """The completion list asked for with Ctrl+Space (also ⌘+Space, when macOS does not take it for Spotlight):
+        in a directive's name, or on an empty line or after a bare name (a `{` is written first:
+        syntax.manual_context); elsewhere a short note says where it works."""
+        text = self.editor.value or ""
+        caret = self.insert_caret()
+        if self._space_at and time.monotonic() - self._space_at[0] < 0.5 and self._space_at[1] == caret - 1 \
+                and text[caret - 1:caret] == " ":
+            # the field typed Ctrl+Space's space before the key reached us: take it out
+            text, caret, self._space_at = text[:caret - 1] + text[caret:], caret - 1, None
+            self.editor.value = self.doc.text = text
+            self.editor.selection = self.last_selection = ft.TextSelection(base_offset=caret, extent_offset=caret)
+            self.paint_source()
+        found = syntax.manual_context(text, caret)
+        if found is None:
+            self.toast(tr("ed.complete_where", brace="{"))
+            return
+        new, caret = found
+        if new != text:
+            old = self.doc.text
+            self.editor.value = self.doc.text = new
+            self.doc.history.observe(old, new, time.monotonic())
+            self.editor.selection = ft.TextSelection(base_offset=caret, extent_offset=caret)
+            self.last_selection = self.editor.selection
+            self.paint_source()
+        self.show_completions(caret)
+        self.page.update()
+
     def show_completions(self, caret: int):
         items = syntax.suggestions(self.editor.value or "", caret)
         if not items:
@@ -2970,6 +3015,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.ac_popup.top = CODE_PAD + (row + 1) * line_h + 2
         self.ac_popup.left = max(4, min(CODE_PAD + col * cw - 16, self.editor_width() - self.gutter.width - POPUP_W - 4))
         self.ac_list.height = min(len(items), POPUP_ROWS) * POPUP_ROW_H
+        self.ac_room.height = self.ac_popup.top + self.ac_list.height + 8 + 12     # its padding and border, a margin
 
     def draw_completions(self):
         rows = []
@@ -2988,6 +3034,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     def hide_completions(self):
         self.ac_popup.visible = False
+        self.ac_room.height = 0
         self.ac_items = []
 
     async def accept_completion(self, index: int, caret: int | None = None):
@@ -3104,23 +3151,108 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         where = ft.Text(tr(f"wiz.where.{block.placement(values)}"), size=12, color=ft.Colors.BLUE_GREY_600)
         problem = ft.Text("", size=12, color=ft.Colors.ORANGE_900, visible=False)
         insert_btn = ft.FilledButton(tr("wiz.update" if block.placement(values) == "header" else "wiz.insert"))
-        controls: dict[str, ft.Control] = {}
-        # two columns of fields where there is room, one on a phone
-        wide = min(484, (self.page.width or 600) - 96)
-        half = wide if wide < 400 else (wide - 12) / 2
+        # the fields look as the visual editors' palette (SPEC §8.2): each in a titled box (tool_group), a short choice
+        # as palette buttons, a long one as a menu like the chords' Quality, switches as buttons that light up
+        # together in one box, text as the palette's white fields
+        groups: dict[str, ft.Container] = {}             # field key → its box (hidden with the field)
+        setters: dict[str, object] = {}                  # field key → refresh(choices, value) of its control
+        wide = min(560, (self.page.width or 640) - 96)
+        half = wide if wide < 420 else (wide - GROUP_GAP) / 2
+        inner = lambda w: w - 20                         # noqa: E731 — a box's room inside its padding
 
-        def options(f: blocks.Field) -> list[ft.DropdownOption]:
-            return [ft.DropdownOption(key=v or NONE, text=label) for v, label in f.choices(ctx, values)]
+        def changed(key: str, value):
+            values[key] = value
+            refresh()
+
+        def as_buttons(f: blocks.Field, opts) -> bool:
+            return len(opts) <= 9 and sum(len(label) for _, label in opts) <= 48
+
+        def choice_field(f: blocks.Field) -> ft.Control:
+            opts = f.choices(ctx, values)
+            if as_buttons(f, opts):
+                ch = look_choice([(v or NONE, label, None) for v, label in opts],
+                                 lambda v, k=f.key: changed(k, "" if v == NONE else v))
+
+                def set_choice(opts, value, ch=ch):
+                    if [s.value for s in ch.segments] != [v or NONE for v, _ in opts]:
+                        ch.segments = [(v or NONE, label, None) for v, label in opts]
+                    ch.selected = [value or NONE]
+                setters[f.key] = set_choice
+                return ch.control
+            label = ft.Text("", size=14, expand=True, no_wrap=True, overflow=ft.TextOverflow.ELLIPSIS,
+                            color=ft.Colors.ON_SURFACE_VARIANT)
+            menu = ft.PopupMenuButton(
+                menu_position=ft.PopupMenuPosition.UNDER, size_constraints=ft.BoxConstraints(max_height=420),
+                content=ft.Container(
+                    width=inner(half), height=TOOL_H, border_radius=8, bgcolor=ft.Colors.SURFACE,
+                    border=ft.Border.all(1, TOOL_BORDER), padding=ft.Padding.only(left=12, right=8),
+                    content=ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                        label, ic.icon("chevron-down", 18, ft.Colors.ON_SURFACE_VARIANT)])))
+
+            def set_menu(opts, value, menu=menu, label=label, key=f.key):
+                menu.items = [ft.PopupMenuItem(content=ft.Text(text, size=14),
+                                               on_click=lambda e, v=v: changed(key, v)) for v, text in opts]
+                label.value = next((text for v, text in opts if v == (value or "")), value or "")
+            setters[f.key] = set_menu
+            return menu
+
+        def text_field(f: blocks.Field, width: float) -> ft.Control:
+            return ft.TextField(
+                value=str(values.get(f.key) or ""), width=inner(width), dense=True, filled=True,
+                fill_color=ft.Colors.SURFACE, bgcolor=ft.Colors.SURFACE, border_radius=8, border_width=1,
+                border_color=TOOL_BORDER, focused_border_width=1.5, focused_border_color=ft.Colors.BLUE_400, text_size=14,
+                content_padding=ft.Padding.symmetric(horizontal=12, vertical=12),      # as tall as the buttons (TOOL_H)
+                hint_text=tr("wiz.f.label_hint") if f.key == "label" else None,
+                autocorrect=False, smart_quotes_type=False, smart_dashes_type=False,
+                on_change=lambda e, k=f.key: changed(k, e.control.value))
+
+        switches: list[ft.Control] = []
+        for f in block.fields:
+            label = blocks.field_label(block, f)
+            if f.kind == "switch":
+                b = ntool(label, lambda e, k=f.key: changed(k, not values.get(k)), text=label)
+                b = ft.Container(content=b.content, height=b.height, border_radius=b.border_radius,
+                                 padding=b.padding, border=b.border, bgcolor=b.bgcolor, tooltip=label,
+                                 on_click=lambda e, k=f.key: changed(k, not values.get(k)))
+
+                def set_switch(_opts, value, b=b):
+                    on = bool(value)
+                    b.bgcolor = ft.Colors.with_opacity(0.15, NSELECT) if on else ft.Colors.SURFACE
+                    b.border = ft.Border.all(1, ft.Colors.with_opacity(0.55, NSELECT) if on else TOOL_BORDER)
+                    txt = b.content.controls[-1]
+                    txt.color = NSELECT if on else ft.Colors.ON_SURFACE_VARIANT
+                    txt.weight = ft.FontWeight.W_600 if on else ft.FontWeight.W_400
+                setters[f.key] = set_switch
+                groups[f.key] = b
+                switches.append(b)
+                continue
+            full = f.kind == "text" and f.key in ("title", "text", "annotation", "note", "tags")
+            width = wide if full else half
+            if f.kind == "choice":
+                control = choice_field(f)
+                if as_buttons(f, f.choices(ctx, values)):
+                    # as wide as its buttons, on a row of its own if they need it (a wrapping row needs a width)
+                    opts = f.choices(ctx, values)
+                    need = 20 + sum(22 + 8 * len(label) for _, label in opts) + 6 * (len(opts) - 1)
+                    width = half if need <= half else wide
+            else:
+                control = text_field(f, width)
+            box = tool_group(label, [control])
+            box.width = width
+            groups[f.key] = box
+        controls = dict(groups)
+        boxes = [groups[f.key] for f in block.fields if f.kind != "switch"]
+        if switches:
+            boxes.append(tool_group(tr("wiz.options"), switches))
+            boxes[-1].width = wide
 
         def refresh():
             nonlocal values
             values = block.normalize(values, ctx)
             for f in block.fields:
-                c = controls[f.key]
-                c.visible = f.visible(values) if f.visible else True
-                if f.kind == "choice":
-                    c.options = options(f)
-                    c.value = values.get(f.key) or NONE
+                controls[f.key].visible = f.visible(values) if f.visible else True
+                if f.key in setters:
+                    setters[f.key](f.choices(ctx, values) if f.kind == "choice" else None, values.get(f.key))
             why = block.blocked(values, ctx)
             problem.value, problem.visible = (tr(why) if why else ""), bool(why)
             insert_btn.disabled = bool(why)
@@ -3130,27 +3262,6 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             insert_btn.content = tr("wiz.update" if block.placement(values) == "header" else "wiz.insert")
             self.page.update()
 
-        def changed(key: str, value):
-            values[key] = "" if value == NONE else value
-            refresh()
-
-        for f in block.fields:
-            label = blocks.field_label(block, f)
-            if f.kind == "choice":
-                c = ft.Dropdown(label=label, options=options(f), value=values.get(f.key) or NONE, width=half,
-                                dense=True, menu_height=320,
-                                on_select=lambda e, k=f.key: changed(k, e.control.value))
-            elif f.kind == "switch":
-                c = ft.Container(width=half, content=ft.Switch(
-                    label=label, value=bool(values.get(f.key)),
-                    on_change=lambda e, k=f.key: changed(k, e.control.value)))
-            else:
-                c = ft.TextField(label=label, value=str(values.get(f.key) or ""), width=wide if f.key in (
-                    "title", "text", "annotation", "note", "tags") else half, dense=True,
-                    hint_text=tr("wiz.f.label_hint") if f.key == "label" else None,
-                    autocorrect=False, smart_quotes_type=False, smart_dashes_type=False,
-                    on_change=lambda e, k=f.key: changed(k, e.control.value))
-            controls[f.key] = c
         code_box = ft.Container(
             bgcolor=EDITOR_BG, border_radius=8, padding=ft.Padding.all(12), width=wide,
             content=ft.Column(tight=True, spacing=6, controls=[
@@ -3169,7 +3280,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             content=ft.Container(width=wide, content=ft.Column(
                 tight=True, spacing=12, scroll=ft.ScrollMode.AUTO, controls=[
                     ft.Text(tr(f"wiz.{block.id}.help"), size=13, color=ft.Colors.BLUE_GREY_700),
-                    ft.Row(wrap=True, spacing=12, run_spacing=12, controls=list(controls.values())),
+                    ft.Row(wrap=True, spacing=GROUP_GAP, run_spacing=GROUP_GAP, controls=boxes),
                     where, problem, code_box])),
             actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)), insert_btn]))
         refresh()
@@ -3498,9 +3609,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             if text != self.text or semis != self.transpose or opts != self.opts or trial != self.trial_meta():
                 return                    # stale: a newer render is on its way
             self.dl, self.error, self.song_title = dl, None, title
-            self.bar_lines, self.song_view, self.song_midi, links = bar_lines
+            self.bar_lines, self.song_view, self.song_midi, links, draft = bar_lines
             self.midi_btn.visible = bool(self.song_midi)
-            self.show_links(links)
+            self.show_links(links, draft)
             self.song_look = self.song_view
             self.show_look()
             if self.doc.kind == "chs":
@@ -3525,16 +3636,26 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         ref = {id(b): sec.ref_line for sec in song.sections if sec.is_ref for b in sec.bars}
         bar_lines = [(ref[id(b)], b.notation is not None, True) if id(b) in ref else (b.line, b.notation is not None, False)
                      for b in song.bars]
+        draft = (library.draft_import_kind(song.draft_source), song.draft_source, song.meta.get("title", ""),
+                 song.meta.get("artist") or song.meta.get("composer") or "")
         return layout(song, **opts), song.meta.get("title"), song.meta.get("notation"), \
-            (bar_lines, song_look, song.midi, song.links)
+            (bar_lines, song_look, song.midi, song.links, draft)
 
-    def show_links(self, links):
+    def show_links(self, links, draft=None):
         """The song's {link} lines as buttons over the sheet: the label, or the site's name; the address in the
-        tooltip; a tap opens it in the system's browser."""
-        if [(lk.url, lk.label) for lk in links] == [(lk.url, lk.label) for lk in self.song_links]:
+        tooltip; a tap opens it in the system's browser. Before them, for a draft whose text can be a song (a
+        chordsheet.com source, chords over the words: library.draft_import_kind), "Import as a song"."""
+        kind = draft[0] if draft else None
+        key = ([(lk.url, lk.label) for lk in links], kind and draft)
+        if key == getattr(self, "_links_key", None):
             return
+        self._links_key = key
         self.song_links = list(links)
-        self.links_row.controls = [ft.TextButton(
+        self.draft_import = draft if kind else None
+        self.links_row.controls = ([ft.TextButton(
+            tooltip=tr("draft.import_tip"), on_click=lambda e: self.run(self.import_this_draft()),
+            content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                ic.icon("file-input", ic.SMALL + 2, ft.Colors.PRIMARY), ft.Text(tr("draft.import"))]))] if kind else []) + [ft.TextButton(
             tooltip=tr("ed.link_tip", url=lk.url), on_click=lambda e, u=lk.url: self.run(self.launcher.launch_url(u)),
             content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.icon("external-link", ic.SMALL + 2, ft.Colors.PRIMARY),
@@ -4247,6 +4368,29 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if picked:
             await self.import_chordsheet(picked.text, picked.file_name)
 
+    async def import_this_draft(self):
+        """The open draft's text as a new song (SPEC §2.2c), next to the draft (in the open folder for an example):
+        a chordsheet.com source as Import › From chordsheet.com, chords over the words as a .txt file; then opened."""
+        if not self.draft_import:
+            return
+        kind, text, title, artist = self.draft_import
+        dest = self.path.parent if self.path and self.root and not self.is_example(self.path.parent) \
+            and self.path.parent.is_relative_to(self.root) else self.target_folder()
+        if kind == "chordsheet":
+            try:
+                path, problems = await asyncio.to_thread(chordsheet_com.import_text, dest, text, title, artist)
+            except (OSError, ValueError) as err:
+                self.toast(tr("lib.import_chs_failed", err=err))
+                return
+            self.rescan()
+            self.open_song(path)
+            self.toast(tr("lib.imported_chs", name=path.name, folder=self.place_label(dest)) +
+                       (tr("ireal.to_check", n=1) if problems else ""))
+            self.run(self.sync_now())
+            return
+        pro = chords_over.to_chordpro(text, title=title or chords_over.heading_title(text), artist=artist)
+        await self.import_chordpro(dest, pro, title or "Song")
+
     async def import_chordsheet(self, text: str, file_name: str | None):
         """A source text, or (no file name) a public link, read from the site now and only once; then opened."""
         dest = self.target_folder()
@@ -4383,6 +4527,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if self.screen != "editor":
             return
         if await self.completion_key(e.key):
+            return
+        if e.key in (" ", "Space") and (e.ctrl or e.meta) and not e.alt and self.show_editor \
+                and self.doc.kind == "chs" and self.editor_focused:
+            self._ac_key = time.monotonic()       # Ctrl+Space (⌘+Space where the system leaves it): the completion
+            self.complete_by_hand()
             return
         if e.key == "Escape" and self.fullscreen:
             self.set_fullscreen(False)
@@ -4529,6 +4678,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
 
 async def main(page: ft.Page):
+    devlog.start()                       # development only (flet run, the debugger): out/devlog/, SPEC §8.2f
     page.title = "Modern Sheet"
     if page.platform == ft.PagePlatform.WINDOWS:          # window icon while developing (flet run)
         page.window.icon = str(HERE / "assets" / "icon.ico")

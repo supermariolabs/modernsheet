@@ -369,6 +369,18 @@ class DriveProvider:
                    json.dumps({"trashed": True}).encode("utf-8"), "application/json")
         del self.files[rel]
 
+    def delete_folder(self, rel: str) -> bool:
+        """Move a library subfolder and all it holds to Drive's trash in one call (recoverable for 30 days):
+        Drive trashes what is inside with it. The listing must be fresh (Syncer.delete_folder lists first)."""
+        fid = self.folders.get(rel)
+        if not rel or not fid:
+            return False
+        self._call("PATCH", f"{API}/files/{fid}", {"fields": "id"},
+                   json.dumps({"trashed": True}).encode("utf-8"), "application/json")
+        self.folders = {k: v for k, v in self.folders.items() if k != rel and not k.startswith(rel + "/")}
+        self.files = {k: v for k, v in self.files.items() if not k.startswith(rel + "/")}
+        return True
+
     def remove_empty_folder(self, rel: str) -> bool:
         """Move a library subfolder to Drive's trash if Drive says it holds nothing at all (also no
         file the app does not sync, e.g. a PDF put there by hand)."""

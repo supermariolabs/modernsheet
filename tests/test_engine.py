@@ -1347,7 +1347,8 @@ def test_draft_text_transposed(tmp_path):
         ["Eb Bb/D Cm7  x2", "Gm7b5 C7 N.C. | Fm"]
     assert transpose_text("F  Bb  C7\nsole\n", 1).startswith("F# B   C#7")      # as the .chs: up with sharps
     assert transpose_token("parola", 2, "C") == "parola"
-    (tmp_path / "d.txt").write_text("G     D\nciao a tutti\n")
+    assert transpose_text("G     D\r\nciao\r\n", 2) == "A     E\r\nciao\r\n"            # Windows line ends kept
+    (tmp_path / "d.txt").write_bytes(b"G     D\nciao a tutti\n")        # the same bytes on Windows
     head = "{format: v2}\n{title: T}\n{draft: $tmp=d.txt}\n"
     assert parse(head, transpose=2, base_dir=tmp_path).draft_text == "A     E\nciao a tutti\n"
     assert parse("{format: v2}\n{title: T}\n{key: G}\n" + head[24:], transpose=-1, base_dir=tmp_path).draft_text \

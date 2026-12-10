@@ -995,6 +995,17 @@ def draft_ref(name: str) -> str:
     return f'{{draft: $tmp={chr(34) + name + chr(34) if " " in name else name}}}'
 
 
+def draft_import_kind(text: str | None) -> str | None:
+    """How a draft's text can become a song of its own (SPEC §2.2c): "chordsheet" (a chordsheet.com source,
+    chordsheet_com.import_text), "chords" (chords written over the words, chords_over → ChordPro), else None."""
+    from . import chords_over, chordsheet_com
+    if not text or not text.strip():
+        return None
+    if chordsheet_com.is_source(text):
+        return "chordsheet"
+    return "chords" if chords_over.looks_like(text) else None
+
+
 def new_draft(folder: Path, name: str, data: bytes, src: Path | None = None, now: datetime | None = None) -> Path:
     """Import › Draft (SPEC §2.2c): a new song in `folder` that is only a draft, its file copied next to it
     (place_file); the title from the heading on top of the text, else the file's name. A chordsheet.com source: its

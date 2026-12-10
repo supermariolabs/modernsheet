@@ -273,6 +273,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | `midi_turn.py` | cambio pagina da MIDI (mixin `MidiTurn`): un ascolto sul dispositivo scelto (`Settings.turn_input`), eventi *Indietro* / *Avanti* imparati in *Impostazioni › MIDI* (`turn_events`, `learn_turn`, `assign_turn`, `turn_action`) che chiamano `turn_page` come le frecce; chiuso mentre è aperto un editor con la sua tastiera (`close_turn_input` / `open_turn_input`) |
 | `report_dialog.py` | finestra *Segnala un problema* |
 | `busy.py` | velo "Un momento…" automatico su ogni azione (`Busy`): **mai chiamarlo a mano** |
+| `devlog.py` | log di sviluppo (solo da progetto, `flet run` o debugger; `MODERNSHEET_DEVLOG=0` lo spegne): `start` aggancia eventi dei controlli, azioni e testo degli editor visuali (`NoteDialog.do`, `ChordDialog.do`, `VisualDialog.record`/`run`) ed errori (`report.remember`); un file JSON per riga in `out/devlog/` per ogni avvio. **Per un bug dell'editor: leggi l'ultimo file** |
 
 ### 5.4 Meccanismi che attraversano l'app
 

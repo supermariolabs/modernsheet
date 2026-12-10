@@ -61,7 +61,7 @@ palette; la finestra è `src/midi_mapping.py`), `ui_icons.py` (icone Lucide dell
 mai icone Material, ogni pulsante a sola icona con tooltip, SPEC §8.2), `cli.py`,
 `report.py` + `src/report_dialog.py` (segnalazioni di errore, SPEC §8.2c; servizio in `tools/report_worker/`, attivazione in `private/SEGNALAZIONI.md`),
 `setlist.py` + `src/setlist_view.py` (setlist e modalità dal vivo, SPEC §8.2d), `keyfind.py` (tonalità e cambi di tonalità rilevati dagli accordi e discordanze con i `{key}` scritti, mostrati nell'editor; accordi fuori tonalità in rosso, SPEC §8.2e), `src/file_ops.py` (menu ⋮ di brani e cartelle), `src/full_view.py` (schermo intero: spostamento e zoom), `src/look_panel.py` (pannello *Aspetto*): parti di `main.App`,
-`src/busy.py` (velo "Un momento…" automatico per ogni azione, SPEC §8.2: mai chiamarlo a mano),
+`src/devlog.py` (log di sviluppo: con `flet run` o il debugger ogni avvio scrive `out/devlog/*.log`, eventi, azioni e testo degli editor visuali, errori; **per un bug segnalato da Mario leggi l'ultimo file**, SPEC §8.2f), `src/busy.py` (velo "Un momento…" automatico per ogni azione, SPEC §8.2: mai chiamarlo a mano),
 `src/main.py` (app Flet: libreria + editor con anteprima + impostazioni),
 font in `src/assets/fonts/` (condivisi da motore, PDF e app), esempi in `src/examples/` (nell'app: cartella
 "Esempi" in sola lettura, mai copiata nella libreria, SPEC §8.2).

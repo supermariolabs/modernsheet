@@ -63,9 +63,13 @@ class FileOps:
 
     @contextlib.asynccontextmanager
     async def files_moving(self):
-        """No sync starts while files move; yields False if a running one does not end (about a minute)."""
+        """The sync paused while files move (delete, rename, move): none starts, and a running one is stopped after
+        the file in hand (its progress is saved, so the sync started right after the operation goes on from there;
+        waiting for it to end took minutes on a big library). Yields False if it does not stop (about a minute)."""
         self._renaming = True
         try:
+            if self._syncing and getattr(self, "_running_syncer", None) is not None:
+                self._running_syncer.stop.set()
             for _ in range(300):
                 if not self._syncing:
                     break
@@ -198,6 +202,11 @@ class FileOps:
             except (OSError, ValueError) as err:
                 self.toast(tr("ed.delete_failed", err=err))
                 return
+            syncer = self.syncer() if synced else None
+            if syncer is not None and path.is_relative_to(syncer.local):
+                # the whole folder on the remote in one go, while the sync is paused (Syncer.delete_folder);
+                # if that is not safe or not possible, the next sync deletes its files one by one, as before
+                await asyncio.to_thread(syncer.delete_folder, path.relative_to(syncer.local).as_posix())
         if self.cwd and self.cwd.is_relative_to(path):
             self.cwd = path.parent
         self.rescan()

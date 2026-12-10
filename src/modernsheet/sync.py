@@ -275,6 +275,35 @@ class Syncer:
             else:
                 self._conflict(rel, R, report)
 
+    # ---- a folder deleted here, at once on the remote (SPEC §8.3b)
+    def delete_folder(self, rel: str) -> bool:
+        """A folder just deleted from the local copy: deleted on the remote too in one operation (Drive: one call
+        that trashes it with all it holds) instead of the next sync deleting its files one by one. Only when it is
+        safe: every remote file under it is the revision of the last sync (nothing changed or added there by another
+        device: then False, and the normal sync decides file by file, an edit beating the deletion). The manifest
+        forgets those files, so the next sync has nothing to do for them. Offline or any error: False."""
+        delete = getattr(self.provider, "delete_folder", None)
+        if delete is None or not rel:
+            return False
+        try:
+            remote = self.provider.list()
+        except (Offline, AuthRequired, OSError, ConnectionError):
+            return False
+        inside = {k: v for k, v in remote.items() if k.startswith(rel + "/")}
+        for k, r in inside.items():
+            known = self.manifest.files.get(k)
+            if known is None or known["rev"] != r.rev:
+                return False
+        try:
+            if not delete(rel):
+                return False
+        except (RemoteChanged, OSError, ConnectionError):
+            return False
+        for k in [k for k in self.manifest.files if k.startswith(rel + "/")]:
+            del self.manifest.files[k]
+        self.manifest.save()
+        return True
+
     # ---- whole library
     def sync(self, busy: set[str] = frozenset()) -> Report:
         """One synchronisation. `busy`: files not to touch now (e.g. open with unsaved changes in
@@ -457,6 +486,13 @@ class FolderProvider:
 
     def remove_empty_folder(self, rel: str) -> bool:
         return bool(rel) and remove_empty_dir(self.root / rel)
+
+    def delete_folder(self, rel: str) -> bool:
+        folder = self.root / rel
+        if not rel or not folder.is_dir():
+            return False
+        shutil.rmtree(folder)
+        return True
 
 
 def state_dir(data_dir: Path, remote_id: str) -> Path:

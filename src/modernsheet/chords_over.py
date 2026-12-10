@@ -190,7 +190,10 @@ def transpose_text(text: str, semis: int, key: str = "") -> str:
     if semis % 12 == 0:
         return text
     key = key or transpose_key(guess_key(text), semis)
-    return "\n".join(transpose_line(ln, semis, key) for ln in text.split("\n"))
+    def one(ln: str) -> str:                     # a Windows line end (\r\n) stays as it was
+        cr = ln.endswith("\r")
+        return transpose_line(ln[:-1] if cr else ln, semis, key) + ("\r" if cr else "")
+    return "\n".join(one(ln) for ln in text.split("\n"))
 
 
 def merge(chords: list[tuple[int, str]], words: str) -> str:

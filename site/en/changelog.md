@@ -12,6 +12,19 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.95.1 — December 10, 2026 {#v0.95.1}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.95.1) · apps for macOS, Windows, Linux and Android
+
+- **Draft imported as a song**: when a draft's text is a chordsheet.com source or has the chords above the lyrics,
+  **Import as a song** over the sheet turns it into a new song in the same folder; the draft stays.
+- **Editor**: **Ctrl+Space** opens the directive suggestions by hand, also on an empty line or after the first
+  letters of a name; suggestions on the last line are no longer cut off.
+- ***Insert* windows** look like the visual editors' palette: titled boxes, buttons for short choices, menus for long
+  ones, switches as buttons.
+- **Sync**: deleting, renaming or moving during a sync pauses it and starts it again right after, instead of waiting
+  long and giving up; a deleted folder goes to Google Drive's trash at once in one operation, not file by file.
+
 ## 0.91.4 — December 9, 2026 {#v0.91.4}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.91.4) · apps for macOS, Windows, Linux and Android

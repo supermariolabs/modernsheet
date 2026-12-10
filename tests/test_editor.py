@@ -1107,10 +1107,10 @@ def test_appearance_trial_goes_over_the_song():
     text = ("{title: T}\n{theme: clean}\n{chord_size: 80%}\n\n{start_of_verse}\n{notation: staff}\n{start_of_notes}\n"
             "| [C] C4 D E F |\n{end_of_notes}\n{end_of_verse}\n")
     opts = Settings().layout_options()
-    dl, _, _, (_, song_look, _, _) = main.App.build(text, 0, opts, None)
+    dl, _, _, (_, song_look, _, _, _) = main.App.build(text, 0, opts, None)
     assert song_look == {"theme": "clean", "chord_size": 80}
     fonts = {o[4] for o in dl.pages[0] if o[0] == "text"}
-    dl2, _, _, (_, look2, _, _) = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130,
+    dl2, _, _, (_, look2, _, _, _) = main.App.build(text, 0, opts, None, {"theme": "realbook", "chord_size": 130,
                                                                      "notation": "tab"})
     assert look2 == song_look                                                   # what the song says, not the trial
     assert {o[4] for o in dl2.pages[0] if o[0] == "text"} != fonts              # MS Hand again
@@ -1986,3 +1986,125 @@ def test_settings_screen_can_be_sent_to_flet():
     app.turn_info = app.turn_dd = app.turn_rows = None
     app.build_settings()
     msgpack.packb(app.set_body, default=configure_encode_object_for_msgpack(BaseControl))   # raises on a non-control
+
+
+def test_draft_import_as_a_song(tmp_path):
+    """A draft whose text can be a song shows "Import as a song" (library.draft_import_kind, App.build's fifth part):
+    a chordsheet.com source or chords over the words, with the draft's text as written (not transposed), its title
+    and artist; plain text or a PDF draft, nothing."""
+    import main
+    from modernsheet import library
+    from modernsheet.settings import Settings
+    (tmp_path / "c.draft.txt").write_bytes(b"= Intro\nC G | Am F\n")
+    (tmp_path / "w.draft.txt").write_bytes(b"C       G\nla luna e il mare\nAm      F\ne le stelle in cielo\n")
+    (tmp_path / "p.draft.txt").write_bytes(b"solo parole\nsenza accordi\n")
+    head = "{format: v2}\n{title: Prova}\n{artist: Io}\n{draft: $tmp=%s}\n"
+    opts = Settings().layout_options()
+    kinds = {}
+    for name in ("c", "w", "p"):
+        *_, (_, _, _, _, draft) = main.App.build(head % f"{name}.draft.txt", 2, opts, tmp_path)
+        kinds[name] = draft
+    assert kinds["c"][0] == "chordsheet" and kinds["c"][2:] == ("Prova", "Io")
+    assert kinds["w"][0] == "chords" and kinds["w"][1].startswith("C       G")      # as written, not moved by +2
+    assert kinds["p"][0] is None and library.draft_import_kind(None) is None
+
+
+def test_ipad_documents_only_when_they_are_here(tmp_path):
+    """`flet run --ios` runs Python on the computer: the iPad's Documents path (/var/mobile/…) is not there, so the
+    app keeps this machine's data folder instead of trying to write there (main.home_on_this_machine)."""
+    import main
+    assert main.home_on_this_machine(str(tmp_path))
+    assert not main.home_on_this_machine("/var/mobile/Containers/Data/Application/X/Documents")
+    assert not main.home_on_this_machine(None)
+
+
+def test_devlog(tmp_path, monkeypatch):
+    """The development log (devlog.py, SPEC §8.2f): one JSON line per operation; a control in a few words, the data of
+    an event; the visual editors' actions with their cursor; off with MODERNSHEET_DEVLOG=0."""
+    import json
+    from types import SimpleNamespace as NS
+    import flet as ft
+    import devlog
+    monkeypatch.setenv("MODERNSHEET_DEVLOG", "0")
+    assert not devlog.wanted()
+    f = (tmp_path / "x.log").open("a", encoding="utf-8")
+    monkeypatch.setattr(devlog, "_file", f)
+    assert devlog.describe(ft.TextButton(content=ft.Text("Applica"), tooltip="Applica le modifiche")) == \
+        {"c": "TextButton", "tooltip": "Applica le modifiche", "text": "Applica"}
+    assert devlog.event_data([NS(key="Arrow Left", shift=True, ctrl=False)]) == {"key": "Arrow Left", "shift": True}
+    devlog.log("event", e="click", **devlog.describe(ft.IconButton(tooltip="Annulla")))
+    devlog.log("text", text="x" * (devlog.TEXT_MAX + 5))
+
+    import chord_editor
+    import note_editor
+    import visual_editor
+    for cls, name in ((note_editor.NoteDialog, "do"), (chord_editor.ChordDialog, "do"),
+                      (visual_editor.VisualDialog, "record"), (visual_editor.VisualDialog, "run")):
+        monkeypatch.setattr(cls, name, getattr(cls, name))          # put back after the test
+    monkeypatch.setattr(note_editor.NoteDialog, "do", lambda self, action: action())
+    devlog._hook_editors()                                         # the real wrapping, on a stand-in panel
+
+    def add_bar():
+        pass
+    note_editor.NoteDialog.do(NS(ed=NS(cur=NS(bar=1, index=2)), message=""), add_bar)
+    f.close()
+    lines = [json.loads(ln) for ln in (tmp_path / "x.log").read_text().splitlines()]
+    assert lines[0]["k"] == "event" and lines[0]["c"] == "IconButton" and lines[0]["tooltip"] == "Annulla"
+    assert lines[1]["text"].endswith("… (+5)")
+    assert lines[2]["a"].endswith("add_bar") and lines[2]["cur"] == [1, 2]
+
+
+def test_completion_by_hand():
+    """Ctrl+Space (syntax.manual_context): in a directive's name as it is; on an empty line or after a bare name at
+    the start of a line a `{` is written first; on chords, lyrics or a directive's value nothing."""
+    from modernsheet import syntax
+    t = "{title: X}\n{ti"
+    assert syntax.manual_context(t, len(t)) == (t, len(t))
+    t = "{title: X}\n"
+    assert syntax.manual_context(t, len(t)) == (t + "{", len(t) + 1)
+    t = "{title: X}\n  tem"
+    new, caret = syntax.manual_context(t, len(t))
+    assert new == "{title: X}\n  {tem" and caret == len(new) and syntax.suggestions(new, caret)[0].name == "tempo"
+    for t in ("| [C] |", "{title: Pro", "la luna"):
+        assert syntax.manual_context(t, len(t)) is None
+
+
+def test_delete_folder_pauses_a_running_sync(tmp_path):
+    """Deleting a folder during a long sync (SPEC §8.3b): the sync is paused (stopped after the file in hand, as for a
+    rename: FileOps.files_moving), the folder goes to the sync's trash at once, and the sync starts again right after."""
+    import asyncio
+    import threading
+    import main
+    root = tmp_path / "lib"
+    (root / "Vecchia").mkdir(parents=True)
+    (root / "Vecchia" / "a.chs").write_text("{title: A}\n")
+    state = tmp_path / "state"
+    app = object.__new__(main.App)
+    stop = threading.Event()
+    toasts, synced = [], []
+    app.root, app.cwd, app._syncing = root, root, True
+    app._running_syncer = type("S", (), {"stop": stop})()
+    app.sync_state = lambda: state
+    app.syncer = lambda: None                         # (the whole folder at once on the remote: test_sync)
+    app.rescan = lambda: None
+    app.toast = toasts.append
+    app.run = lambda coro: (coro.close(), synced.append(True))
+
+    async def ask(title, content, buttons, danger=False):
+        return "delete"
+    app.ask = ask
+
+    async def scene():
+        async def sync_running():                    # the sync's thread: it ends once asked to stop
+            while not stop.is_set():
+                await asyncio.sleep(0.05)
+            app._syncing = False
+        running = asyncio.ensure_future(sync_running())
+        t0 = asyncio.get_running_loop().time()
+        await app.delete_folder(root / "Vecchia")
+        await running
+        return asyncio.get_running_loop().time() - t0
+    took = asyncio.run(scene())
+    assert stop.is_set() and took < 2
+    assert not (root / "Vecchia").exists() and list(state.rglob("a.chs"))       # in the trash, not destroyed
+    assert synced and not app._renaming

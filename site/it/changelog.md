@@ -12,6 +12,20 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.95.1 — 10 dicembre 2026 {#v0.95.1}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.95.1) · app per macOS, Windows, Linux e Android
+
+- **Bozza importabile come brano**: se il testo di una bozza è un sorgente di chordsheet.com o ha gli accordi sopra le
+  parole, sopra lo spartito c'è **Importa come brano**: diventa un nuovo brano nella stessa cartella, la bozza resta.
+- **Editor**: **Ctrl+Spazio** apre a mano i suggerimenti delle direttive, anche su una riga vuota o dopo le prime
+  lettere di un nome; i suggerimenti sull'ultima riga non sono più tagliati.
+- **Finestre di *Inserisci*** con l'aspetto della palette degli editor visuali: riquadri con titolo, pulsanti per le
+  scelte brevi, menu per quelle lunghe, interruttori come pulsanti.
+- **Sincronizzazione**: cancellare, rinominare o spostare durante una sincronizzazione la mette in pausa e la fa
+  ripartire subito dopo, invece di aspettare a lungo e rinunciare; una cartella cancellata va subito nel cestino di
+  Google Drive con una sola operazione, non file per file.
+
 ## 0.91.4 — 9 dicembre 2026 {#v0.91.4}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.91.4) · app per macOS, Windows, Linux e Android

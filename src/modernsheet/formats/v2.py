@@ -105,9 +105,11 @@ class Parser(v1.Parser):
         if path in self.files:
             data = self.files[path]
             self.song.draft_text = data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data
+            self.song.draft_source = self.song.draft_text
             return
         try:
             self.song.draft_text = path.read_bytes().decode("utf-8", errors="replace")
+            self.song.draft_source = self.song.draft_text
         except OSError:
             self.warn(f"draft '{file}': file not found")
 

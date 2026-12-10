@@ -627,3 +627,60 @@ def test_sync_counts_the_songs(tmp_path, monkeypatch):
     (a / "new.chs").write_text("[F]")
     sa.sync(busy={"new.chs"})
     assert sa.progress == (5, 6)                         # open with unsaved changes: left for the next sync
+
+
+def test_delete_folder_at_once_on_the_remote(tmp_path):
+    """A folder deleted here goes on the remote in one operation (Syncer.delete_folder, SPEC §8.3b): the manifest
+    forgets its files and the next sync has nothing to do; if another device changed or added a file in it, nothing
+    is done at once and the normal sync keeps that edit."""
+    import shutil
+    from modernsheet import sync
+    local, remote = tmp_path / "local", tmp_path / "remote"
+    for d in (local, remote):
+        (d / "Jazz").mkdir(parents=True)
+    for i in range(30):
+        (local / "Jazz" / f"s{i}.chs").write_text(f"{{title: {i}}}\n")
+    (local / "Altro.chs").write_text("{title: A}\n")
+
+    def syncer():
+        return sync.Syncer(local, sync.FolderProvider(remote), sync.Manifest(tmp_path / "m.json"), trash=tmp_path / "t")
+    syncer().sync()
+    assert len(list((remote / "Jazz").iterdir())) == 30
+    shutil.rmtree(local / "Jazz")
+    s = syncer()
+    assert s.delete_folder("Jazz")
+    assert not (remote / "Jazz").exists() and (remote / "Altro.chs").exists()
+    assert not any(k.startswith("Jazz/") for k in s.manifest.files)
+    report = syncer().sync()
+    assert not report.deleted_remote and not report.downloaded and (local / "Altro.chs").exists()
+    # another device edited a song in the folder: not at once, and the sync brings the edit back
+    (local / "Pop").mkdir()
+    (local / "Pop" / "a.chs").write_text("{title: A}\n")
+    syncer().sync()
+    (remote / "Pop" / "a.chs").write_text("{title: A, edited elsewhere}\n")
+    shutil.rmtree(local / "Pop")
+    assert not syncer().delete_folder("Pop")
+    syncer().sync()
+    assert "edited elsewhere" in (local / "Pop" / "a.chs").read_text()
+
+
+def test_google_drive_folder_deleted_in_one_call(tmp_path):
+    """On Drive a folder deleted here is trashed with one call (DriveProvider.delete_folder), not one per file; the
+    other device then gets the deletion as usual (its files go to its trash)."""
+    import shutil
+    fake = FakeDrive()
+    a, sa = device(tmp_path, "A", G.DriveProvider(signed_in(tmp_path, fake, "a.json"), fake))
+    (a / "Jazz").mkdir()
+    for i in range(20):
+        (a / "Jazz" / f"s{i}.chs").write_text(f"{{title: {i}}}", encoding="utf-8")
+    (a / "Altro.chs").write_text("{title: A}", encoding="utf-8")       # (a library emptied entirely: remote_reset)
+    sa.sync()
+    fake.pending_polls = 1
+    b, sb = device(tmp_path, "B", G.DriveProvider(signed_in(tmp_path, fake, "b.json"), fake))
+    sb.sync()
+    shutil.rmtree(a / "Jazz")
+    fake.calls.clear()
+    assert sa.delete_folder("Jazz")
+    assert sum(c.startswith("PATCH") for c in fake.calls) == 1                     # the folder alone
+    assert not sa.sync().deleted_remote
+    assert len(sb.sync().deleted_local) == 20 and not (b / "Jazz").exists()

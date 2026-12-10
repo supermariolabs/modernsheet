@@ -237,6 +237,21 @@ def context(text: str, caret: int) -> tuple[int, str] | None:
     return brace + 1, prefix
 
 
+def manual_context(text: str, caret: int) -> tuple[str, int] | None:
+    """Completion asked for by hand (Ctrl+Space, ⌘+Space): (text, caret) where the list has something to offer. In a
+    directive's name already: as it is. On an empty line, or after a bare name at the start of a line ("tit"):
+    a `{` is written before it. Elsewhere (chords, lyrics, a directive's value): None."""
+    if context(text, caret):
+        return text, caret
+    line_start = text.rfind("\n", 0, caret) + 1
+    before = text[line_start:caret]
+    word = before.lstrip()
+    if not _NAME_RE.fullmatch(word):
+        return None
+    at = caret - len(word)
+    return text[:at] + "{" + text[at:], caret + 1
+
+
 def open_section(text: str, upto: int) -> str | None:
     """Kind of the section still open at offset `upto` (start_of_X without its end_of_X)."""
     kind = None
