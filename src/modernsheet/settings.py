@@ -33,6 +33,7 @@ CHOICES = {
     "library_view": ("cards", "list"),
     "sort_by": ("title", "artist", "key", "tempo", "modified"),
     "language": ("it", "en"),
+    "appearance": ("system", "light", "dark"),
     "sync_mode": ("none", "folder", "gdrive"),
 }
 
@@ -62,6 +63,7 @@ class Settings:
     show_examples: bool = True          # the built-in "Examples" folder in the library
     examples_told: bool = False         # the notice about the old copied "examples" folder was read
     language: str = "it"                # user interface language (see i18n.LANGUAGES)
+    appearance: str = "system"          # light or dark app: system (as the device), light, dark (SPEC §8.2)
     sync_mode: str = "none"             # none | folder | gdrive: see sync.py, gdrive.py
     sync_folder: str | None = None      # folder mode: the remote folder (e.g. inside iCloud Drive)
     sync_account: str | None = None     # gdrive mode: the Google account (e-mail) the library belongs to

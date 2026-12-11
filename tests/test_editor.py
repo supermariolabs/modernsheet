@@ -2108,3 +2108,55 @@ def test_delete_folder_pauses_a_running_sync(tmp_path):
     assert stop.is_set() and took < 2
     assert not (root / "Vecchia").exists() and list(state.rglob("a.chs"))       # in the trash, not destroyed
     assert synced and not app._renaming
+
+
+def test_appearance_follows_the_system_by_default_and_can_be_chosen():
+    import flet as ft
+    import main
+    from modernsheet.settings import Settings
+    assert Settings.from_json(None).appearance == "system"
+    assert Settings.from_json('{"appearance": "sepia"}').appearance == "system"      # unknown value: the default
+    app = main.App.__new__(main.App)
+    app.page = type("P", (), {})()
+    for mode, want in (("system", ft.ThemeMode.SYSTEM), ("light", ft.ThemeMode.LIGHT), ("dark", ft.ThemeMode.DARK)):
+        app.settings = Settings.from_json(None); app.settings.appearance = mode
+        app.apply_appearance()
+        assert app.page.theme_mode == want
+
+
+def test_the_first_start_asks_light_or_dark_with_a_picture_of_each():
+    import asyncio
+    import flet as ft
+    import main
+    app = main.App.__new__(main.App)
+    shown = []
+
+    class Page:
+        def show_dialog(self, d): shown.append(d)
+        def pop_dialog(self): pass
+        def update(self): pass
+    app.page = Page()
+    app.settings = main.Settings.from_json(None)
+    saved = []
+    app.set_appearance = lambda mode: saved.append(mode)
+
+    async def run():
+        task = asyncio.ensure_future(app.choose_appearance())
+        await asyncio.sleep(0)
+        row = shown[0].content.controls[1]
+        assert len(row.controls) == 2                       # light and dark, each with its picture
+        row.controls[1].on_click(None)                      # dark: tried at once on the whole app, not saved yet
+        assert app.page.theme_mode == ft.ThemeMode.DARK and not saved
+        shown[0].actions[1].on_click(None)                  # Confirm
+        await task
+    asyncio.run(run())
+    assert saved == ["dark"]
+
+
+def test_folder_and_special_cards_are_clickable_all_over():
+    """The click area fills the card (not just its text); the ⋮ stays above it, with its own clicks."""
+    import flet as ft
+    import main
+    card = main.App.special_card("list-music", "Setlist", "1", "#000000", "#FFFFFF", "", lambda e: None, menu=ft.Text("⋮"))
+    stack = card.content
+    assert stack.fit == ft.StackFit.EXPAND and stack.controls[0].on_click and stack.controls[-1].right == 0

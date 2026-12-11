@@ -6,6 +6,8 @@ import asyncio
 
 import flet as ft
 
+import palette as pal
+
 from modernsheet import report
 from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr
@@ -20,7 +22,7 @@ class ReportDialog:
         self.contact = ft.TextField(label=tr("rep.contact"), max_length=report.MAX_CONTACT, dense=True, counter="",
                                     keyboard_type=ft.KeyboardType.EMAIL, helper=tr("rep.contact_help"))
         self.song = ft.Checkbox(label=tr("rep.song"), value=False, visible=bool(song))
-        self.status = ft.Text("" if report.service_url() else tr("rep.inactive"), size=13, color=ft.Colors.ORANGE_800)
+        self.status = ft.Text("" if report.service_url() else tr("rep.inactive"), size=13, color=pal.AMBER)
         self.ok = ft.FilledButton(tr("rep.send"), disabled=True, on_click=self.send)
         self.cancel = ft.TextButton(tr("cancel"), on_click=lambda e: self.page.pop_dialog())
         self.copy = ft.TextButton(tr("rep.copy"), icon=ic.icon("copy", ic.SMALL + 2, ft.Colors.PRIMARY), on_click=self.copy_all)
@@ -28,8 +30,8 @@ class ReportDialog:
             tight=True, spacing=12, scroll=ft.ScrollMode.AUTO,
             horizontal_alignment=ft.CrossAxisAlignment.STRETCH, controls=[
                 self.text, self.contact, self.song,
-                ft.Text(tr("rep.data"), size=13, color=ft.Colors.BLUE_GREY_700),
-                ft.Container(ft.Text(info, size=12, selectable=True), bgcolor=ft.Colors.BLUE_GREY_50, border_radius=6,
+                ft.Text(tr("rep.data"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Container(ft.Text(info, size=12, selectable=True), bgcolor=ft.Colors.OUTLINE_VARIANT, border_radius=6,
                              padding=ft.Padding.all(10), width=float("inf")),
                 self.status]))
 
@@ -42,19 +44,19 @@ class ReportDialog:
         self.cancel.disabled = self.sending
         self.page.update()
 
-    def say(self, text: str, color=ft.Colors.RED_700):
+    def say(self, text: str, color=pal.RED):
         self.status.value, self.status.color = text, color
 
     async def copy_all(self, e=None):
         await self.clipboard.set(report.as_text(self.payload()))
-        self.say(tr("rep.copied"), ft.Colors.GREEN_700)
+        self.say(tr("rep.copied"), pal.GREEN)
         self.page.update()
 
     async def send(self, e=None):
         if self.sending:
             return
         self.sending = True
-        self.say(tr("rep.sending"), ft.Colors.BLUE_GREY_700)
+        self.say(tr("rep.sending"), ft.Colors.ON_SURFACE_VARIANT)
         self.refresh()
         try:
             number = await asyncio.to_thread(report.send, self.payload())

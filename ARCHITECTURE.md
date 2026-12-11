@@ -273,6 +273,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | `midi_turn.py` | cambio pagina da MIDI (mixin `MidiTurn`): un ascolto sul dispositivo scelto (`Settings.turn_input`), eventi *Indietro* / *Avanti* imparati in *Impostazioni › MIDI* (`turn_events`, `learn_turn`, `assign_turn`, `turn_action`) che chiamano `turn_page` come le frecce; chiuso mentre è aperto un editor con la sua tastiera (`close_turn_input` / `open_turn_input`) |
 | `report_dialog.py` | finestra *Segnala un problema* |
 | `busy.py` | velo "Un momento…" automatico su ogni azione (`Busy`): **mai chiamarlo a mano** |
+| `palette.py` | **i colori dell'app** (una tinta per tono: blu, rosso, ambra, verde, verde acqua, viola, più gli sfondi chiari): mai colori Material o esadecimali sparsi, grigi dai ruoli del tema; temi chiaro e scuro dal blu in `main.main`, scelta in `App.apply_appearance` (`settings.appearance`) |
 | `devlog.py` | log di sviluppo (solo da progetto, `flet run` o debugger; `MODERNSHEET_DEVLOG=0` lo spegne): `start` aggancia eventi dei controlli, azioni e testo degli editor visuali (`NoteDialog.do`, `ChordDialog.do`, `VisualDialog.record`/`run`) ed errori (`report.remember`); un file JSON per riga in `out/devlog/` per ogni avvio. **Per un bug dell'editor: leggi l'ultimo file** |
 
 ### 5.4 Meccanismi che attraversano l'app
@@ -311,7 +312,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | esempi | `src/examples/`, letti dall'app così come sono (mai copiati) |
 | dati dell'app | `FLET_APP_STORAGE_DATA` (impostata da Flet) |
 
-Variabili d'ambiente: `MODERNSHEET_LIBRARY`, `MODERNSHEET_GOOGLE_CLIENT_ID`, `MODERNSHEET_GOOGLE_CLIENT_SECRET` (il
+Variabili d'ambiente: `MODERNSHEET_FIRST_RUN=1` (mostra di nuovo la finestra di benvenuto del primo avvio, `App.choose_appearance`, senza toccare le impostazioni), `MODERNSHEET_LIBRARY`, `MODERNSHEET_GOOGLE_CLIENT_ID`, `MODERNSHEET_GOOGLE_CLIENT_SECRET` (il
 client OAuth; in alternativa `src/google_client.json`, fuori da git), `MODERNSHEET_REPORT_URL` (servizio delle
 segnalazioni). I vecchi nomi `CHORDSHEET_*` valgono ancora (`settings.env`).
 

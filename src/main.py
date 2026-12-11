@@ -28,6 +28,8 @@ from datetime import datetime
 from pathlib import Path
 
 import flet as ft
+
+import palette as pal
 import flet.canvas as cv
 
 from dataclasses import dataclass, field
@@ -66,7 +68,7 @@ FULL_BAR_OPACITY = 0.25         # the full screen's buttons over the music, as t
 SINGLE_MARGIN = 8              # free points around the page in single page full screen
 
 
-SYNC_RUNNING, SYNC_DONE, SYNC_PROBLEM = ft.Colors.ORANGE_700, ft.Colors.GREEN_600, ft.Colors.RED_700
+SYNC_RUNNING, SYNC_DONE, SYNC_PROBLEM = pal.AMBER, pal.GREEN, pal.RED
 SPIN_SECONDS = 1.0             # one turn of the sync icon while a sync is running
 
 
@@ -217,14 +219,14 @@ CARD_GAP = 10
 CARD_RIGHT = 16               # free room right of the card grid: the scrollbar, the ⋮ of the last card off the edge
 LIST_ROW_H = 72               # fixed height of a row of the list view (the A–Z index counts them)
 FOLDER_H = 124
-SAVE_COLOR = ft.Colors.GREEN_600               # the Save button when there is something to save
+SAVE_COLOR = pal.GREEN               # the Save button when there is something to save
 TAB_UNSAVED = "#A9DC76"                        # the same "unsaved" mark on the dark tabs
-FOLDER_COLOR = ft.Colors.AMBER_800             # folder icons (cards and list)
-CARD_TITLE_BG = "#0066CC"     # same blue as the section boxes of the sheet
-EXAMPLES_COLOR = "#6A3FA0"    # the "Examples" folder (read only, part of the app): purple, with its own icon
-EXAMPLES_BG = "#F1EAFA"
-CARD_LYRICS_BG = "#2E7D32"    # songs of words and chords ({view: lyrics}): green, with a "Lyrics" label
-DRAFT_COLOR = "#F07D1A"       # a draft ({draft}, SPEC §2.2c): its ribbon, as on the pages (layout.Layout.DRAFT_INK)
+FOLDER_COLOR = pal.AMBER             # folder icons (cards and list)
+CARD_TITLE_BG = pal.BLUE     # same blue as the section boxes of the sheet
+EXAMPLES_COLOR = pal.VIOLET    # the "Examples" folder (read only, part of the app): purple, with its own icon
+EXAMPLES_BG = pal.VIOLET_BG
+CARD_LYRICS_BG = pal.GREEN    # songs of words and chords ({view: lyrics}): green, with a "Lyrics" label
+DRAFT_COLOR = pal.RED       # a draft ({draft}, SPEC §2.2c): its ribbon, as on the pages (layout.Layout.DRAFT_INK)
 
 
 @dataclass
@@ -250,9 +252,9 @@ class Doc:
         return self.text != self.saved
 
 
-SAME_TITLE_COLOR = ft.Colors.ORANGE_800        # the detail that tells same-title songs apart
-DATE_COLOR = ft.Colors.BLUE_GREY_600           # small grey text on white: still 4.5:1 contrast
-HINT_COLOR = ft.Colors.BLUE_GREY_600
+SAME_TITLE_COLOR = pal.AMBER        # the detail that tells same-title songs apart
+DATE_COLOR = ft.Colors.ON_SURFACE_VARIANT           # small grey text on white: still 4.5:1 contrast
+HINT_COLOR = ft.Colors.ON_SURFACE_VARIANT
 
 
 def song_dates(s: library.SongFile) -> dict[str, str]:
@@ -288,7 +290,7 @@ def song_meta(s: library.SongFile) -> str:
 
 def meta_item(icon: str | None, text: str) -> ft.Control:
     """ "♫ G" on a song card: a small icon (optional) and the value."""
-    controls = [ic.icon(icon, 14, ft.Colors.BLUE_GREY_500)] if icon else []
+    controls = [ic.icon(icon, 14, ft.Colors.ON_SURFACE_VARIANT)] if icon else []
     return ft.Row(tight=True, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                   controls=controls + [ft.Text(text, size=13)])
 
@@ -463,11 +465,15 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     async def start(self):
         async with self.busy.working():          # the first reading of a large library takes seconds
             await self.load()
+        if self.first_run:
+            self.run(self.choose_appearance())
         self.run(self.sync_now())
         self.run(self.sync_loop())
 
     async def load(self):
         raw = await self.prefs.get(PREF_SETTINGS) or await self.prefs.get(PREF_LEGACY_SETTINGS)
+        # never started before (no settings saved yet); MODERNSHEET_FIRST_RUN=1 shows the welcome again, settings kept
+        self.first_run = not raw or env("FIRST_RUN") == "1"
         self.settings = Settings.from_json(raw)
         self.set_code_size(self.settings.editor_size, save=False)
         if not self.settings.library_root:
@@ -475,6 +481,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.opts = self.settings.layout_options()
         await self.find_home()
         self.apply_language()
+        self.apply_appearance()
         self.set_root(self.library_root())
         self.open_turn_input()                   # page turns from a MIDI pedal (midi_turn.py)
 
@@ -517,6 +524,83 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if self.screen == "library":              # put the new controls on the page
             self.page.appbar = self.lib_appbar
             self.page.controls = [ft.SafeArea(expand=True, content=self.lib_body)]
+
+    def apply_appearance(self):
+        """Light, dark or as the device (settings.appearance, SPEC §8.2): the sheets stay on white paper."""
+        self.page.theme_mode = {"light": ft.ThemeMode.LIGHT, "dark": ft.ThemeMode.DARK}.get(
+            self.settings.appearance, ft.ThemeMode.SYSTEM)
+
+    def set_appearance(self, mode: str):
+        if mode == self.settings.appearance:
+            return
+        self.settings.appearance = mode
+        self.run(self.save_settings())
+        self.apply_appearance()
+        self.page.update()
+
+    @staticmethod
+    def theme_sample(dark: bool) -> ft.Control:
+        """A small picture of the library in a theme, drawn with controls (fixed colours: it must look the same whatever
+        the theme in use): bar, search field, two song cards with their header, the main button."""
+        bg, card, ink, dim = ("#1C1D20", "#26282C", "#E6E8EB", pal.LINE_SOFT_DARK) if dark else \
+            ("#F1F2F4", "#FFFFFF", "#1C1D20", pal.LINE_SOFT_LIGHT)
+        head = pal.BLUE_ON_DARK if dark else pal.BLUE
+
+        def song():
+            return ft.Container(width=86, height=74, bgcolor=card, border_radius=6, content=ft.Column(spacing=6, controls=[
+                ft.Container(height=22, bgcolor=pal.BLUE, border_radius=ft.BorderRadius.only(top_left=6, top_right=6)),
+                ft.Container(height=4, width=50, bgcolor=dim, border_radius=2, margin=ft.Margin.only(left=8)),
+                ft.Container(height=4, width=36, bgcolor=dim, border_radius=2, margin=ft.Margin.only(left=8))]))
+        return ft.Container(width=210, height=160, bgcolor=bg, border_radius=10, padding=10, content=ft.Column(spacing=8, controls=[
+            ft.Container(height=6, width=60, bgcolor=ink, border_radius=3),
+            ft.Container(height=16, border_radius=8, border=ft.Border.all(1, dim)),
+            ft.Row([song(), song()], spacing=10),
+            ft.Row([ft.Container(height=14, width=56, bgcolor=head, border_radius=7)], alignment=ft.MainAxisAlignment.END)]))
+
+    async def choose_appearance(self):
+        """The very first start (no settings saved yet): light or dark, each with a picture of the app (SPEC §8.2);
+        "As the system" keeps the default. Later it is in Settings › General."""
+        fut = asyncio.get_running_loop().create_future()
+        chosen = {"mode": self.settings.appearance or "system"}
+        cards: dict[str, ft.Container] = {}
+
+        def show(mode: str):
+            """Try a theme: the whole app changes at once, behind the dialog; nothing is saved until Confirm."""
+            chosen["mode"] = mode
+            self.page.theme_mode = {"light": ft.ThemeMode.LIGHT, "dark": ft.ThemeMode.DARK}.get(mode, ft.ThemeMode.SYSTEM)
+            for m, c in cards.items():
+                on = m == mode
+                c.border = ft.Border.all(2.5 if on else 1, ft.Colors.PRIMARY if on else ft.Colors.OUTLINE_VARIANT)
+            system_btn.content = tr("first.appearance_system") + ("  \u2713" if mode == "system" else "")
+            self.page.update()
+
+        def confirm(e):
+            self.page.pop_dialog()
+            if not fut.done():
+                fut.set_result(chosen["mode"])
+
+        def choice(mode: str) -> ft.Control:
+            cards[mode] = ft.Container(
+                on_click=lambda e: show(mode), border_radius=14, padding=10, ink=True,
+                border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT), tooltip=tr(f"set.appearance.{mode}"),
+                content=ft.Column(tight=True, spacing=10, horizontal_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    self.theme_sample(mode == "dark"),
+                    ft.Row(tight=True, spacing=6, controls=[
+                        ic.icon("sun" if mode == "light" else "moon", 18, ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(tr(f"set.appearance.{mode}"), size=15, weight=ft.FontWeight.W_600)])]))
+            return cards[mode]
+        system_btn = ft.TextButton(tr("first.appearance_system"), on_click=lambda e: show("system"))
+        self.page.show_dialog(ft.AlertDialog(
+            modal=True, title=ft.Text(tr("first.appearance")),
+            content=ft.Column(tight=True, spacing=14, controls=[
+                ft.Text(tr("first.appearance_help"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
+                ft.Row(wrap=True, spacing=16, run_spacing=16, alignment=ft.MainAxisAlignment.CENTER,
+                       controls=[choice("light"), choice("dark")])]),
+            actions=[system_btn, ft.FilledButton(tr("first.appearance_ok"), on_click=confirm)]))
+        show(chosen["mode"])
+        mode = await fut
+        self.settings.appearance = ""                # so that set_appearance saves it even when it is "system"
+        self.set_appearance(mode)
 
     def set_language(self, lang: str):
         if lang == self.settings.language:
@@ -818,7 +902,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             self.toast(tr("gd.failed", err=err))
             return
         state = {"cancelled": False}
-        status = ft.Text(tr("gd.waiting"), size=12, color=ft.Colors.BLUE_GREY_600)
+        status = ft.Text(tr("gd.waiting"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
 
         def cancel(e=None):
             state["cancelled"] = True
@@ -906,14 +990,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         # how far a running sync is, on the icon like a notification: on a tablet there is no tooltip to hover
         self.sync_count = ft.Container(
             ft.Text("", size=9, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE, no_wrap=True), visible=False, top=0,
-            right=0, bgcolor="#C2410C", border_radius=7, padding=ft.Padding.symmetric(horizontal=4), ignore_interactions=True)
+            right=0, bgcolor=pal.RED, border_radius=7, padding=ft.Padding.symmetric(horizontal=4), ignore_interactions=True)
         self.sync_box = ft.Stack(height=48, clip_behavior=ft.ClipBehavior.NONE, controls=[
             ft.Container(self.sync_btn, padding=ft.Padding.symmetric(vertical=4)), self.sync_count])
         self.lib_appbar = ft.AppBar(
             title=ft.Text(tr("library"), size=18, weight=ft.FontWeight.W_600),
             actions=[
                 # which version is running, at a glance
-                ft.Text(tr("lib.version", v=__version__) + (f" · {COMMIT}" if COMMIT else ""), size=12, color=ft.Colors.BLUE_GREY_600, no_wrap=True),
+                ft.Text(tr("lib.version", v=__version__) + (f" · {COMMIT}" if COMMIT else ""), size=12, color=ft.Colors.ON_SURFACE_VARIANT, no_wrap=True),
                 ft.Container(width=6),
                 self.sync_box,
                 ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
@@ -923,7 +1007,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     items=[ft.PopupMenuItem(icon=ic.icon("file-text", ic.SMALL + 2),
                                             content=ft.Column(spacing=0, tight=True, controls=[
                                                 ft.Text(tr("lib.import_file")),
-                                                ft.Text(tr("lib.import_file_types"), size=11, color=ft.Colors.BLUE_GREY_500)]),
+                                                ft.Text(tr("lib.import_file_types"), size=11, color=ft.Colors.ON_SURFACE_VARIANT)]),
                                             on_click=self.pick_file),
                            ft.PopupMenuItem(icon=ic.icon("file-music", ic.SMALL + 2), content=ft.Text(tr("mxl.menu")),
                                             on_click=self.open_musicxml),
@@ -945,7 +1029,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.clear_btn = ic.button("x", tr("lib.clear_search"), self.clear_search, size=ic.SMALL + 2)
         # one menu for the sort field and its direction; the button shows both ("↑ Title")
         self.sort_icon = ic.icon("arrow-up-narrow-wide", ic.SMALL + 2)
-        self.sort_label = ft.Text("", size=13, color=ft.Colors.BLUE_GREY_700)
+        self.sort_label = ft.Text("", size=13, color=ft.Colors.ON_SURFACE_VARIANT)
         self.sort_menu = ft.PopupMenuButton(
             tooltip=tr("lib.sort"), menu_position=ft.PopupMenuPosition.UNDER,
             content=ft.Container(
@@ -979,7 +1063,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             self.folder_btn, self.folder_icon_btn, self.song_btn, self.setlist_btn,
             self.round_report(visible=self.report_on)])
         self.lib_body = ft.Container(expand=True, padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                                     bgcolor=ft.Colors.WHITE)
+                                     bgcolor=ft.Colors.SURFACE)
         # built once: redrawing only swaps the results, so the search field keeps its focus while typing
         self.lib_results = ft.Container(expand=True, on_size_change=self.on_results_size, size_change_interval=100)
         self.lib_width: float | None = None      # the real width of the results (page.width is not: window frame)
@@ -1138,7 +1222,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     def round_report(self, **kw) -> ft.Container:
         return ft.Container(
             width=ACTION_H, height=ACTION_H, shape=ft.BoxShape.CIRCLE, ink=True, alignment=ft.Alignment.CENTER,
-            bgcolor="#C2410C", tooltip=tr("rep.title"), on_click=self.open_report, content=ic.icon("bug", 22, ft.Colors.WHITE),
+            bgcolor=pal.RED, tooltip=tr("rep.title"), on_click=self.open_report, content=ic.icon("bug", 22, ft.Colors.WHITE),
             shadow=ft.BoxShadow(blur_radius=6, color=ft.Colors.with_opacity(0.3, ft.Colors.BLACK)), **kw)
 
     def place_actions(self):
@@ -1172,8 +1256,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             height=LETTER_H, padding=ft.Padding.only(left=2, right=4, top=10, bottom=2),
             content=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(letter, size=20, weight=ft.FontWeight.W_700,
-                        color=ft.Colors.BLUE_GREY_300 if going_on else CARD_TITLE_BG),
-                ft.Container(expand=True, height=1.5, bgcolor=ft.Colors.BLUE_GREY_200)]))
+                        color=ft.Colors.OUTLINE if going_on else ft.Colors.PRIMARY),
+                ft.Container(expand=True, height=1.5, bgcolor=ft.Colors.OUTLINE_VARIANT)]))
 
     def draw_letter_index(self, items: list[ft.Control], starts: dict[str, int], cards: bool, descending: bool):
         """The A–Z index right of the results (cards or list, grouped by letter): every letter, pale where there is
@@ -1203,7 +1287,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                            controls=[
             ft.Container(width=22, height=step, alignment=ft.Alignment.CENTER, on_click=jump(k),
                          content=ft.Text(k, size=min(12, step - 2), weight=ft.FontWeight.W_700,
-                                         color=CARD_TITLE_BG if k in present else ft.Colors.BLUE_GREY_200))
+                                         color=ft.Colors.PRIMARY if k in present else ft.Colors.OUTLINE_VARIANT))
             for k in letters])
         self.lib_index.visible = True
 
@@ -1324,10 +1408,10 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 expand=True, alignment=ft.MainAxisAlignment.CENTER,
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=14,
                 controls=[
-                    ic.icon("folder-open", ic.LARGE, ft.Colors.BLUE_GREY_300),
+                    ic.icon("folder-open", ic.LARGE, ft.Colors.OUTLINE),
                     ft.Text(tr("lib.choose_title"), size=18),
                     ft.Text(tr("lib.choose_help"),
-                            color=ft.Colors.BLUE_GREY_600),
+                            color=ft.Colors.ON_SURFACE_VARIANT),
                     ft.FilledButton(tr("lib.choose_button"), icon=ic.icon("folder-open", color=ft.Colors.ON_PRIMARY),
                                     on_click=self.pick_root),
                 ])
@@ -1349,7 +1433,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if searching:
             songs = library.sort_songs(library.search(self.examples if in_examples else self.tree, self.query), st.sort_by, st.sort_desc)
             self.crumbs.controls = [ft.Text(tr("lib.results", n=len(songs), folder=self.place_label(EXAMPLES) if in_examples else self.tree.name),
-                                            color=ft.Colors.BLUE_GREY_700)]
+                                            color=ft.Colors.ON_SURFACE_VARIANT)]
             folders = []
         else:
             songs = library.sort_songs(folder.songs, st.sort_by, st.sort_desc)
@@ -1395,11 +1479,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             starts = {k: i + 1 for k, i in starts.items()}
         self.draw_letter_index(items, starts if field else {}, cards, st.sort_desc)
         if at_home and not folders and not songs:                  # only the app's own folders: the library itself is empty
-            items.append(ft.Container(ft.Text(tr("lib.empty_folder"), color=ft.Colors.BLUE_GREY_600),
+            items.append(ft.Container(ft.Text(tr("lib.empty_folder"), color=ft.Colors.ON_SURFACE_VARIANT),
                                       padding=ft.Padding.all(16)))
         if not items:
             view: ft.Control = ft.Container(ft.Text(tr("lib.no_songs") if searching else tr("lib.empty_folder"),
-                                                    color=ft.Colors.BLUE_GREY_600), padding=ft.Padding.all(16))
+                                                    color=ft.Colors.ON_SURFACE_VARIANT), padding=ft.Padding.all(16))
         elif cards:
             self.cards.controls = items
             view = self.cards
@@ -1435,14 +1519,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.crumbs.controls = [
             ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(self.root)), ft.VerticalDivider(width=12),
             ft.TextButton(content=ft.Row(tight=True, spacing=6, controls=[
-                ic.icon("house", ic.SMALL + 2, ft.Colors.BLUE_700), ft.Text(self.home_label())]),
+                ic.icon("house", ic.SMALL + 2, ft.Colors.PRIMARY), ft.Text(self.home_label())]),
                 on_click=lambda e: self.go(self.root), tooltip=tr("lib.home", name=self.home_label())),
-            ic.icon("chevron-right", ic.SMALL, ft.Colors.BLUE_GREY_400), ft.Text(tr("sl.folder"), weight=ft.FontWeight.W_600)]
+            ic.icon("chevron-right", ic.SMALL, ft.Colors.OUTLINE), ft.Text(tr("sl.folder"), weight=ft.FontWeight.W_600)]
         items, self._lazy, self._unfilled, self._drawn = self.setlist_items(cards), False, {}, None
         self.lib_index.visible = False
         view = self.cards if cards else self.items
         view.controls = (self.card_rows(items, FOLDER_H) if cards else items) or [
-            ft.Container(ft.Text(tr("sl.none"), color=ft.Colors.BLUE_GREY_600), padding=ft.Padding.all(16))]
+            ft.Container(ft.Text(tr("sl.none"), color=ft.Colors.ON_SURFACE_VARIANT), padding=ft.Padding.all(16))]
         self.lib_results.content = view
         self.lib_body.content = self.lib_main
         n, w = self.fit_cards()
@@ -1484,12 +1568,12 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         ic.set_enabled(up, not at_root)
         for i, p in enumerate(parts):
             if i:
-                out.append(ic.icon("chevron-right", ic.SMALL, ft.Colors.BLUE_GREY_400))
+                out.append(ic.icon("chevron-right", ic.SMALL, ft.Colors.OUTLINE))
             label = self.home_label() if i == 0 else tr("lib.examples") if p == EXAMPLES else p.name
             current = p == folder.path
             if i == 0:
                 home = ft.Row(tight=True, spacing=6, controls=[
-                    ic.icon("house", ic.SMALL + 2, ft.Colors.ON_SURFACE if current else ft.Colors.BLUE_700),
+                    ic.icon("house", ic.SMALL + 2, ft.Colors.ON_SURFACE if current else ft.Colors.PRIMARY),
                     ft.Text(label, weight=ft.FontWeight.W_600 if current else None)])
                 out.append(ft.Container(home, padding=ft.Padding.symmetric(horizontal=8, vertical=6))
                            if current else ft.TextButton(content=home, on_click=lambda e: self.go(self.root),
@@ -1513,8 +1597,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                      if field and field == mark else None))
         return ft.ListTile(
             leading=ic.icon("file-text", 22, CARD_LYRICS_BG, tooltip=tr("lib.lyrics_tip")) if s.view == "lyrics"
-            else ic.icon("file-music", 22, CARD_TITLE_BG),
-            title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.BLUE_GREY_500, max_lines=lines,
+            else ic.icon("file-music", 22, ft.Colors.PRIMARY),
+            title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=lines,
                                                          overflow=ft.TextOverflow.ELLIPSIS if lines else None),
             trailing=ft.Row(tight=True, spacing=4, controls=[self.tag_chip(t) for t in s.tags[:4]] + (
                 [] if self.is_example(s.path) else [self.song_menu(s.path, s.title)])),
@@ -1551,12 +1635,12 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         references of other songs to its MusicXML files follow it."""
         name = ft.TextField(label=tr("lib.folder_name"), value=path.name, autofocus=True)
         info = [ft.Text(tr_count(sum(1 for _ in path.rglob("*.chs")), "songs"), size=12,
-                        color=ft.Colors.BLUE_GREY_600)]
+                        color=ft.Colors.ON_SURFACE_VARIANT)]
         refs = library.outside_refs(self.root, path)
         if refs:
             info.append(ft.Text(tr("lib.rename_refs", n=len({s for s, _ in refs})), size=12))
         if self.sync_state() is not None:
-            info.append(ft.Text(tr("lib.rename_synced"), size=12, color=ft.Colors.BLUE_GREY_600))
+            info.append(ft.Text(tr("lib.rename_synced"), size=12, color=ft.Colors.ON_SURFACE_VARIANT))
         choice = await self.ask(tr("lib.rename_title", name=path.name),
                                 ft.Column(tight=True, spacing=8, controls=[name, *info]),
                                 [(tr("cancel"), None), (tr("lib.rename"), "ok")])
@@ -1588,7 +1672,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         meta = []
         if lyrics:                                # the colour alone is not enough for everybody
             meta.append(ft.Container(ft.Text(tr("lib.lyrics"), size=11, weight=ft.FontWeight.W_600, color=CARD_LYRICS_BG),
-                                     bgcolor=ft.Colors.GREEN_50, border_radius=4, tooltip=tr("lib.lyrics_tip"),
+                                     bgcolor=pal.GREEN_BG, border_radius=4, tooltip=tr("lib.lyrics_tip"),
                                      padding=ft.Padding.symmetric(horizontal=6, vertical=1)))
         if s.key:
             meta.append(meta_item("music", pretty_chord(s.key)))
@@ -1598,7 +1682,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             meta.append(meta_item("metronome", f"{s.tempo} BPM"))
         one_line = dict(max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         rows: list[ft.Control] = [
-            ft.Text(s.artist or " ", size=13, color=ft.Colors.BLUE_GREY_600, **one_line),
+            ft.Text(s.artist or " ", size=13, color=ft.Colors.ON_SURFACE_VARIANT, **one_line),
             ft.Row(spacing=12, scroll=ft.ScrollMode.HIDDEN, controls=meta),
         ]
         if s.tags:
@@ -1650,8 +1734,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if example:
             sub += " · " + tr("lib.read_only")
         return ft.Card(
-            elevation=0, margin=0, bgcolor=EXAMPLES_BG if example else ft.Colors.AMBER_50, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=ft.Stack(controls=[
+            elevation=0, margin=0, bgcolor=EXAMPLES_BG if example else pal.AMBER_BG, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            # fit EXPAND: the clickable area fills the whole card, not just its text; the ⋮ above it keeps its own clicks
+            content=ft.Stack(fit=ft.StackFit.EXPAND, expand=True, controls=[
                 ft.Container(
                     padding=ft.Padding.only(left=14, right=14, top=12, bottom=12), ink=True,
                     on_click=lambda e: self.go(path), expand=True, tooltip=tr("lib.examples_tip") if example else None,
@@ -1659,12 +1744,12 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                         ic.icon("book-open", 30, EXAMPLES_COLOR) if example else ic.icon("folder", 30, FOLDER_COLOR),
                         ft.Container(ft.Text(name, size=16, weight=ft.FontWeight.W_600, max_lines=2,
                                              overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
-                        ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600)])),
+                        ft.Text(sub, size=12, color=ft.Colors.ON_SURFACE_VARIANT)])),
                 *([] if example else [ft.Container(self.folder_menu(path), right=0, top=0)])]))
 
     def tag_chip(self, tag: str) -> ft.Control:
         return ft.Container(
-            ft.Text(f"#{tag}", size=12, color=ft.Colors.BLUE_800), bgcolor=ft.Colors.BLUE_50, border_radius=10,
+            ft.Text(f"#{tag}", size=12, color=ft.Colors.PRIMARY), bgcolor=pal.BLUE_BG, border_radius=10,
             padding=ft.Padding.symmetric(horizontal=8, vertical=2), tooltip=tr("lib.tag_tooltip", tag=tag),
             on_click=lambda e: self.set_query(f"#{tag}"))
 
@@ -1737,7 +1822,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         name = ft.TextField(label=tr("lib.folder_name"), autofocus=True, value="")
         where = self.target_folder()
         choice = await self.ask(tr("new_folder"), ft.Column(tight=True, controls=[
-            name, ft.Text(tr("lib.new_in", folder=self.place_label(where)), size=12, color=ft.Colors.BLUE_GREY_600)]),
+            name, ft.Text(tr("lib.new_in", folder=self.place_label(where)), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]),
             [(tr("cancel"), None), (tr("lib.create"), "ok")])
         if choice != "ok":
             return
@@ -1756,7 +1841,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         where = self.target_folder()
         choice = await self.ask(tr("new_song"), ft.Column(tight=True, controls=[
             title, ft.Text(tr("lib.new_in", folder=self.place_label(where)),
-                           size=12, color=ft.Colors.BLUE_GREY_600)]), [(tr("cancel"), None), (tr("lib.create"), "ok")])
+                           size=12, color=ft.Colors.ON_SURFACE_VARIANT)]), [(tr("cancel"), None), (tr("lib.create"), "ok")])
         if choice != "ok":
             return
         name = (title.value or "").strip() or tr("new_song")
@@ -1800,9 +1885,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                       prefix_icon=ft.Container(ic.icon("folder", ic.SMALL + 2),
                                                                padding=ft.Padding.only(left=12, right=8)),
                                       on_submit=self.set_drive_folder, on_blur=self.set_drive_folder)
-        self.sync_folder_help = ft.Container(ft.Text(tr("sync.folder_help"), size=12, color=ft.Colors.BLUE_GREY_600),
+        self.sync_folder_help = ft.Container(ft.Text(tr("sync.folder_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                                              padding=ft.Padding.only(left=16, right=16, bottom=4))
-        self.sync_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
+        self.sync_info = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.sync_now_btn = ft.OutlinedButton(tr("sync.now"), icon=ic.icon("refresh-cw", ic.SMALL + 2, ft.Colors.PRIMARY),
                                               on_click=self.sync_now)
         self.pdf_choose = action(tr("choose"), tr("set.pdf_folder"), self.pick_pdf_dir)
@@ -1831,6 +1916,10 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             selected=[self.settings.language], show_selected_icon=False,
             segments=[ft.Segment(value=code, label=ft.Text(name)) for code, name in LANGUAGES.items()],
             on_change=lambda e: self.set_language(e.control.selected[0]))
+        self.set_appearance_btn = ft.SegmentedButton(
+            selected=[self.settings.appearance], show_selected_icon=False,
+            segments=[ft.Segment(value=m, label=ft.Text(tr(f"set.appearance.{m}"))) for m in ("system", "light", "dark")],
+            on_change=lambda e: self.set_appearance(e.control.selected[0]))
         self.set_examples = ft.Switch(value=True, on_change=lambda e: self.set_default("show_examples", e.control.value))
         self.set_colors = ft.Switch(value=False, on_change=lambda e: self.set_default(
             "label_colors", "by_type" if e.control.value else "theme"))
@@ -1844,39 +1933,40 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             segments=[ft.Segment(value=v, label=ft.Text(tr(f"opt.fit.{v}"))) for v in ("page", "width")],
             on_change=lambda e: self.set_default("full_fit", e.control.selected[0]))
         self.midi_dd = ft.Dropdown(width=340, dense=True, on_select=self.set_midi_port)
-        self.midi_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600)
+        self.midi_info = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.midi_names = ft.Column(spacing=8)
         self.map_rows = ft.Column(spacing=0)
 
         def option(title: str, subtitle: str, control: ft.Control) -> ft.Control:
-            return ft.ListTile(title=ft.Text(title), subtitle=ft.Text(subtitle, color=ft.Colors.BLUE_GREY_600),
+            return ft.ListTile(title=ft.Text(title), subtitle=ft.Text(subtitle, color=ft.Colors.ON_SURFACE_VARIANT),
                                trailing=control)
 
         def heading(text: str) -> ft.Control:
-            return ft.Container(ft.Text(text, weight=ft.FontWeight.W_600, color=ft.Colors.BLUE_700),
+            return ft.Container(ft.Text(text, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY),
                                 padding=ft.Padding.only(left=16, top=16, bottom=4))
 
         self.set_body = ft.Container(
-            expand=True, bgcolor=ft.Colors.WHITE,
+            expand=True, bgcolor=ft.Colors.SURFACE,
             content=ft.ListView(expand=True, padding=ft.Padding.symmetric(horizontal=8, vertical=8), controls=[
                 ft.Row(alignment=ft.MainAxisAlignment.CENTER, controls=[ft.Container(
                     expand=True, max_width=760,
                     content=ft.Column(spacing=0, controls=[
                     heading(tr("set.general")),
                     option(tr("set.language"), tr("set.language_help"), self.set_lang),
+                    option(tr("set.appearance"), tr("set.appearance_help"), self.set_appearance_btn),
                     ft.Divider(height=24),
                     heading(tr("set.folders")),
                     self.root_tile,
                     self.pdf_tile,
                     ft.ListTile(leading=ic.icon("archive", 22), title=ft.Text(tr("set.export_library")),
-                                subtitle=ft.Text(tr("set.export_library_help"), color=ft.Colors.BLUE_GREY_600),
+                                subtitle=ft.Text(tr("set.export_library_help"), color=ft.Colors.ON_SURFACE_VARIANT),
                                 trailing=action(tr("set.export_short"), tr("set.export_library"),
                                                 self.export_library_zip)),
                     ft.Divider(height=24),
                     heading(tr("sync.section")),
                     self.sync_folder_help,
                     self.sync_tile,
-                    ft.Container(ft.Text(tr("gd.help"), size=12, color=ft.Colors.BLUE_GREY_600),
+                    ft.Container(ft.Text(tr("gd.help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                                  padding=ft.Padding.only(left=16, right=16, top=8)),
                     self.gd_tile,
                     ft.Container(self.gd_folder, padding=ft.Padding.only(left=72, right=16, bottom=8)),
@@ -1886,7 +1976,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     option(tr("set.show_examples"), tr("set.show_examples_help"), self.set_examples),
                     ft.Divider(height=24),
                     heading(tr("set.display")),
-                    ft.Container(ft.Text(tr("set.display_help"), size=12, color=ft.Colors.BLUE_GREY_600),
+                    ft.Container(ft.Text(tr("set.display_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                                  padding=ft.Padding.only(left=16, bottom=4)),
                     option(tr("set.theme"), tr("set.theme_help"), self.set_theme),
                     option(tr("set.font"), tr("set.font_help"), self.set_font.control),
@@ -1903,18 +1993,18 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     option(tr("set.full_fit"), tr("set.full_fit_help"), self.set_fit),
                     ft.Divider(height=24),
                     heading(tr("midi.section")),
-                    ft.Container(ft.Text(tr("midi.help"), size=12, color=ft.Colors.BLUE_GREY_600),
+                    ft.Container(ft.Text(tr("midi.help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                                  padding=ft.Padding.only(left=16, right=16, bottom=4)),
                     ft.ListTile(leading=ic.icon("keyboard-music", 22), title=ft.Text(tr("midi.port")),
                                 subtitle=ft.Column(tight=True, spacing=2, controls=[
-                                    ft.Text(tr("midi.port_help"), color=ft.Colors.BLUE_GREY_600), self.midi_info])),
+                                    ft.Text(tr("midi.port_help"), color=ft.Colors.ON_SURFACE_VARIANT), self.midi_info])),
                     ft.Container(ft.Row(wrap=True, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                         controls=[self.midi_dd,
                                                   ic.button("refresh-cw", tr("midi.refresh"),
                                                             lambda e: self.draw_settings())]),
                                  padding=ft.Padding.only(left=72, right=16, bottom=8)),
                     ft.ListTile(leading=ic.icon("signpost", 22), title=ft.Text(tr("midi.names")),
-                                subtitle=ft.Text(tr("midi.names_help"), color=ft.Colors.BLUE_GREY_600)),
+                                subtitle=ft.Text(tr("midi.names_help"), color=ft.Colors.ON_SURFACE_VARIANT)),
                     ft.Container(ft.Column(spacing=8, controls=[
                         self.midi_names,
                         ft.TextButton(tr("midi.add_name"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
@@ -1922,11 +2012,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                  padding=ft.Padding.only(left=72, right=16, bottom=12)),
                     ft.ListTile(leading=ic.icon("book-open", 22), title=ft.Text(tr("turn.section")),
                                 subtitle=ft.Column(tight=True, spacing=2, controls=[
-                                    ft.Text(tr("turn.section_help"), color=ft.Colors.BLUE_GREY_600), self.turn_info])),
+                                    ft.Text(tr("turn.section_help"), color=ft.Colors.ON_SURFACE_VARIANT), self.turn_info])),
                     ft.Container(ft.Column(spacing=6, controls=[self.turn_dd, self.turn_rows]),
                                  padding=ft.Padding.only(left=72, right=16, bottom=12)),
                     ft.ListTile(leading=ic.icon("sliders-horizontal", 22), title=ft.Text(tr("map.section")),
-                                subtitle=ft.Text(tr("map.section_help"), color=ft.Colors.BLUE_GREY_600)),
+                                subtitle=ft.Text(tr("map.section_help"), color=ft.Colors.ON_SURFACE_VARIANT)),
                     ft.Container(ft.Column(spacing=4, controls=[
                         self.map_rows,
                         ft.TextButton(tr("map.new"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
@@ -1960,7 +2050,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             root = tr("set.examples", path=default)
         else:
             root = str(self.root)
-        self.root_tile.subtitle = ft.Text(root, color=ft.Colors.BLUE_GREY_600)
+        self.root_tile.subtitle = ft.Text(root, color=ft.Colors.ON_SURFACE_VARIANT)
         # a synced library lives in its local copy: its folder is not chosen here
         self.root_choose.visible = not syncing
         self.root_reset.visible = not syncing and self.root != default and not env("LIBRARY")
@@ -1969,7 +2059,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.root_tile.trailing.visible = not self.store
         self.pdf_tile.visible = self.sync_tile.visible = self.sync_folder_help.visible = not self.store
         self.sync_tile.subtitle = ft.Text(st.sync_folder if st.sync_mode == "folder" and st.sync_folder
-                                          else tr("sync.folder_none"), color=ft.Colors.BLUE_GREY_600)
+                                          else tr("sync.folder_none"), color=ft.Colors.ON_SURFACE_VARIANT)
         self.sync_stop.visible = st.sync_mode == "folder"
         auth = self.google_auth()
         signed_in = bool(auth and auth.signed_in)
@@ -1979,7 +2069,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             gd_sub = tr("gd.connected", account=st.sync_account)
         else:
             gd_sub = tr("gd.not_connected")
-        self.gd_tile.subtitle = ft.Text(gd_sub, color=ft.Colors.BLUE_GREY_600)
+        self.gd_tile.subtitle = ft.Text(gd_sub, color=ft.Colors.ON_SURFACE_VARIANT)
         self.gd_connect.visible = bool(self.google_client()) and not signed_in
         # (gd_folder.value is not refreshed here: a background sync would overwrite what is being typed)
         self.gd_disconnect.visible = signed_in
@@ -1987,7 +2077,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.sync_now_btn.disabled = self._syncing
         self.sync_info.value = self.sync_status_text() if syncing else ""
         self.pdf_tile.subtitle = ft.Text(st.pdf_dir or tr("set.pdf_ask"),
-                                         color=ft.Colors.BLUE_GREY_600)
+                                         color=ft.Colors.ON_SURFACE_VARIANT)
         self.pdf_clear.visible = bool(st.pdf_dir)
         self.set_theme.selected = [st.theme]
         self.set_font.segments = look_choice(font_options(st.theme), None).segments
@@ -2030,7 +2120,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(name, weight=ft.FontWeight.W_500, width=180, no_wrap=True,
                         overflow=ft.TextOverflow.ELLIPSIS, tooltip=name),
-                ft.Text(tr("map.count", n=len(m)), size=12, color=ft.Colors.BLUE_GREY_500, width=90),
+                ft.Text(tr("map.count", n=len(m)), size=12, color=ft.Colors.ON_SURFACE_VARIANT, width=90),
                 ft.TextButton(tr("map.edit"), tooltip=tr("map.edit_tip", name=name),
                               on_click=lambda e, n=name: self.run(self.edit_mapping(n))),
                 ic.button("trash-2", tr("map.delete_tip", name=name),
@@ -2363,7 +2453,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.build_full_view()
         self.build_midi_turn()
         self.preview_view = (0.0, 0.0)        # visible part of the preview: scroll offset and height
-        self.error_box = ft.Container(visible=False, bgcolor=ft.Colors.RED_50,
+        self.error_box = ft.Container(visible=False, bgcolor=pal.RED_BG,
                                       padding=ft.Padding.symmetric(horizontal=12, vertical=6))
         # always visible: transposition and the button that opens the display options (closed at first:
         # they would take two or three rows on an iPad)
@@ -2385,7 +2475,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.links_row = ft.Row(spacing=4, tight=True, wrap=True, vertical_alignment=ft.CrossAxisAlignment.CENTER)
         self.song_links, self.draft_import = [], None
         bar = ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-            ft.Text(tr("ed.transpose"), color=ft.Colors.BLUE_GREY_700),
+            ft.Text(tr("ed.transpose"), color=ft.Colors.ON_SURFACE_VARIANT),
             ic.button("minus", tr("ed.semitone_down"), lambda e: self.set_transpose(-1)),
             self.tr_label,
             ic.button("plus", tr("ed.semitone_up"), lambda e: self.set_transpose(+1)),
@@ -2418,7 +2508,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             on_hover=lambda e: self.hover_full_bar(e.data in (True, "true")),
             content=ft.Row(wrap=True, spacing=10, run_spacing=8, alignment=ft.MainAxisAlignment.END, controls=[self.turn_bar, self.view_bar, self.zoom_bar,
                 # the way out: its icon alone, round as the zoom's pill (the tooltip names it)
-                ft.Container(bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50), border_radius=20, width=40,
+                ft.Container(bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.OUTLINE_VARIANT), border_radius=20, width=40,
                              height=40, alignment=ft.Alignment.CENTER, content=ic.button(
                                  "minimize", tr("ed.exit_fullscreen_tip"), lambda e: self.set_fullscreen(False), size=18))]))
 
@@ -3083,17 +3173,17 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         out: list[ft.PopupMenuItem] = []
         for group, items in choices:
             out.append(ft.PopupMenuItem(height=30, disabled=True, content=ft.Text(
-                tr(f"wiz.group.{group}"), size=11, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_400)))
+                tr(f"wiz.group.{group}"), size=11, weight=ft.FontWeight.W_700, color=ft.Colors.OUTLINE)))
             for b, why in items:
                 out.append(ft.PopupMenuItem(
                     height=52, disabled=bool(why), on_click=lambda e, b=b: self.run(self.guided_block(b)),
                     content=ft.Row(spacing=12, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-                        ic.icon(b.icon, 18, ft.Colors.BLUE_GREY_300 if why else ft.Colors.PRIMARY),
+                        ic.icon(b.icon, 18, ft.Colors.OUTLINE if why else ft.Colors.PRIMARY),
                         ft.Column(tight=True, spacing=0, controls=[
                             ft.Text(tr(f"wiz.{b.id}"), size=14,
-                                    color=ft.Colors.BLUE_GREY_300 if why else ft.Colors.ON_SURFACE),
+                                    color=ft.Colors.OUTLINE if why else ft.Colors.ON_SURFACE),
                             ft.Text(tr(why) if why else tr(f"wiz.{b.id}.short"), size=12, width=260,
-                                    color=ft.Colors.ORANGE_800 if why else ft.Colors.BLUE_GREY_500)])])))
+                                    color=pal.AMBER if why else ft.Colors.ON_SURFACE_VARIANT)])])))
         self.insert_menu.items = out
         if self.screen == "editor":
             self.page.update()
@@ -3112,14 +3202,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         rows: list[ft.Control] = []
         for group, items in self.insert_choices():
             rows.append(ft.Container(ft.Text(tr(f"wiz.group.{group}"), size=11, weight=ft.FontWeight.W_700,
-                                             color=ft.Colors.BLUE_GREY_400), padding=ft.Padding.only(left=16, top=8)))
+                                             color=ft.Colors.OUTLINE), padding=ft.Padding.only(left=16, top=8)))
             for b, why in items:
                 rows.append(ft.ListTile(
                     dense=True, disabled=bool(why), on_click=lambda e, b=b: pick(b),
-                    leading=ic.icon(b.icon, 20, ft.Colors.BLUE_GREY_300 if why else ft.Colors.PRIMARY),
+                    leading=ic.icon(b.icon, 20, ft.Colors.OUTLINE if why else ft.Colors.PRIMARY),
                     title=ft.Text(tr(f"wiz.{b.id}")),
                     subtitle=ft.Text(tr(why) if why else tr(f"wiz.{b.id}.short"), size=12,
-                                     color=ft.Colors.ORANGE_800 if why else ft.Colors.BLUE_GREY_500)))
+                                     color=pal.AMBER if why else ft.Colors.ON_SURFACE_VARIANT)))
         self.page.show_dialog(ft.AlertDialog(
             modal=False, title=ft.Text(tr("wiz.menu")), content_padding=ft.Padding.only(top=8, bottom=8),
             content=ft.Container(width=380, content=ft.Column(tight=True, spacing=0, scroll=ft.ScrollMode.AUTO,
@@ -3148,8 +3238,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         NONE = "\u2205"                                  # Dropdown keys cannot be empty
 
         code = ft.Text("", style=code_style(EDITOR_FG), selectable=True)
-        where = ft.Text(tr(f"wiz.where.{block.placement(values)}"), size=12, color=ft.Colors.BLUE_GREY_600)
-        problem = ft.Text("", size=12, color=ft.Colors.ORANGE_900, visible=False)
+        where = ft.Text(tr(f"wiz.where.{block.placement(values)}"), size=12, color=ft.Colors.ON_SURFACE_VARIANT)
+        problem = ft.Text("", size=12, color=pal.AMBER, visible=False)
         insert_btn = ft.FilledButton(tr("wiz.update" if block.placement(values) == "header" else "wiz.insert"))
         # the fields look as the visual editors' palette (SPEC §8.2): each in a titled box (tool_group), a short choice
         # as palette buttons, a long one as a menu like the chords' Quality, switches as buttons that light up
@@ -3217,10 +3307,10 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
                 def set_switch(_opts, value, b=b):
                     on = bool(value)
-                    b.bgcolor = ft.Colors.with_opacity(0.15, NSELECT) if on else ft.Colors.SURFACE
-                    b.border = ft.Border.all(1, ft.Colors.with_opacity(0.55, NSELECT) if on else TOOL_BORDER)
+                    b.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if on else ft.Colors.SURFACE
+                    b.border = ft.Border.all(1, ft.Colors.with_opacity(0.55, ft.Colors.PRIMARY) if on else TOOL_BORDER)
                     txt = b.content.controls[-1]
-                    txt.color = NSELECT if on else ft.Colors.ON_SURFACE_VARIANT
+                    txt.color = ft.Colors.PRIMARY if on else ft.Colors.ON_SURFACE_VARIANT
                     txt.weight = ft.FontWeight.W_600 if on else ft.FontWeight.W_400
                 setters[f.key] = set_switch
                 groups[f.key] = b
@@ -3279,7 +3369,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             title=ft.Row(spacing=10, controls=[ic.icon(block.icon, 22, ft.Colors.PRIMARY), ft.Text(tr(f"wiz.{block.id}"))]),
             content=ft.Container(width=wide, content=ft.Column(
                 tight=True, spacing=12, scroll=ft.ScrollMode.AUTO, controls=[
-                    ft.Text(tr(f"wiz.{block.id}.help"), size=13, color=ft.Colors.BLUE_GREY_700),
+                    ft.Text(tr(f"wiz.{block.id}.help"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                     ft.Row(wrap=True, spacing=GROUP_GAP, run_spacing=GROUP_GAP, controls=boxes),
                     where, problem, code_box])),
             actions=[ft.TextButton(tr("cancel"), on_click=lambda e: done(False)), insert_btn]))
@@ -3671,7 +3761,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.error_box.visible = bool(self.error)
         if self.error:
             self.error_box.content = ft.Text(tr("ed.engine_error", err=self.error),
-                                             size=12, color=ft.Colors.RED_900)
+                                             size=12, color=pal.RED)
         self.draw_warnings()
         self.update_chrome()
         if self.dl:
@@ -3723,7 +3813,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.preview_view = (e.pixels, e.viewport_dimension)
 
     # ---- the block at the caret, framed in the preview
-    FRAME_COLORS = {"chords": "#1E6FD9", "notes": "#8E44AD", "xml": "#00897B", "ref": "#E67E22"}
+    FRAME_COLORS = {"chords": pal.BLUE, "notes": pal.VIOLET, "xml": pal.TEAL, "ref": pal.AMBER}
 
     def frame_canvas(self, page: int, w: float, h: float) -> cv.Canvas:
         if page == 0:
@@ -3777,7 +3867,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 r = rows.setdefault((page, round(y1, 1)), [x0, x1, y0 - down, y1 + up])
                 r[0], r[1] = min(r[0], x0), max(r[1], x1)
                 r[2], r[3] = min(r[2], y0 - down), max(r[3], y1 + up)
-        color = self.FRAME_COLORS.get(block[0], "#1E6FD9") if block else None
+        color = self.FRAME_COLORS.get(block[0], pal.BLUE) if block else None
         H, k = self.dl.page_size[1], self.scale
         for i, c in enumerate(self.frame_canvases):
             c.shapes = [cv.Rect((x0 - 4) * k, (H - y1) * k, (x1 - x0 + 8) * k, (y1 - y0) * k,
@@ -3810,11 +3900,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.run(self.pages.scroll_to(offset=target, duration=250))
 
     def draw_warnings(self):
-        items = [ft.Text(f"ℹ {n}", size=12, color=ft.Colors.BLUE_GREY_700) for n in self.notes]
+        items = [ft.Text(f"ℹ {n}", size=12, color=ft.Colors.ON_SURFACE_VARIANT) for n in self.notes]
         for w in (self.dl.warnings if self.dl else []):
             line = library.warning_line(w)
             items.append(ft.Container(
-                ft.Text(f"⚠ {w}", size=12, color=ft.Colors.AMBER_900),
+                ft.Text(f"⚠ {w}", size=12, color=pal.AMBER),
                 tooltip=tr("ed.goto_line") if line else None,
                 on_click=(lambda e, n=line: self.run(self.goto_line(n))) if line else None))
         self.warn_list.controls = [ft.Container(c, padding=ft.Padding.symmetric(horizontal=12, vertical=2))
@@ -3922,7 +4012,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         name = ft.TextField(label=tr("ed.file_name"), autofocus=True, suffix=ft.Text(library.EXT), value=self.path.stem)
         choice = await self.ask(tr("ed.save_copy_title"), ft.Column(tight=True, spacing=8, controls=[
             ft.Text(tr("ed.save_copy_text")), name,
-            ft.Text(tr("lib.new_in", folder=self.place_label(self.root)), size=12, color=ft.Colors.BLUE_GREY_600)]),
+            ft.Text(tr("lib.new_in", folder=self.place_label(self.root)), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]),
             [(tr("cancel"), None), (tr("save"), "ok")])
         if choice != "ok":
             return False
@@ -3984,7 +4074,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                                 value=self.path.stem if self.path else (self.song_title or self.name))
             choice = await self.ask(tr("ed.save_as"), ft.Column(tight=True, controls=[
                 name, ft.Text(tr("lib.new_in", folder=self.place_label(folder)), size=12,
-                              color=ft.Colors.BLUE_GREY_600)]),
+                              color=ft.Colors.ON_SURFACE_VARIANT)]),
                 [(tr("cancel"), None), (tr("ed.other_place"), "other"), (tr("save"), "ok")])
             if choice is None:
                 return False
@@ -4682,8 +4772,17 @@ async def main(page: ft.Page):
     page.title = "Modern Sheet"
     if page.platform == ft.PagePlatform.WINDOWS:          # window icon while developing (flet run)
         page.window.icon = str(HERE / "assets" / "icon.ico")
-    page.theme_mode = ft.ThemeMode.LIGHT
-    page.bgcolor = ft.Colors.GREY_200
+    page.theme_mode = ft.ThemeMode.SYSTEM               # until the settings are read (App.apply_appearance)
+    # one palette for the whole app (palette.py): Material's own colours (primary, errors…) from the same blue and red,
+    # light and dark; the backgrounds are the theme's, so they follow it
+    page.theme = ft.Theme(color_scheme_seed=pal.BLUE, color_scheme=ft.ColorScheme(primary=pal.BLUE, error=pal.RED,
+                                                                               secondary=pal.VIOLET, tertiary=pal.TEAL,
+                                                                               secondary_container=pal.GREY_LIGHT,
+                                                                               outline=pal.LINE_LIGHT, outline_variant=pal.LINE_SOFT_LIGHT))
+    page.dark_theme = ft.Theme(color_scheme_seed=pal.BLUE, color_scheme=ft.ColorScheme(
+        primary=pal.BLUE_ON_DARK, error=pal.RED_ON_DARK, tertiary=pal.TEAL,
+        secondary_container=pal.GREY_DARK, outline=pal.LINE_DARK, outline_variant=pal.LINE_SOFT_DARK))
+    page.bgcolor = ft.Colors.SURFACE_CONTAINER
     page.fonts = dict(FLET_FONTS)        # same font files the engine measures with
     page.fonts[CODE_FONT] = "fonts/DejaVuSansMono.ttf"
     app = App(page)

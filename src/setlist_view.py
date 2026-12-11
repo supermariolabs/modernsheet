@@ -11,17 +11,19 @@ from datetime import date, datetime
 from pathlib import Path
 
 import flet as ft
+
+import palette as pal
 import flet.canvas as cv
 
-from modernsheet import library, report, setlist
+from modernsheet import keyfind, library, parse, report, setlist
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
 from modernsheet.fonts import registry
 from modernsheet.i18n import tr, tr_count
 from modernsheet.theory import pretty_chord
 
-COLOR = "#AD1457"                # dark magenta: folders are amber, examples purple, songs blue or green
-BG = "#FCE4EC"
+COLOR = pal.TEAL                # dark magenta: folders are amber, examples purple, songs blue or green
+BG = pal.TEAL_BG
 LIST_W = 400                     # the songs' column of the setlist screen
 STRIP_H = 44                     # the line at the top of the live mode
 SYNC_AFTER = 3                   # seconds without changes before a setlist is synced
@@ -83,14 +85,15 @@ class Setlists:
     def special_card(icon: str, title: str, sub: str, color: str, bg: str, tip: str, on_click, menu=None) -> ft.Control:
         return ft.Card(
             elevation=0, margin=0, bgcolor=bg, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-            content=ft.Stack(controls=[
+            # fit EXPAND: the clickable area fills the whole card, not just its text; the ⋮ above it keeps its own clicks
+            content=ft.Stack(fit=ft.StackFit.EXPAND, expand=True, controls=[
                 ft.Container(
                     padding=ft.Padding.only(left=14, right=14, top=12, bottom=12), ink=True, on_click=on_click, expand=True,
                     tooltip=tip, content=ft.Column(spacing=5, controls=[
                         ic.icon(icon, 30, color),
                         ft.Container(ft.Text(title, size=16, weight=ft.FontWeight.W_600, max_lines=2,
                                              overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
-                        ft.Text(sub, size=12, color=ft.Colors.BLUE_GREY_600, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)])),
+                        ft.Text(sub, size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)])),
                 *([ft.Container(menu, right=0, top=0)] if menu else [])]))
 
     def setlist_items(self, cards: bool) -> list[ft.Control]:
@@ -229,7 +232,7 @@ class Setlists:
                                               padding=ft.Padding.only(bottom=12))
         self.sl_pages = ft.ListView(expand=True, spacing=14, padding=ft.Padding.all(16))
         self.sl_body = ft.Row(expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH, controls=[
-            ft.Container(width=LIST_W, bgcolor=ft.Colors.WHITE, content=ft.Column(spacing=0, controls=[
+            ft.Container(width=LIST_W, bgcolor=ft.Colors.SURFACE, content=ft.Column(spacing=0, controls=[
                 self.sl_rows,
                 ft.Container(ft.FilledTonalButton(tr("sl.add_songs"), icon=ic.icon("plus", ic.SMALL + 2), on_click=self.pick_songs),
                              padding=ft.Padding.all(12))])),
@@ -292,15 +295,15 @@ class Setlists:
             text = [ft.Text(song.title, weight=ft.FontWeight.W_600, **one_line)]
             if e.note or song.artist:
                 text.append(ft.Text(e.note or song.artist, size=12, italic=bool(e.note), **one_line,
-                                    color=ft.Colors.BLUE_GREY_700 if e.note else ft.Colors.BLUE_GREY_500))
-            key = setlist.played_key(song.key, e.key)
+                                    color=ft.Colors.ON_SURFACE_VARIANT if e.note else ft.Colors.ON_SURFACE_VARIANT))
             right = [
                 ic.button("minus", tr("ed.semitone_down"), lambda ev: self.step_entry(i, -1), size=14),
-                self.key_label(song, e, key),
-                ic.button("plus", tr("ed.semitone_up"), lambda ev: self.step_entry(i, 1), size=14)]
+                self.offset_label(song, e),
+                ic.button("plus", tr("ed.semitone_up"), lambda ev: self.step_entry(i, 1), size=14),
+                self.key_column(song, e)]
         else:                                                # red and struck through, and said in words too
             menu = [item("refresh-cw", "sl.relink", self.relink_entry)] + menu
-            red = ft.Colors.RED_700
+            red = pal.RED
             text = [ft.Text(Path(e.song).stem, color=red, style=ft.TextStyle(decoration=ft.TextDecoration.LINE_THROUGH), **one_line),
                     ft.Row(spacing=5, controls=[ic.icon("x", 13, red), ft.Text(tr("sl.not_found"), size=12, color=red)])]
             right = []
@@ -309,28 +312,53 @@ class Setlists:
             # they are, and the list, which the drag had already reordered on the screen, would look as before
             key=f"sl{id(e)}", ink=True, on_click=lambda ev: self.select_entry(i), bgcolor=BG if i == self.sl_at else None,
             padding=ft.Padding.only(left=4, top=5, bottom=5), tooltip=e.song,
-            border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.BLUE_GREY_50)),
+            border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
             content=ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.ReorderableDragHandle(mouse_cursor=ft.MouseCursor.GRAB, content=ft.Container(
-                    ic.icon("grip-vertical", 18, ft.Colors.BLUE_GREY_300), padding=ft.Padding.all(6))),
-                ft.Text(str(i + 1), width=24, size=13, color=ft.Colors.BLUE_GREY_500),
+                    ic.icon("grip-vertical", 18, ft.Colors.OUTLINE), padding=ft.Padding.all(6))),
+                ft.Text(str(i + 1), width=24, size=13, color=ft.Colors.ON_SURFACE_VARIANT),
                 ft.Column(text, spacing=1, expand=True), *right,
                 self.watch_menu(ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical", 18), tooltip=tr("lib.song_actions"), items=menu))]))
 
     @staticmethod
-    def key_label(song: library.SongFile, e: setlist.Entry, key: str) -> ft.Control:
-        """The key of the setlist; if it is not the song's, with a small badge on its corner: the semitones between the two."""
+    def offset_label(song: library.SongFile, e: setlist.Entry) -> ft.Control:
+        """Between − and +: the semitones of the setlist's transposition ("0" as written)."""
         semis = setlist.semitones(song.key, e.key)
-        label = ft.Container(width=38, height=30, alignment=ft.Alignment.CENTER, tooltip=tr("sl.key_tip", own=song.key or "—"),
-                             content=ft.Text(pretty_chord(key) if key else "—", size=13, weight=ft.FontWeight.W_700 if semis else None,
-                                             color=COLOR if semis else ft.Colors.BLUE_GREY_700))
-        if not semis or not song.key:             # a song without a key already shows "+2" in place of it
-            return label
-        return ft.Stack(width=38, height=36, controls=[
-            ft.Container(label, left=0, bottom=0),
-            ft.Container(
-                ft.Text(offset_label(semis), size=9, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE),
-                right=0, top=0, bgcolor=COLOR, border_radius=7, padding=ft.Padding.symmetric(horizontal=4, vertical=0))])
+        return ft.Container(width=30, height=30, alignment=ft.Alignment.CENTER, tooltip=tr("sl.offset_tip"),
+                            content=ft.Text(offset_label(semis) if semis else "0", size=12,
+                                            weight=ft.FontWeight.W_700 if semis else None,
+                                            color=COLOR if semis else ft.Colors.ON_SURFACE_VARIANT))
+
+    def found_key(self, song: library.SongFile) -> str:
+        """The key found from the chords of a song without a {key} (keyfind, SPEC §8.2e), cached by file and time."""
+        cache = self.__dict__.setdefault("_sl_found", {})
+        at = (song.path, song.mtime)
+        if at not in cache:
+            try:
+                found = keyfind.find(parse(song.path.read_text(encoding="utf-8")))
+                cache[at] = found.key if found else ""
+            except Exception as err:                 # noqa: BLE001 — an unreadable song just has no key
+                report.remember(err)
+                cache[at] = ""
+        return cache[at]
+
+    def key_column(self, song: library.SongFile, e: setlist.Entry) -> ft.Control:
+        """The column of the key the song is played in, with the setlist's transposition (SPEC §8.2d); under it, small,
+        the song's own key when they differ. Without a {key}, the one found from the chords, marked with "≈"."""
+        written = bool(song.key)
+        found = "" if song.key else self.found_key(song)
+        key = setlist.effective_key(song.key, e.key, found)
+        own = song.key or found
+        moved = setlist.semitones(song.key, e.key) != 0
+        text = (pretty_chord(key) if key else "—") if written or not key else "≈" + pretty_chord(key)
+        lines = [ft.Text(text, size=15, weight=ft.FontWeight.W_700, color=COLOR if moved else ft.Colors.ON_SURFACE,
+                         text_align=ft.TextAlign.CENTER)]
+        if moved and own:
+            lines.append(ft.Text(tr("sl.from_key", own=pretty_chord(own)), size=10, color=ft.Colors.ON_SURFACE_VARIANT,
+                                 text_align=ft.TextAlign.CENTER))
+        tip = tr("sl.key_tip", own=pretty_chord(own) if own else "—") + ("" if song.key else "\n" + tr("sl.key_found"))
+        return ft.Container(width=56, alignment=ft.Alignment.CENTER, tooltip=tip, content=ft.Column(
+            lines, spacing=0, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER))
 
     def save_setlist(self, preview: bool = True):
         """Every change is written at once; the sync waits for a pause."""
@@ -406,7 +434,7 @@ class Setlists:
         """Songs of the library, found by typing: several, in the order they are ticked, or one."""
         songs = library.sort_songs(list(self.tree.walk()))
         chosen: list[str] = []
-        count = ft.Text("", size=13, color=ft.Colors.BLUE_GREY_700)
+        count = ft.Text("", size=13, color=ft.Colors.ON_SURFACE_VARIANT)
         results = ft.ListView(expand=True, spacing=0)
 
         def tick(rel: str, on: bool):
@@ -448,7 +476,7 @@ class Setlists:
         e = self.sl.entries[self.sl_at] if self.sl.entries else None
         if e is None or not setlist.song_path(self.root, e):
             self.sl_pages.controls = [ft.Container(padding=ft.Padding.all(24), content=ft.Text(
-                tr("sl.missing_help") if e else tr("sl.empty"), color=ft.Colors.BLUE_GREY_600))]
+                tr("sl.missing_help") if e else tr("sl.empty"), color=ft.Colors.ON_SURFACE_VARIANT))]
         else:
             try:
                 *_, (dl, _, _, _) = await asyncio.to_thread(self.lay_out, e)
@@ -464,7 +492,7 @@ class Setlists:
                     for n in range(len(dl.pages))]
             except Exception as err:                         # noqa: BLE001 — a song that cannot be drawn must not block the list
                 report.remember(err)
-                self.sl_pages.controls = [ft.Text(tr("ed.engine_error", err=err), color=ft.Colors.RED_900)]
+                self.sl_pages.controls = [ft.Text(tr("ed.engine_error", err=err), color=pal.RED)]
         self.page.update()
 
     # ================================================================ live

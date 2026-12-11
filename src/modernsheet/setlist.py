@@ -208,6 +208,22 @@ def played_key(song_key: str, key: str) -> str:
     return transpose_key(song_key, int(key)) if re.fullmatch(r"[+-]\d+", key) else key or song_key
 
 
+def effective_key(song_key: str, key: str, found: str = "") -> str:
+    """The key the song is played in with the setlist's transposition: played_key; for a song without a {key}, the key
+    `found` from its chords moved by the setlist's semitones ("" if neither is known)."""
+    try:
+        parse_key(song_key)
+        return played_key(song_key, key)
+    except ValueError:
+        pass
+    if not found:
+        return ""
+    try:
+        return transpose_key(found, semitones("", key))
+    except ValueError:
+        return ""
+
+
 def step(song_key: str, key: str, d: int) -> str:
     """The key after a press of − or +: "" when it is the song's own again."""
     semis = semitones(song_key, key) + d

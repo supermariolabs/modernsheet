@@ -10,7 +10,7 @@
 {tempo: 112}
 {created: 2026-11-20 11:47:00}
 {modified: 2026-11-23 10:24:59}
-{section_colors: intro=#3366ff, verse=#33cc66, chorus=#ff9900, bridge=#ff33cc, solo=#3366ff, coda=#3366ff}
+{section_colors: intro=#7A5BC7, verse=#2F8F5B, chorus=#C8463F, bridge=#B8741A, solo=#7A5BC7, coda=#7A5BC7}
 
 {start_of_intro: Intro}
 # note, accordi, terzina e punto di valore letti da un file MusicXML

@@ -61,9 +61,9 @@ Toccando una card il brano si apre in **modalità vista**: solo lo spartito, con
 
 ## Setlist: suonare dal vivo
 
-La cartella magenta **Setlist** raccoglie le sequenze di brani delle tue serate. Con **Nuova setlist** dai un nome e scegli i brani; con *Aggiungi brani* quelli nuovi entrano subito dopo il brano selezionato; dalla libreria puoi anche usare *Aggiungi a una setlist* nel menu ⋮ di un brano. Una setlist può avere una **data**, scelta dal calendario, e delle **note**.
+La cartella verde acqua **Setlist** raccoglie le sequenze di brani delle tue serate. Con **Nuova setlist** dai un nome e scegli i brani; con *Aggiungi brani* quelli nuovi entrano subito dopo il brano selezionato; dalla libreria puoi anche usare *Aggiungi a una setlist* nel menu ⋮ di un brano. Una setlist può avere una **data**, scelta dal calendario, e delle **note**.
 
-- A sinistra c'è l'elenco, a destra lo spartito del brano selezionato. **Trascina** la maniglia per cambiare l'ordine e usa **− / +** per la **tonalità della serata**: il brano nella libreria non cambia, e può stare in più setlist in tonalità diverse.
+- A sinistra c'è l'elenco, a destra lo spartito del brano selezionato. **Trascina** la maniglia per cambiare l'ordine e usa **− / +** per la **tonalità della serata**: fra i due pulsanti ci sono i semitoni, a destra la tonalità in cui suonerai il brano (≈ se il brano non la dice ed è rilevata dagli accordi); il brano nella libreria non cambia, e può stare in più setlist in tonalità diverse.
 - Se il file di un brano non c'è più, la riga è **rossa e barrata**: dal menu ⋮ lo ricolleghi o lo togli.
 - **Avvia** va a schermo intero, con lo schermo sempre acceso, nella **modalità** e con l'**adattamento** dello schermo intero (Pagina o Continua, Pagina intera o Larghezza, zoom nella continua), che si cambiano anche dalla striscia in alto. In alto vedi sempre il **prossimo brano**: toccando la striscia passi a un altro. Dopo l'ultima pagina, tocco, tasti e pedaliera portano al brano successivo. ✕ o Esc riportano alla setlist.
 
@@ -141,6 +141,8 @@ Un blocco con commenti o direttive al suo interno si modifica come testo: l'app 
 Il **pulsante rotondo** con l'insetto, in basso a destra in ogni schermata, apre *Segnala un errore*: scrivi che cosa è successo e premi **Invia**. La finestra mostra i dati tecnici che partono con il testo. L'e-mail serve solo se vuoi una risposta, e il brano aperto si allega solo spuntando la casella. Se l'invio non riesce il testo resta lì, e *Copia* lo mette negli appunti. Che cosa riceviamo e per quanto tempo lo conserviamo è nell'[informativa](/it/privacy/#segnalazioni-di-errore-facoltative).
 
 ## Sincronizzazione
+
+Al primo avvio l'app ti chiede se la vuoi **chiara** o **scura**; poi in *Impostazioni › Generale › Aspetto dell'app* scegli il tema **chiaro**, **scuro** o **come il sistema** (predefinito); gli spartiti restano su carta bianca.
 
 La libreria è sempre **locale**: l'app funziona anche senza rete. In *Impostazioni › Sincronizzazione* puoi tenerla allineata con:
 

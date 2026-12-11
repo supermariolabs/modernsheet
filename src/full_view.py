@@ -44,7 +44,7 @@ class FullView:
         self.back_btn = ic.button("chevron-left", tr("ed.turn_back"), lambda e: self.run(self.turn_page(-1)), size=24)
         self.on_btn = ic.button("chevron-right", tr("ed.turn_on"), lambda e: self.run(self.turn_page(1)), size=24)
         self.turn_bar = ft.Container(
-            bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50), border_radius=20, height=40,
+            bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.OUTLINE_VARIANT), border_radius=20, height=40,
             content=ft.Row(tight=True, spacing=4, controls=[self.back_btn, self.on_btn]))
         # the mode and the fit, as in the Settings (a choice here is kept there too)
         def seg(values, on):
@@ -56,12 +56,12 @@ class FullView:
         self.mode_seg = seg([("single", tr("opt.turn.single")), ("scroll", tr("opt.turn.scroll"))], self.set_full_mode)
         self.fit_seg = seg([("page", tr("opt.fit.page")), ("width", tr("opt.fit.width"))], self.choose_fit)
         self.view_bar = ft.Container(
-            bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50), border_radius=20, height=40,
+            bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.OUTLINE_VARIANT), border_radius=20, height=40,
             padding=ft.Padding.symmetric(horizontal=6),
             content=ft.Row(tight=True, spacing=6, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                            controls=[self.mode_seg, self.fit_seg]))
         self.zoom_bar = ft.Container(
-            bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.BLUE_GREY_50), border_radius=20, height=40,
+            bgcolor=ft.Colors.with_opacity(0.85, ft.Colors.OUTLINE_VARIANT), border_radius=20, height=40,
             content=ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ic.button("minus", tr("ed.zoom_out"), lambda e: self.run(self.step_zoom(-1)), size=18), self.zoom_text,
                 ic.button("plus", tr("ed.zoom_in"), lambda e: self.run(self.step_zoom(1)), size=18)]))

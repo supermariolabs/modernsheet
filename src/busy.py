@@ -41,7 +41,7 @@ class Busy:
         self.dialogs: list[tuple[object, Work]] = []         # dialog → the action that opened it and waits
         self.label = ft.Text("", size=14, weight=ft.FontWeight.W_500)
         self.card = ft.Container(                            # not there when disarmed: the ring would turn for nothing
-            visible=False, bgcolor=ft.Colors.WHITE, border_radius=12,
+            visible=False, bgcolor=ft.Colors.SURFACE, border_radius=12,
             padding=ft.Padding.symmetric(horizontal=22, vertical=16),
             shadow=ft.BoxShadow(blur_radius=16, color=ft.Colors.with_opacity(0.25, ft.Colors.BLACK)),
             content=ft.Row(tight=True, spacing=14, controls=[

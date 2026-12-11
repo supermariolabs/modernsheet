@@ -64,11 +64,12 @@ DEFAULT_LABEL_COLOR = hex_rgb("#0066CC")   # section boxes, unless configured ot
 
 # Section-label colours when label_colors = "by_type" (all keep white text >= 4.5:1 contrast)
 SECTION_PALETTE = {
-    "verse": "#1F3A5F",        # blu notte
-    "chorus": "#8B1E3F",       # bordeaux
-    "bridge": "#0F5C5C",       # verde petrolio
-    "instrumental": "#8A5300", # ocra scuro (also solo, interlude)
-    "frame": "#3A3A42",        # antracite (intro, outro, coda, ending)
+    # the hues of the app's palette (src/palette.py), light enough to stand out, dark enough for white text (>= 3.5:1)
+    "verse": "#3B7DD8",        # blue
+    "chorus": "#C8463F",       # red
+    "bridge": "#23887C",       # teal
+    "instrumental": "#B8741A", # amber (also solo, interlude)
+    "frame": "#6B7385",        # slate (intro, outro, coda, ending)
 }
 SECTION_KIND_GROUP = {
     "verse": "verse", "strofa": "verse",
@@ -532,7 +533,7 @@ class Layout:
     # -- a draft (SPEC §2.2c): the text of the file it is in, before the song ----------------------------------
     DRAFT_SIZE = 10.5                   # the draft's text, at most: smaller (down to DRAFT_MIN) so its lines fit
     DRAFT_MIN = 7.0
-    DRAFT_INK = (0.94, 0.49, 0.10)      # the ribbon
+    DRAFT_INK = (0.957, 0.357, 0.412)   # the ribbon: the app's red (#F45B69, src/palette.py), as its report button
 
     def start(self):
         """The header; then, for a draft with a text file ({draft: $tmp=file.txt}), its text on pages of its own,

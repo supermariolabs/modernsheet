@@ -1,6 +1,6 @@
 [project]
 name = "modernsheet"
-version = "0.95.1"
+version = "0.100.3"
 description = "Modern Sheet: chord sheets (.chs) → lead sheets in Fake Book style: CLI, PDF and Flet app"
 readme = "README.md"
 license = "GPL-3.0-or-later"

@@ -16,6 +16,8 @@ import asyncio
 import re
 
 import flet as ft
+
+import palette as pal
 import flet.canvas as cv
 
 from modernsheet import chords_edit as ce
@@ -149,7 +151,7 @@ class VisualDialog:
         self.f_note = text_field(self, None, 150, self.apply_note)
         self.field_groups = [field_group(tr("ved.f_lyric"), self.f_lyric), field_group(tr("ved.f_note"), self.f_note),
                              # the fields' help: an icon with it as tooltip (a paragraph took a row of its own)
-                             ft.Container(ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400,
+                             ft.Container(ic.icon("circle-help", 18, ft.Colors.OUTLINE,
                                                   tooltip=tr("ved.fields_help")),
                                           padding=ft.Padding.only(top=8))]
         self.bottom = ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
@@ -627,15 +629,15 @@ class VisualDialog:
                 y = (max(h[4] + h[6] for h in line) - 26) if line else note[4] - 38
                 self.empty_frame = (note[3] - 2, y - 2, 26, 22)
                 self.overlay.shapes.append(cv.Rect(*self.empty_frame, border_radius=4, paint=ft.Paint(
-                    color=SELECT if on_chord else ft.Colors.BLUE_GREY_300, stroke_width=1.5,
+                    color=SELECT if on_chord else ft.Colors.OUTLINE, stroke_width=1.5,
                     style=ft.PaintingStyle.STROKE)))
         self.draw_lyric_frame(panel, on_chord)
         if not self.status.value:               # nothing to say: how the window works
-            self.status.value, self.status.color = tr("ved.hint"), ft.Colors.BLUE_GREY_500
+            self.status.value, self.status.color = tr("ved.hint"), ft.Colors.ON_SURFACE_VARIANT
         if on_chord:                            # the status line
             chord = self.nc_chord()
             self.status.value = tr("ved.notechord_status", chord=chord) if chord else tr("ved.notechord_none")
-            self.status.color = ft.Colors.BLUE_GREY_700
+            self.status.color = ft.Colors.ON_SURFACE_VARIANT
         self.show_fields()
         # one chord palette: on a chord of a row, or on the chord over a note (what has no sense there is off)
         self.chord_palette.visible = self.mode == "chords" or on_chord
@@ -651,7 +653,7 @@ class VisualDialog:
             pre, _, _, words, _ = chord_parts(self.nc_chord())
             state = {"optional": "(" in pre, "fermata": "fermata" in words, "diamond": "diamond" in words}
             for m, btn in self.chords.mark_buttons.items():
-                btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if state.get(m) else ft.Colors.SURFACE
+                btn.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if state.get(m) else ft.Colors.SURFACE
             for btn in self.chords.dur_buttons.values():
                 btn.bgcolor = ft.Colors.SURFACE
             self.chords.show_quality(self.nc_name())
@@ -717,7 +719,7 @@ class VisualDialog:
             y = top - 18 * SCALE
         self.lyric_frame = (item[3] - 2, y, 30, 12 * SCALE + 2)
         self.overlay.shapes.append(cv.Rect(*self.lyric_frame, border_radius=4, paint=ft.Paint(
-            color=SELECT if self.lyric_mode else ft.Colors.BLUE_GREY_300, stroke_width=1.5,
+            color=SELECT if self.lyric_mode else ft.Colors.OUTLINE, stroke_width=1.5,
             style=ft.PaintingStyle.STROKE)))
 
     def refresh(self):
@@ -727,7 +729,7 @@ class VisualDialog:
         except Exception as err:               # noqa: BLE001 — never a dialog that no longer answers: say it
             report.remember(err)
             self.status.value = tr("ved.action_failed", err=f"{type(err).__name__}: {err}")
-            self.status.color = ft.Colors.RED_700
+            self.status.color = pal.RED
         self.page.update()
 
     def turn(self, step: int):

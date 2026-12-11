@@ -9,6 +9,8 @@ import asyncio
 import functools
 
 import flet as ft
+
+import palette as pal
 import flet.canvas as cv
 
 from modernsheet import notes_edit as ne
@@ -23,10 +25,10 @@ from modernsheet.screen import screen_hits
 from modernsheet.theory import note_name
 
 SCALE = 1.45                     # pixels per point: the notes drawn larger than in the preview
-SELECT = "#1E6FD9"
-GROUP = "#8E44AD"                # the notes of an irregular group being written
-CHORD = "#00897B"                # the chord being written (notes on one stem)
-MAPPED = "#F39C12"               # border of the buttons the chosen MIDI mapping presses
+SELECT = pal.BLUE                # on the white paper of the sheet; the palette buttons use the theme's PRIMARY
+GROUP = pal.VIOLET                # the notes of an irregular group being written
+CHORD = pal.TEAL                # the chord being written (notes on one stem)
+MAPPED = pal.AMBER               # border of the buttons the chosen MIDI mapping presses
 FIGS = [(1, "1"), (2, "2"), (4, "4"), (8, "8"), (16, "6"), (32, "3"), (64, "5")]   # figure, key
 DIGIT_FIG = {k: f for f, k in FIGS}
 
@@ -98,7 +100,7 @@ def text_field(owner, label: str | None, width: float, apply) -> ft.TextField:
         show_clear(f)
         (getattr(owner, "live", None) or (lambda key, action: owner.do(action)))(id(f), lambda: apply(value))
     f.on_change = typed
-    clear = field_action("x", tr("ed.clear_field"), ft.Colors.BLUE_GREY_500, lambda e: owner.do(lambda: apply("")))
+    clear = field_action("x", tr("ed.clear_field"), ft.Colors.ON_SURFACE_VARIANT, lambda e: owner.do(lambda: apply("")))
     # suffix_icon, not suffix: Material centres it in the field (a suffix sits on the top of the text line)
     f.suffix_icon = ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
         clear, ft.Container(width=6)])
@@ -170,7 +172,7 @@ def music_glyph(ch: str, size: float, height: float, width: float) -> ft.Control
     return ft.Stack(width=width, height=height, controls=[
         ft.Text(ch, font_family="Hand", size=size, color=ft.Colors.ON_SURFACE, top=top, left=0, right=0,
                 text_align=ft.TextAlign.CENTER, style=ft.TextStyle(height=1.0))])
-TOOL_BORDER = ft.Colors.with_opacity(0.18, ft.Colors.ON_SURFACE)
+TOOL_BORDER = ft.Colors.with_opacity(0.30, ft.Colors.ON_SURFACE)
 
 
 def tool(tip: str, on_click, *, text: str | None = None, icon: str | None = None, glyph: str | None = None,
@@ -208,7 +210,7 @@ def tool_group(title: str, controls: list[ft.Control]) -> ft.Container:
         padding=ft.Padding.only(left=10, right=10, top=6, bottom=10),
         content=ft.Column(tight=True, spacing=6, controls=[
             ft.Container(height=GROUP_TITLE_H, content=ft.Text(
-                title.upper(), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.BLUE_GREY_500)),
+                title.upper(), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.ON_SURFACE_VARIANT)),
             ft.Row(wrap=True, spacing=6, run_spacing=6, controls=controls)]))
 
 
@@ -331,7 +333,7 @@ def fields_slot(width: float, own: list[ft.TextField] | None, help_text: str) ->
     for f in own:
         f.width = (width - 18 - 10 * len(own)) / len(own)
     return ft.Row(spacing=10, width=width, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
-        *own, ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400, tooltip=help_text)])
+        *own, ic.icon("circle-help", 18, ft.Colors.OUTLINE, tooltip=help_text)])
 
 
 def palette_grid(width: float, piano: ft.Control, right: list[ft.Control], left_bottom: ft.Control,
@@ -379,9 +381,9 @@ def editor_actions(dialog: ft.AlertDialog, page: ft.Page, done, changed):
             done(False)
             return
         dialog.actions = [
-            ft.Text(tr("ed.discard_ask"), size=13, color=ft.Colors.ORANGE_900),
+            ft.Text(tr("ed.discard_ask"), size=13, color=pal.AMBER),
             ft.TextButton(tr("ed.keep_editing"), on_click=normal),
-            ft.FilledButton(tr("ed.discard"), bgcolor=ft.Colors.RED_700, color=ft.Colors.WHITE,
+            ft.FilledButton(tr("ed.discard"), bgcolor=pal.RED, color=ft.Colors.WHITE,
                             on_click=lambda e: done(False))]
         page.update()
     normal()
@@ -392,7 +394,7 @@ class Pager:
 
     def __init__(self, on_page):
         self.on_page = on_page
-        self.text = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
+        self.text = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.prev = ic.button("chevron-left", tr("ed.page_prev"), lambda e: self.on_page(-1), size=18)
         self.next = ic.button("chevron-right", tr("ed.page_next"), lambda e: self.on_page(1), size=18)
         self.row = ft.Row(spacing=0, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER,
@@ -452,7 +454,7 @@ class NoteDialog:
         self.base_tips: dict[str, str] = {"undo": tr("ned.k_undo"), "redo": tr("ned.k_redo")}
         self.legend = ft.Row(tight=True, spacing=6, visible=False, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                              controls=[ft.Container(width=18, height=14, border_radius=4, border=ft.Border.all(2, MAPPED)),
-                                       ft.Text("", size=11, color=ft.Colors.BLUE_GREY_700)])
+                                       ft.Text("", size=11, color=ft.Colors.ON_SURFACE_VARIANT)])
         self.midi_dd = ft.Dropdown(dense=True, width=240, text_size=13, tooltip=tr("ned.midi_tip"),
                                    leading_icon=ft.Container(ic.icon("keyboard-music", 18, ft.Colors.PRIMARY),
                                                              padding=ft.Padding.only(left=12, right=8)),
@@ -514,7 +516,7 @@ class NoteDialog:
         for b, (x, y, w, hh) in bars.items():
             if b < len(block.measures) and block.fill(b):
                 shapes.append(cv.Rect(x, y - 6, w, hh + 12, border_radius=4, paint=ft.Paint(
-                    color=ft.Colors.with_opacity(0.13, ft.Colors.ORANGE), style=ft.PaintingStyle.FILL)))
+                    color=ft.Colors.with_opacity(0.13, pal.AMBER), style=ft.PaintingStyle.FILL)))
         cur = self.ed.current_pos()
         if b := bars.get(self.ed.cur.bar):
             bx, by, _, bh = b
@@ -562,7 +564,7 @@ class NoteDialog:
         self.status.value = ("" if not fill else beats_text) if self.host is not None else where
         if fill:
             self.status.value += "  ·  " + tr("ned.short" if fill < 0 else "ned.long")
-        self.status.color = ft.Colors.ORANGE_900 if fill else ft.Colors.BLUE_GREY_700
+        self.status.color = pal.AMBER if fill else ft.Colors.ON_SURFACE_VARIANT
         if self.ed.chord_on:
             ch = self.ed.building()
             self.status.value = tr("ned.chord_status", n=len(ch.heads)) if ch else tr("ned.chord_ready")
@@ -584,17 +586,17 @@ class NoteDialog:
         ev = self.ed.current()
         can = bool(ev and ev.group and not self.ed.group_on)
         self.ungroup_btn.disabled = not can
-        self.ungroup_btn.content.controls[0] = ic.icon("x", 18, ft.Colors.RED_600 if can else ft.Colors.GREY_400)
+        self.ungroup_btn.content.controls[0] = ic.icon("x", 18, pal.RED if can else ft.Colors.OUTLINE)
         self.chord.value = (ev.chord or "") if ev else ""
         self.lyric.value = (ev.lyric or "") if ev else ""
         self.chord.disabled = self.lyric.disabled = ev is None
         show_clear(self.chord, self.lyric)
         for f, btn in self.fig_buttons.items():
             on = (ev.fig if ev and not ev.bar_rest else self.ed.fig) == f
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else ft.Colors.SURFACE
+            btn.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if on else ft.Colors.SURFACE
         dots = ev.dots if ev and not ev.bar_rest else self.ed.dots
         for n, btn in getattr(self, "dot_buttons", {}).items():
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if dots == n else ft.Colors.SURFACE
+            btn.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if dots == n else ft.Colors.SURFACE
 
     def turn(self, step: int):
         """Previous / next page of the sheet: the cursor goes to the start of its first bar."""
@@ -860,7 +862,7 @@ class NoteDialog:
         # (VisualDialog.show_palettes puts them in this slot while the notes' palette is shown)
         self.fields_slot = None
         own_fields = ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
-            self.chord, self.lyric, ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400, tooltip=tr("ned.fields_help"))])
+            self.chord, self.lyric, ic.icon("circle-help", 18, ft.Colors.OUTLINE, tooltip=tr("ned.fields_help"))])
         if self.width < RIGHT_W:               # very narrow: the groups flow and wrap
             groups = [piano, edit, duration, rest, more]
             return palette_layout(groups, own_fields if self.host is None else None)

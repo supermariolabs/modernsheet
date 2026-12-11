@@ -11,6 +11,8 @@ import time
 from dataclasses import dataclass
 
 import flet as ft
+
+import palette as pal
 from note_editor import SELECT, TOOL_BORDER, tool, tool_group
 
 from modernsheet import blocks, fonts, ui_icons as ic
@@ -76,10 +78,10 @@ class Choice:
         self._selected = list(values)
         for v, b in self.buttons.items():
             on = v in self._selected
-            b.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else ft.Colors.SURFACE
-            b.border = ft.Border.all(1, ft.Colors.with_opacity(0.55, SELECT) if on else TOOL_BORDER)
+            b.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if on else ft.Colors.SURFACE
+            b.border = ft.Border.all(1, ft.Colors.with_opacity(0.55, ft.Colors.PRIMARY) if on else TOOL_BORDER)
             label = b.content.controls[-1]
-            label.color = SELECT if on else ft.Colors.ON_SURFACE_VARIANT
+            label.color = ft.Colors.PRIMARY if on else ft.Colors.ON_SURFACE_VARIANT
             label.weight = ft.FontWeight.W_600 if on else ft.FontWeight.W_400
 
     def pick(self, value: str):
@@ -330,6 +332,6 @@ class LookPanel:
         self.look_save.disabled = not n
         self.look_drop.visible = bool(n)
         self.look_note.value = tr_count(n, "ed.look_changes") if n else tr("ed.look_same")
-        self.look_note.color = ft.Colors.ORANGE_800 if n else ft.Colors.ON_SURFACE_VARIANT
+        self.look_note.color = pal.AMBER if n else ft.Colors.ON_SURFACE_VARIANT
         current = next((t for t in TABS if self.look_pages[t].visible), TABS[0])
         self.show_look_tab(current, update=False)

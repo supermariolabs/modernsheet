@@ -12,6 +12,8 @@ from typing import Callable
 
 import flet as ft
 
+import palette as pal
+
 from modernsheet import chordsheet_com, ireal
 from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr
@@ -71,10 +73,10 @@ class ImportDialog:
         self.status = ft.Text("", size=13)
         self.ok = ft.FilledButton(tr("import.ok"), disabled=True, on_click=lambda e: self.done(True))
         self.content = ft.Container(width=480, content=ft.Column(tight=True, spacing=12, controls=[
-            ft.Text(tr(f"{source.key}.help"), size=13, color=ft.Colors.BLUE_GREY_700),
+            ft.Text(tr(f"{source.key}.help"), size=13, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Row([self.choose, self.file_name, self.file_clear]),
             ft.Row([ft.Container(ft.Divider(), expand=True),
-                    ft.Text(tr("import.or"), size=12, color=ft.Colors.BLUE_GREY_600),
+                    ft.Text(tr("import.or"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
                     ft.Container(ft.Divider(), expand=True)]),
             ft.Row([ft.Container(self.link, expand=True), self.link_clear]),
             self.status]))
@@ -89,11 +91,11 @@ class ImportDialog:
         by_file, by_link = self.file_text is not None, bool((self.link.value or "").strip())
         self.link.disabled = by_file
         self.choose.disabled = by_link
-        self.choose.icon.color = ft.Colors.PRIMARY if not by_link else ft.Colors.BLUE_GREY_300
+        self.choose.icon.color = ft.Colors.PRIMARY if not by_link else ft.Colors.OUTLINE
         self.file_clear.visible, self.link_clear.visible = by_file, by_link
         good, says = self.source.check(self.picked.text, by_link) if by_file or by_link else (False, "")
         self.status.value = says
-        self.status.color = ft.Colors.GREEN_700 if good else ft.Colors.RED_700
+        self.status.color = pal.GREEN if good else pal.RED
         self.ok.disabled = not good
         self.page.update()
 
@@ -178,15 +180,15 @@ class XmlImportDialog:
         self.content = ft.Container(width=self.width, content=ft.Column(tight=True, spacing=12, scroll=ft.ScrollMode.AUTO, controls=[
             ft.Row([ic.icon("file-music", ic.SMALL + 2, ft.Colors.PRIMARY),
                     ft.Text(file_name, size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)]),
-            ft.Text(said, size=13, color=ft.Colors.GREEN_700 if chords else ft.Colors.ORANGE_800),
+            ft.Text(said, size=13, color=pal.GREEN if chords else pal.AMBER),
             ft.Row(wrap=True, spacing=12, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 self.notes,
                 ft.Row(tight=True, spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                     ft.Text(tr("mxl.bars"), size=14), self.first, ft.Text("–"), self.last,
-                    ft.Text(tr("mxl.of_bars", n=self.total), size=12, color=ft.Colors.BLUE_GREY_600)])]),
+                    ft.Text(tr("mxl.of_bars", n=self.total), size=12, color=ft.Colors.ON_SURFACE_VARIANT)])]),
             *([self.mode] if insert else []),
-            ft.Text(tr("mxl.help"), size=12, color=ft.Colors.BLUE_GREY_600),
-            ft.Container(self.preview, height=self.PREVIEW_H, bgcolor=ft.Colors.BLUE_GREY_50, border_radius=8,
+            ft.Text(tr("mxl.help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ft.Container(self.preview, height=self.PREVIEW_H, bgcolor=ft.Colors.OUTLINE_VARIANT, border_radius=8,
                          padding=8),
             self.status]))
         self.refresh(update=False)
@@ -211,7 +213,7 @@ class XmlImportDialog:
         self.ok.disabled = empty or bars is None or keep_needs_notes
         self.status.value = (tr("mxl.nothing") if empty else tr("mxl.bad_bars", n=self.total) if bars is None
                              else tr("mxl.file_needs_notes") if keep_needs_notes else "")
-        self.status.color = ft.Colors.RED_700
+        self.status.color = pal.RED
         if not self.ok.disabled:
             self.page.run_task(self.draw_preview, bars, self.part)
         if update:
@@ -235,7 +237,7 @@ class XmlImportDialog:
             dl = await asyncio.to_thread(build)
         except Exception as err:                    # noqa: BLE001  a file the conversion cannot read
             if gen == self.preview_gen:
-                self.preview.controls = [ft.Text(tr("mxl.preview_failed", err=err), size=12, color=ft.Colors.RED_700)]
+                self.preview.controls = [ft.Text(tr("mxl.preview_failed", err=err), size=12, color=pal.RED)]
                 self.page.update()
             return
         if gen != self.preview_gen:                  # another change came meanwhile: its preview wins

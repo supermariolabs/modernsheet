@@ -144,17 +144,17 @@ Il nome di ogni sezione sta in un **box colorato**, per riconoscere la forma del
 | `{label_colors: theme}` | il blu di Modern Sheet per tutti i box (predefinito) |
 | `{label_colors: #8B1E3F}` | un colore a scelta per tutti i box |
 | `{label_colors: by_type}` | un colore per tipo di sezione (tabella sotto) |
-| `{section_colors: intro=#3366ff, chorus=#ff9900}` | colori a scelta per singole sezioni; le altre seguono `label_colors` |
+| `{section_colors: intro=#7A5BC7, chorus=#C8463F}` | colori a scelta per singole sezioni; le altre seguono `label_colors` |
 
 Con `by_type`:
 
 | Tipi di sezione | Colore |
 |---|---|
-| `verse`, `strofa` | blu notte |
-| `chorus`, `ritornello`, `refrain` | bordeaux |
-| `bridge`, `inciso`, `prechorus` | verde petrolio |
-| `instrumental`, `solo`, `assolo`, `interlude`, `interludio` | ocra |
-| `intro`, `outro`, `coda`, `ending`, `finale` e gli altri | antracite |
+| `verse`, `strofa` | blu |
+| `chorus`, `ritornello`, `refrain` | rosso |
+| `bridge`, `inciso`, `prechorus` | verde acqua |
+| `instrumental`, `solo`, `assolo`, `interlude`, `interludio` | ambra |
+| `intro`, `outro`, `coda`, `ending`, `finale` e gli altri | ardesia |
 
 In `section_colors` la chiave può essere l'**etichetta** di una sezione (`Ritornello`), il suo **tipo** (`chorus`) o uno dei gruppi della tabella (`verse`, `chorus`, `bridge`, `instrumental`, `frame`); vale la prima che corrisponde, in quest'ordine. I colori si scrivono come `#RRGGBB`; uno scritto male viene ignorato. Il testo del box è bianco, o quasi nero sui colori chiari, per restare leggibile. Se il brano non ha `label_colors`, l'interruttore *Colori per sezione* dell'app equivale a `by_type`.
 

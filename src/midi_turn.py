@@ -9,6 +9,8 @@ import contextlib
 
 import flet as ft
 
+import palette as pal
+
 from modernsheet import midi_in, midi_out
 from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr
@@ -34,7 +36,7 @@ class MidiTurn:
         self.turn_listener = None
         self.turn_learning: str | None = None      # the action waiting for its event (Learn tapped)
         self.turn_dd = ft.Dropdown(width=340, dense=True, on_select=lambda e: self.set_turn_input(e.control.value))
-        self.turn_info = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_600, visible=False)
+        self.turn_info = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT, visible=False)
         self.turn_rows = ft.Column(spacing=4)
 
     # ---- the listener
@@ -104,8 +106,8 @@ class MidiTurn:
             ic.set_enabled(clear, bool(key))             # nothing to take away: dimmed
             rows.append(ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(tr(f"turn.{action}"), weight=ft.FontWeight.W_500, width=110),
-                ft.Text(what, size=13, width=200, color="#E67E22" if learning else
-                        (None if key else ft.Colors.BLUE_GREY_400)),
+                ft.Text(what, size=13, width=200, color=pal.AMBER if learning else
+                        (None if key else ft.Colors.OUTLINE)),
                 ft.TextButton(tr("turn.learn_stop") if learning else tr("turn.learn"),
                               tooltip=tr("turn.learn_tip", what=tr(f"turn.{action}")),
                               disabled=not self.settings.turn_input,

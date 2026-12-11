@@ -144,17 +144,17 @@ Each section name sits in a **coloured box**, to see the form of the song at a g
 | `{label_colors: theme}` | Modern Sheet's blue for every box (default) |
 | `{label_colors: #8B1E3F}` | one colour of your choice for every box |
 | `{label_colors: by_type}` | one colour per kind of section (table below) |
-| `{section_colors: intro=#3366ff, chorus=#ff9900}` | colours of your choice for single sections; the others follow `label_colors` |
+| `{section_colors: intro=#7A5BC7, chorus=#C8463F}` | colours of your choice for single sections; the others follow `label_colors` |
 
 With `by_type`:
 
 | Kinds of section | Colour |
 |---|---|
-| `verse`, `strofa` | midnight blue |
-| `chorus`, `ritornello`, `refrain` | burgundy |
+| `verse`, `strofa` | blue |
+| `chorus`, `ritornello`, `refrain` | red |
 | `bridge`, `inciso`, `prechorus` | teal |
-| `instrumental`, `solo`, `assolo`, `interlude`, `interludio` | ochre |
-| `intro`, `outro`, `coda`, `ending`, `finale` and the others | anthracite |
+| `instrumental`, `solo`, `assolo`, `interlude`, `interludio` | amber |
+| `intro`, `outro`, `coda`, `ending`, `finale` and the others | slate |
 
 In `section_colors` a key can be a section's **label** (`Chorus`), its **kind** (`chorus`) or one of the table's groups (`verse`, `chorus`, `bridge`, `instrumental`, `frame`); the first that matches wins, in that order. Colours are written as `#RRGGBB`; a wrong one is ignored. The box text is white, or near black on light colours, to stay readable. If the song has no `label_colors`, the app's *Colours by section* switch is the same as `by_type`.
 

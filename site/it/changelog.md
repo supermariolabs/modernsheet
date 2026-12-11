@@ -12,6 +12,20 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.100.3 — 11 dicembre 2026 {#v0.100.3}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.100.3) · app per macOS, Windows, Linux e Android
+
+- **Tema chiaro o scuro**: in *Impostazioni › Generale › Aspetto dell'app* scegli chiaro, scuro o come il sistema
+  (predefinito). Al primo avvio una finestra di benvenuto te lo chiede, mostrando subito l'effetto su tutta l'app.
+  Gli spartiti restano su carta bianca.
+- **Colori nuovi e coerenti** in tutta l'app: teal scuro come colore principale, teal per le setlist, blu per gli
+  Esempi, rosa per errori, segnalazioni e bozze, arancione per le cartelle; sfondi sempre grigi e grigi più leggibili.
+- **Colori per tipo di sezione** più chiari ed eleganti, con il testo sempre leggibile.
+- **Setlist**: una colonna con la **tonalità effettiva** di ogni brano nella trasposizione della setlist (rilevata
+  dagli accordi se il brano non la dice); fra − e + i semitoni.
+- **Libreria**: le card di cartelle, Esempi e Setlist si aprono cliccando in qualunque punto.
+
 ## 0.95.1 — 10 dicembre 2026 {#v0.95.1}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.95.1) · app per macOS, Windows, Linux e Android

@@ -12,6 +12,19 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.100.3 — December 11, 2026 {#v0.100.3}
+
+[Release on GitHub]({{repo}}/releases/tag/v0.100.3) · apps for macOS, Windows, Linux and Android
+
+- **Light or dark theme**: in *Settings › General › App appearance* choose light, dark or as the system (the default).
+  On the first start a welcome window asks you, showing the effect on the whole app at once. Sheets stay on white paper.
+- **New, consistent colours** across the app: dark teal as the main colour, teal for setlists, blue for the Examples,
+  pink for errors, reports and drafts, orange for folders; backgrounds always grey and greys easier to read.
+- **Colours by kind of section** lighter and more elegant, with text always readable.
+- **Setlists**: a column with each song's **actual key** in the setlist's transposition (found from the chords when
+  the song does not say it); the semitones between − and +.
+- **Library**: folder, Examples and Setlists cards open wherever you click them.
+
 ## 0.95.1 — December 10, 2026 {#v0.95.1}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.95.1) · apps for macOS, Windows, Linux and Android

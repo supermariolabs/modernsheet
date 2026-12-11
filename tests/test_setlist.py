@@ -222,14 +222,17 @@ def test_new_songs_go_after_the_selected_one(root):
     assert [e.song for e in app.sl.entries] == ["a", "b", "c", "d"] and app.sl_at == 2
 
 
-def test_badge_says_how_far_the_key_is_from_the_song_s():
+def test_the_key_column_shows_the_key_played_and_the_offset_beside_it():
     import main
-    def badge(song_key, key):
+    app = main.App.__new__(main.App)
+    app.found_key = lambda song: "F"                     # (the key found from the chords, for a song without {key})
+    def row(song_key, key):
         song, e = L.SongFile(None, "x", key=song_key), S.Entry("x", key)
-        c = main.App.key_label(song, e, S.played_key(song_key, key))
-        return c.controls[1].content.value if hasattr(c, "controls") else None
-    assert badge("G", "A") == "+2" and badge("Cm", "Am") == "\u22123"
-    assert badge("G", "") is badge("G", "G") is badge("", "+2") is None
+        col = main.App.key_column(app, song, e).content.controls
+        return [c.value for c in col], main.App.offset_label(song, e).content.value
+    assert row("G", "A") == (["A", "da G"], "+2")
+    assert row("G", "") == (["G"], "0")
+    assert row("", "+2") == (["≈G", "da F"], "+2")    # found from the chords, moved by the setlist
 
 
 @pytest.mark.parametrize("zone", ["Europe/Rome", "America/Los_Angeles", "Asia/Tokyo", "UTC"])
@@ -249,3 +252,11 @@ def test_the_day_of_the_calendar_does_not_slip(zone, monkeypatch):
     finally:
         monkeypatch.undo()
         time.tzset()
+
+
+def test_effective_key_with_the_setlists_transposition():
+    assert S.effective_key("G", "") == "G"
+    assert S.effective_key("G", "A") == "A"
+    assert S.effective_key("", "+2", found="F") == "G"      # no {key}: the one found from the chords, moved
+    assert S.effective_key("", "", found="Dm") == "Dm"
+    assert S.effective_key("", "+2") == ""                   # nothing known

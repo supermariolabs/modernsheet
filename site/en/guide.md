@@ -61,9 +61,9 @@ Tapping a card opens the song in **view mode**: just the sheet, with transpositi
 
 ## Setlists: playing live
 
-The magenta **Setlists** folder holds the running orders of your gigs. With **New setlist** you give a name and choose the songs; with *Add songs* the new ones go right after the selected song; from the library you can also use *Add to a setlist* in a song's ⋮ menu. A setlist can have a **date**, picked from the calendar, and **notes**.
+The teal **Setlists** folder holds the running orders of your gigs. With **New setlist** you give a name and choose the songs; with *Add songs* the new ones go right after the selected song; from the library you can also use *Add to a setlist* in a song's ⋮ menu. A setlist can have a **date**, picked from the calendar, and **notes**.
 
-- The list is on the left, the sheet of the selected song on the right. **Drag** the handle to change the order and use **− / +** for the **key of the gig**: the song in the library does not change, and can be in several setlists in different keys.
+- The list is on the left, the sheet of the selected song on the right. **Drag** the handle to change the order and use **− / +** for the **key of the gig**: between the buttons are the semitones, on the right the key you will play the song in (≈ when the song does not say it and it is found from its chords); the song in the library does not change, and can be in several setlists in different keys.
 - If a song's file is gone its row is **red and struck through**: from the ⋮ menu you relink it or remove it.
 - **Start** goes full screen, with the screen always on, in the full screen's **mode** and **fit** (By page or Continuous, Whole page or Width, zoom when continuous), which can also be changed from the strip at the top. The **next song** is always at the top: tap the strip to go to another one. After the last page, taps, keys and pedal lead to the next song. ✕ or Esc take you back to the setlist.
 
@@ -141,6 +141,8 @@ A block with comments or directives inside it is edited as text: the app tells y
 The **round button** with the bug, at the bottom right of every screen, opens *Report a problem*: write what happened and press **Send**. The window shows the technical data sent with the text. The email is only for getting an answer, and the open song is attached only if you tick the box. If sending fails your text stays there, and *Copy* puts it on the clipboard. What we receive and how long we keep it is in the [privacy policy](/en/privacy/#error-reports-optional).
 
 ## Sync
+
+On the first start the app asks whether you want it **light** or **dark**; later, in *Settings › General › App appearance* choose a **light**, **dark** or **system** theme (the default); sheets stay on white paper.
 
 The library is always **local**: the app works without a network. In *Settings › Sync* you can keep it in step with:
 

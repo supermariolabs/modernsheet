@@ -9,6 +9,8 @@ import asyncio
 import re
 
 import flet as ft
+
+import palette as pal
 import flet.canvas as cv
 
 from modernsheet import chords_edit as ce
@@ -28,7 +30,7 @@ QUAL_W = 170                     # the Quality group (its menu, 150)
 CHORD_DUR_W = RIGHT_W - GROUP_GAP - QUAL_W    # Duration beside it, under Edit
 AUTO_W = 58                      # its Auto button
 
-SELECT = "#1E6FD9"
+SELECT = pal.BLUE
 # the quality menu of the chord palette: (what is written in the .chs, what the menu shows; None → a translated word)
 QUALITIES = [("", None), ("m", None), ("dim", None), ("aug", None), ("7", "7"), ("m7", "m7"), ("maj7", "maj7"),
              ("dim7", "dim7"), ("m7b5", "m7(♭5)"), ("sus4", "sus4"), ("sus2", "sus2"), ("7sus4", "7sus4"),
@@ -202,7 +204,7 @@ class ChordDialog:
             if locked or self.ed.fill(b):
                 shapes.append(cv.Rect(x, y - 6, w, hh + 12, border_radius=4, paint=ft.Paint(
                     color=ft.Colors.with_opacity(0.10 if locked else 0.15,
-                                                 ft.Colors.BLUE_GREY if locked else ft.Colors.ORANGE),
+                                                 ft.Colors.BLUE_GREY if locked else pal.AMBER),
                     style=ft.PaintingStyle.FILL)))
         if b := bars.get(self.ed.cur.bar):
             bx, by, _, bh = b
@@ -229,7 +231,7 @@ class ChordDialog:
             parts.append(tr("ced.long"))
         msg = "  ·  ".join(parts)
         self.status.value = msg
-        self.status.color = ft.Colors.ORANGE_900 if (self.message or self.ed.fill(k)) else ft.Colors.BLUE_GREY_700
+        self.status.color = pal.AMBER if (self.message or self.ed.fill(k)) else ft.Colors.ON_SURFACE_VARIANT
         it = self.ed.current()
         c = it.chord if it else None
         self.name.value = c.name if c else ""
@@ -240,10 +242,10 @@ class ChordDialog:
         show_clear(self.name, self.note, self.lyric)
         for d, btn in self.dur_buttons.items():
             on = (c.dur if c else self.ed.dur) == d
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if on else ft.Colors.SURFACE
+            btn.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if on else ft.Colors.SURFACE
         for m, btn in self.mark_buttons.items():
             v = getattr(c, m) if c else False
-            btn.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if v else ft.Colors.SURFACE
+            btn.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if v else ft.Colors.SURFACE
         self.show_bass()
         self.show_quality(c.name if c else "")
         self.mark_mapped()
@@ -277,12 +279,12 @@ class ChordDialog:
         root, quality, _ = split_name(name)
         known = root and quality in {q for q, _ in QUALITIES}
         self.quality_label.value = quality_text(quality) if known else (quality if root else "")
-        self.quality_label.color = ft.Colors.ON_SURFACE_VARIANT if known else ft.Colors.BLUE_GREY_300
+        self.quality_label.color = ft.Colors.ON_SURFACE_VARIANT if known else ft.Colors.OUTLINE
 
     def show_bass(self):
         """The Bass switch lit while on."""
         if self.bass_button is not None:
-            self.bass_button.bgcolor = ft.Colors.with_opacity(0.15, SELECT) if self.bass else ft.Colors.SURFACE
+            self.bass_button.bgcolor = ft.Colors.with_opacity(0.15, ft.Colors.PRIMARY) if self.bass else ft.Colors.SURFACE
 
     def toggle_bass(self):
         self.bass = not self.bass
@@ -585,7 +587,7 @@ class ChordDialog:
         own = [self.name, self.note, self.lyric]
         if self.width < RIGHT_W:               # very narrow: the groups flow and wrap
             fields = ft.Row(spacing=10, wrap=True, vertical_alignment=ft.CrossAxisAlignment.END, controls=[
-                *own, ic.icon("circle-help", 18, ft.Colors.BLUE_GREY_400, tooltip=tr("ced.fields_help"))])
+                *own, ic.icon("circle-help", 18, ft.Colors.OUTLINE, tooltip=tr("ced.fields_help"))])
             return palette_layout([piano, edit, quality, duration, sym, marks_g], fields if host is None else None)
         for g, w in ((piano, PIANO_W), (edit, EDIT_W), (duration, CHORD_DUR_W), (quality, QUAL_W), (sym, sym_w),
                      (marks_g, marks_w)):

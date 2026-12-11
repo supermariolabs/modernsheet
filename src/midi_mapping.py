@@ -8,12 +8,14 @@ import threading
 
 import flet as ft
 
+import palette as pal
+
 from modernsheet import midi_in, midi_map, midi_out
 from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr
 from note_editor import SELECT, TOOL_BORDER, action_look, double_dot, editor_actions, event_text, tool, tool_group
 
-LEARN = "#E67E22"                 # the button waiting for a MIDI event
+LEARN = pal.AMBER                 # the button waiting for a MIDI event
 MON_BG, MON_FG, MON_DIM, MON_ACCENT = "#2B2F36", "#ECEFF4", "#9AA3B2", "#7FB8FF"   # the MIDI monitor
 
 
@@ -49,7 +51,7 @@ class MappingDialog:
                                  on_change=lambda e: self.check_name())
         self.input_dd = ft.Dropdown(dense=True, width=260, text_size=13, label=tr("ned.midi_in"),
                                     on_select=lambda e: self.choose_input(e.control.value))
-        self.status = ft.Text("", size=12, color=ft.Colors.BLUE_GREY_700)
+        self.status = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.cells: dict[str, tuple[ft.Container, ft.Text, ft.Text, ft.Control]] = {}
         # MIDI monitor: the last event received, to see what a pad, button or knob sends (debug)
         # (inverted colours, like a console: light text on dark grey, apart from the rest of the window)
@@ -157,9 +159,9 @@ class MappingDialog:
             from chord_editor import sharp_flat
             button = sharp_flat(button)
         label = ft.Text("", size=11, text_align=ft.TextAlign.CENTER, no_wrap=True, weight=ft.FontWeight.W_600)
-        channel = ft.Text("", size=10, text_align=ft.TextAlign.CENTER, no_wrap=True, color=ft.Colors.BLUE_GREY_500)
+        channel = ft.Text("", size=10, text_align=ft.TextAlign.CENTER, no_wrap=True, color=ft.Colors.ON_SURFACE_VARIANT)
         # every cell is the same size: the event on two lines under the button, the X in the corner
-        x = ft.Container(ic.icon("x", 12, ft.Colors.BLUE_GREY_600), right=2, top=2, padding=ft.Padding.all(4),
+        x = ft.Container(ic.icon("x", 12, ft.Colors.ON_SURFACE_VARIANT), right=2, top=2, padding=ft.Padding.all(4),
                          border_radius=10, tooltip=tr("map.clear"), ink=True,
                          on_click=lambda e, a=action: self.clear(a))
         box = ft.Container(
@@ -183,7 +185,7 @@ class MappingDialog:
             key = self.mapping.get(action)
             on = self.learning == action
             label.value, channel.value = (tr("map.play"), "") if on else event_text(key)
-            label.color = LEARN if on else (SELECT if key else ft.Colors.BLUE_GREY_400)
+            label.color = LEARN if on else (SELECT if key else ft.Colors.OUTLINE)
             x.visible = bool(key) and not on
             box.border = ft.Border.all(2 if on else 1, LEARN if on else TOOL_BORDER)
             box.bgcolor = ft.Colors.with_opacity(0.10, LEARN) if on else None
