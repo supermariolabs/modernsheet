@@ -98,6 +98,11 @@ def tokens(text: str) -> list[tuple[str, str]]:
                     directive(s)
                 elif kind == "chord":
                     _chord(s, add, key)
+                elif kind == "text" and "==" in s:      # ==highlighted words==: the marks in grey (SPEC §2.4d)
+                    for i, part in enumerate(s.split("==")):
+                        if i:
+                            add("brace", "==")
+                        add("text", part)
                 else:
                     add("text" if kind == "escape" else kind, s)   # an escaped character is plain text
         add("text", eol)

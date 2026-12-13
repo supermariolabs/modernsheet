@@ -12,6 +12,27 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.104.4 — 13 dicembre 2026 {#v0.104.4}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.104.4) · app per macOS, Windows, Linux e Android
+
+- **Setlist**:
+  - **Condividi**: il **PDF della scaletta** (tabella dei brani con artista e tonalità della serata, su due colonne
+    quando sono tanti) e la **setlist con tutti i brani in un `.zip`** da passare a un altro musicista.
+  - **Aggiungi break**: pause programmate fra i brani, con una nota; dal vivo si saltano ma la striscia in alto le
+    ricorda, nel PDF della scaletta il set dopo un break riparte dalla colonna successiva.
+  - La **nota per la serata** di un brano compare sopra il titolo del suo spartito, evidenziata come un'annotazione.
+  - La riga selezionata si vede bene (colori invertiti); senza selezione i brani aggiunti vanno in fondo.
+  - − e + della tonalità vanno avanti come la trasposizione del brano, da −5 a −6 e non a +6.
+- **Testo evidenziato**: `==parole==` evidenzia parti del testo cantato e delle righe `{text}`.
+- **Impaginazione**: un accordo lungo seguito da uno corto (`[F#m7] [_] [_] [G#m7]`) non fa più prendere alla battuta
+  due spazi, così la riga tiene le sue battute.
+- **Tonalità rilevata**: in un blues il I7 è la tonica (un blues in E non risulta più in A).
+- **Ricerca**: parte dalla cartella aperta e scende nelle sottocartelle; nella cartella Setlist cerca fra le setlist.
+- **Bozze**: *Importa come brano* usa la tonalità in cui stai guardando la bozza.
+- **Esporta sorgente .chs** nel menu Esporta e condividi, anche su desktop.
+- **Aspetto**: *Salva nel brano* diventa rosso quando ci sono modifiche in prova, così non sfugge.
+
 ## 0.100.3 — 11 dicembre 2026 {#v0.100.3}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.100.3) · app per macOS, Windows, Linux e Android

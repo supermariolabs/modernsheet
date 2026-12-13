@@ -179,7 +179,7 @@ Note sul layout:
 | `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `group_by_letter`, `index_target`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `cited_files` (MusicXML e file della bozza, che vanno con il brano), `place_file`, `new_draft`, `draft_name`, `draft_suffix`, `convert_musicxml`, `refs_without_part`/`with_part`, `store_mode` |
 | `settings.py` | impostazioni dell'app (JSON) | `Settings`, `CHOICES`, `LAYOUT_KEYS`, `SIZE_KEYS`, `env` |
 | `i18n.py` | testi dell'interfaccia it/en | `CATALOG`, `tr`, `tr_count`, `tr_date`, `set_language` |
-| `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key` |
+| `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key`, `share_zip`, `running_order`, `PrintRow` (Condividi); `Entry.brk` per i break |
 | `sync.py` | sincronizzazione local-first | `Syncer`, `Provider`, `FolderProvider`, `Manifest`, `Report`, `conflict_name`, `state_dir` |
 | `gdrive.py` | provider Google Drive (device flow, `drive.file`) | `GoogleAuth`, `DriveProvider`, `client_config` |
 | `report.py` | segnalazioni di errore (dati tecnici ripuliti) | `ErrorLog`, `remember`, `details`, `payload`, `send` |

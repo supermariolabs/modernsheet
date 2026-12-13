@@ -853,3 +853,16 @@ def test_csm_properties_as_comments(tmp_path):
     (tmp_path / "b.draft.txt").write_text(text)
     song = parse("{format: v2}\n{title: Bozza}\n{draft: $tmp=b.draft.txt}\n", base_dir=tmp_path)
     assert song.draft_song.meta["title"] == "Chupa toda" and song.draft_song.meta["key"] == "C#m"
+
+
+def test_a_draft_is_imported_in_the_key_it_is_shown_in(tmp_path):
+    """Import as a song (SPEC §2.2c) takes the preview's transposition: chords and {key} moved, spelled for the new key."""
+    from modernsheet import chordsheet_com
+    src = (Path(__file__).parent.parent / "src/examples/027_bozza_da_chordsheet.draft.txt").read_text(encoding="utf-8")
+    path, _ = chordsheet_com.import_text(tmp_path, src, "Giro", transpose=3)
+    chs = path.read_text(encoding="utf-8")
+    assert "{key: Eb}" in chs and "[Abmaj7]" in chs and "[Fm7] [Bb7]" in chs and "[C]" not in chs
+    plain, _ = chordsheet_com.import_text(tmp_path, src, "Giro")
+    assert "{key: C}" in plain.read_text(encoding="utf-8")
+    assert chordsheet_com.transpose_chs('| [C:2 "uno"] [G/B] |\n# [C] resta\n{key: C}', 2) == \
+        '| [D:2 "uno"] [A/C#] |\n# [C] resta\n{key: D}'

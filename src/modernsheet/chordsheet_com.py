@@ -34,7 +34,7 @@ import html
 import re
 import urllib.error
 import urllib.request
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from . import keyfind
@@ -618,12 +618,40 @@ def is_source(text: str) -> bool:
     return good > 0 and bad * 10 <= good
 
 
-def import_text(dest: Path, text: str, title: str = "", artist: str = "", origin: str = "") -> tuple[Path, list[str]]:
+def transpose_chs(chs: str, semis: int) -> str:
+    """A converted song moved by `semis`: the chord of every [..] (its name, before a duration, a mark or an annotation)
+    and every {key: …}, spelled for the new key. Comments stay. For importing a draft in the key it is shown in."""
+    from .theory import transpose_chord, transpose_key
+    if semis % 12 == 0:
+        return chs
+    m = re.search(r"^\{key: ([^}]+)\}", chs, re.M)
+    key = transpose_key(m.group(1).strip(), semis) if m else "C"
+
+    def chord(mt: re.Match) -> str:
+        inner = mt.group(1)
+        name = re.match(r'[^\s:"]*', inner).group()
+        return "[" + (transpose_chord(name, semis, key) or name) + inner[len(name):] + "]"
+
+    def line(ln: str) -> str:
+        if ln.lstrip().startswith("#"):
+            return ln
+        mk = re.match(r"^\{key: ([^}]+)\}$", ln)
+        if mk:
+            return "{key: " + transpose_key(mk.group(1).strip(), semis) + "}"
+        return re.sub(r"\[([^\]]*)\]", chord, ln)
+    return "\n".join(line(ln) for ln in chs.split("\n"))
+
+
+def import_text(dest: Path, text: str, title: str = "", artist: str = "", origin: str = "",
+                transpose: int = 0) -> tuple[Path, list[str]]:
     """Save a source text as a new song in `dest`, never overwriting. `title` is used when the text has no Title line
-    of its own; `origin` is the public link, kept as a comment. Returns the file and what is to check in it."""
+    of its own; `origin` is the public link, kept as a comment; `transpose`: semitones to move it (a draft imported in
+    the key it was shown in). Returns the file and what is to check in it."""
     conv = convert(text, artist=artist)
     if "\n{title: " not in conv.chs:
         conv = convert(text, title=title, artist=artist)
+    if transpose % 12:
+        conv = replace(conv, chs=transpose_chs(conv.chs, transpose))
     problems = list(conv.notes) + list(parse(conv.chs).warnings)
     lines = conv.chs.split("\n")
     at = next(i for i, line in enumerate(lines) if line.startswith("{time:")) + 1

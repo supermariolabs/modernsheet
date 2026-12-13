@@ -164,3 +164,14 @@ def test_accept_writes_the_keys_found():
     assert keyfind.accept(new) == (new, [])
     assert keyfind.accept(two_keys("G")) == (two_keys("G"), [])
     assert keyfind.accept("{title: X}\n") == ("{title: X}\n", [])
+
+
+def test_a_blues_ending_on_its_i7_is_in_the_key_of_the_i7():
+    """A 12-bar blues in E that ends on E7: the E7 is the tonic, not the V7 of A (SPEC §8.2e); secondary dominants in a
+    jazz tune (C7 F7 G7 among m7 and 6 chords) are not a blues, and its final F7 still points to Bb."""
+    blues = "| [E7] | [A7] | [E7] | |\n| [A7] | | [E7] | |\n| [B7] | [A7] | [E7] | [E7] [B7] |\n| [E7] | | | |\n" \
+            "| [A7] | | [E7] | |\n| [B7] | [A7] | [E7] | |"
+    assert keyfind.find(parse(song(blues))).key == "E"
+    bop = "| [Cm7] | [F7] | [Bb6] | [G7] | [C7] | [F7] | [Bb6] | [Cm7] [F7] |\n| [Bb6] | [Bb7] | [Ebmaj7] | [Ab7] |" \
+          " [Bbmaj7] | [G7] | [C7] | |\n| [Cm7] | [F7] | [Bb6] | [G7] | [C7] | [F7] | [Bb6] | [Cm7] [F7] |"
+    assert keyfind.find(parse(song(bop))).key == "Bb"

@@ -489,7 +489,7 @@ CATALOG: dict[str, dict[str, str]] = {
     "lib.imported_missing": {"it": " · MusicXML non trovati: {names}", "en": " · MusicXML not found: {names}"},
     "lib.import_chs_failed": {"it": "Importazione non riuscita: {err}", "en": "Import failed: {err}"},
     "lib.search_hint": {"it": "Cerca titolo, artista, #tag, file…", "en": "Search title, artist, #tag, file…"},
-    "lib.search_help": {"it": "Ricerca in tutte le sottocartelle (maiuscole e accenti ignorati):\n"
+    "lib.search_help": {"it": "Ricerca nella cartella aperta e nelle sue sottocartelle (maiuscole e accenti ignorati):\n"
                               "parole: tutte in titolo, artista, tag o nome del file\n"
                               "#jazz: brani con il tag jazz\n"
                               "A*: titoli che iniziano con A\n"
@@ -497,7 +497,7 @@ CATALOG: dict[str, dict[str, str]] = {
                               "*hey jude*: contiene «hey jude» (spazi compresi)\n"
                               "a & b: entrambe le condizioni · a | b: almeno una\n"
                               "es. A* & #jazz | B*",
-                        "en": "Search in all subfolders (case and accents ignored):\n"
+                        "en": "Search in the open folder and its subfolders (case and accents ignored):\n"
                               "words: all in the title, artist, tags or file name\n"
                               "#jazz: songs tagged jazz\n"
                               "A*: titles starting with A\n"
@@ -622,6 +622,16 @@ CATALOG: dict[str, dict[str, str]] = {
     "set.appearance.system": {"it": "Sistema", "en": "System"},
     "set.appearance.light": {"it": "Chiaro", "en": "Light"},
     "set.appearance.dark": {"it": "Scuro", "en": "Dark"},
+    "sl.pick_row": {"it": "Seleziona un brano per vederlo qui. Con una riga selezionata, i brani e i break che aggiungi vanno subito dopo; senza, in fondo.",
+                   "en": "Select a song to see it here. With a row selected, the songs and breaks you add go right after it; without, at the end."},
+    "sl.break": {"it": "Break", "en": "Break"},
+    "sl.add_break": {"it": "Aggiungi break", "en": "Add break"},
+    "sl.add_break_tip": {"it": "Una pausa programmata nella serata, dopo il brano selezionato", "en": "A planned break in the evening, after the selected song"},
+    "sl.break_help": {"it": "Una pausa programmata: dal vivo si salta, nella striscia in alto il prossimo brano dice «Break». Dal menu ⋮ puoi scrivere una nota (per esempio «20 minuti»).",
+                      "en": "A planned break: live it is skipped, and the strip at the top says «Break» before the next song. From the ⋮ menu you can write a note (for instance «20 minutes»)."},
+    "sl.share": {"it": "Condividi", "en": "Share"},
+    "sl.share_pdf": {"it": "PDF della scaletta", "en": "Running order PDF"},
+    "sl.share_zip": {"it": "Setlist con i brani (.zip)", "en": "Setlist with its songs (.zip)"},
     "sl.offset_tip": {"it": "Semitoni di trasposizione in questa setlist", "en": "Semitones of transposition in this setlist"},
     "sl.from_key": {"it": "da {own}", "en": "from {own}"},
     "sl.key_found": {"it": "Nel brano manca la tonalità: rilevata dagli accordi", "en": "The song has no key: found from its chords"},
@@ -850,6 +860,7 @@ CATALOG: dict[str, dict[str, str]] = {
     "ed.save_as": {"it": "Salva con nome", "en": "Save as"},
     "ed.export_pdf": {"it": "Esporta PDF", "en": "Export PDF"},
     "ed.export_musicxml": {"it": "Esporta in MusicXML", "en": "Export to MusicXML"},
+    "ed.export_chs": {"it": "Esporta sorgente .chs", "en": "Export .chs source"},
     "ed.musicxml_empty": {"it": "Nessuna battuta da esportare: il brano è solo testo (vista Testo senza battute)", "en": "No bars to export: the song is words only (lyrics view without bars)"},
     "ed.file_name": {"it": "Nome del file", "en": "File name"},
     "ed.other_place": {"it": "Altra posizione…", "en": "Other location…"},

@@ -255,6 +255,9 @@ def _fold(s: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", s.casefold()) if not unicodedata.combining(c))
 
 
+fold = _fold                     # public: the setlists' search in the app folds the same way
+
+
 def _strip_ends(text: str) -> str:
     """Text from its first to its last letter or digit (quotes, brackets, punctuation around it ignored,
     as for the A–Z groups)."""
@@ -908,7 +911,8 @@ def import_zip(dest: Path, data: bytes, name: str = "", root: Path | None = None
                     s = setlist.parse(z.read(info).decode("utf-8", "replace"))
                     s.name = s.name or Path(rel).stem
                     for e in s.entries:
-                        e.song = f"{folder.relative_to(root).as_posix()}/{e.song}"
+                        if not e.brk:
+                            e.song = f"{folder.relative_to(root).as_posix()}/{e.song}"
                     s.path = setlist.free_path(root, s.name)
                     setlist.save(s)
                 continue

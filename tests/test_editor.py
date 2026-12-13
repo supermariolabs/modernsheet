@@ -2160,3 +2160,9 @@ def test_folder_and_special_cards_are_clickable_all_over():
     card = main.App.special_card("list-music", "Setlist", "1", "#000000", "#FFFFFF", "", lambda e: None, menu=ft.Text("⋮"))
     stack = card.content
     assert stack.fit == ft.StackFit.EXPAND and stack.controls[0].on_click and stack.controls[-1].right == 0
+
+
+def test_the_highlight_marks_are_grey_in_the_editor():
+    from modernsheet import syntax
+    toks = syntax.tokens("| [C]==canta | [G]piano== |\n")
+    assert ("brace", "==") in toks and "".join(s for _, s in toks) == "| [C]==canta | [G]piano== |\n"

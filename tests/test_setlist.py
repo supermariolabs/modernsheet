@@ -1,5 +1,7 @@
 """Setlists (src/modernsheet/setlist.py) and what moves under them: songs and folders renamed, moved, deleted."""
+import asyncio
 import unicodedata
+from pathlib import Path
 
 import pytest
 
@@ -52,6 +54,13 @@ def test_keys():
     for _ in range(12):
         key = S.step("Em", key, 1)
     assert key == ""
+    # − keeps going down as the song's own transposition does: never from −5 to +6 (SPEC §8.2d)
+    key, seen = "", []
+    for _ in range(11):
+        key = S.step("C", key, -1)
+        seen.append(S.semitones("C", key))
+    assert seen == list(range(-1, -12, -1)) and key == "-11" and S.effective_key("C", key) == "Db"
+    assert S.step("C", key, -1) == "" and S.step("C", "-6", 1) == "G" and S.step("C", "F#", 1) == "+7"
 
 
 def test_create_duplicate_rename(root):
@@ -220,6 +229,16 @@ def test_new_songs_go_after_the_selected_one(root):
     app.insert_songs(["b"])
     app.insert_songs(["c"])                                        # goes on from the one just added
     assert [e.song for e in app.sl.entries] == ["a", "b", "c", "d"] and app.sl_at == 2
+    app.select_entry = main.App.select_entry.__get__(app)
+    app.draw_setlist = lambda preview=True: None
+    app.select_entry(2)                                            # a click on the selected row unselects it:
+    assert app.sl_at == -1                                         # then new rows go at the end
+    asyncio.run(app.add_break())
+    app.insert_songs(["e"])
+    assert [(e.song, e.brk) for e in app.sl.entries][-3:] == [("d", False), ("", True), ("e", False)]
+    app.sl_at = 1
+    asyncio.run(app.remove_entry(1))                               # the selected row removed: none is selected
+    assert app.sl_at == -1
 
 
 def test_the_key_column_shows_the_key_played_and_the_offset_beside_it():
@@ -260,3 +279,138 @@ def test_effective_key_with_the_setlists_transposition():
     assert S.effective_key("", "+2", found="F") == "G"      # no {key}: the one found from the chords, moved
     assert S.effective_key("", "", found="Dm") == "Dm"
     assert S.effective_key("", "+2") == ""                   # nothing known
+
+
+def test_the_search_in_the_setlists_folder_filters_the_setlists(tmp_path):
+    """In the Setlist folder the search box looks for setlists (name, date, note, songs), never lists the library's songs."""
+    from types import SimpleNamespace as NS
+    import main
+    root = tmp_path / "lib"
+    (root / "Jazz").mkdir(parents=True)
+    (root / "Jazz" / "Creep.chs").write_text("{title: Creep}\n", encoding="utf-8")
+    (root / "Jazz" / "Autumn.chs").write_text("{title: Autumn Leaves}\n", encoding="utf-8")
+    a = S.create(root, "Matrimonio"); a.entries = [S.Entry("Jazz/Creep.chs")]; S.save(a)
+    b = S.create(root, "Serata jazz"); b.entries = [S.Entry("Jazz/Autumn.chs")]; S.save(b)
+    app = object.__new__(main.App)
+    app.root, app.tree, app.sl_songs = root, L.scan(root), {}
+    app.special_card = lambda icon, title, *a, **k: NS(title=title)
+    app.setlist_menu = lambda s: None
+    names = lambda q: (setattr(app, "query", q), [c.title for c in app.setlist_items(True)])[1]   # noqa: E731
+    assert names("") == ["Matrimonio", "Serata jazz"]
+    assert names("creep") == ["Matrimonio"]          # by a song in it
+    assert names("SERATA") == ["Serata jazz"]       # by name, case ignored
+    assert names("nulla") == []
+
+
+def test_the_library_search_starts_from_the_open_folder(tmp_path):
+    root = tmp_path / "lib"
+    (root / "Jazz" / "Bossa").mkdir(parents=True)
+    (root / "Pop").mkdir()
+    for rel in ("Jazz/Blue.chs", "Jazz/Bossa/Blue Bossa.chs", "Pop/Blue Moon.chs"):
+        (root / rel).write_text("{title: %s}\n" % Path(rel).stem, encoding="utf-8")
+    tree = L.scan(root)
+    jazz = tree.find(root / "Jazz")
+    assert sorted(s.title for s in L.search(jazz, "blue")) == ["Blue", "Blue Bossa"]      # its subfolders, not Pop
+    assert len(L.search(tree, "blue")) == 3
+
+
+def test_a_setlist_is_shared_as_a_zip_laid_out_as_a_library(tmp_path):
+    """Setlist/<name>.setlist pointing to <name>/<song>.chs, the cited files beside the songs, references rewritten
+    (SPEC §8.2d): importing it is unpacking it into a library."""
+    import io
+    import zipfile
+    root = tmp_path / "lib"
+    (root / "Jazz").mkdir(parents=True)
+    (root / "Pop").mkdir()
+    (root / "shared").mkdir()
+    (root / "shared" / "intro.musicxml").write_text("<score/>", encoding="utf-8")
+    (root / "Jazz" / "Blue.chs").write_text("{title: Blue}\n{musicxml: ../shared/intro.musicxml}\n", encoding="utf-8")
+    (root / "Pop" / "Blue.chs").write_text("{title: Blue pop}\n", encoding="utf-8")
+    s = S.create(root, "Serata 13")
+    s.entries = [S.Entry("Jazz/Blue.chs", key="A", note="voce sola"), S.Entry("Pop/Blue.chs"), S.Entry("Jazz/gone.chs"),
+                 S.Entry("Jazz/Blue.chs")]
+    S.save(s)
+    z = zipfile.ZipFile(io.BytesIO(S.share_zip(root, s)))
+    names = sorted(z.namelist())
+    assert names == ["Serata 13/Blue 2.chs", "Serata 13/Blue.chs", "Serata 13/intro.musicxml", "Setlist/Serata 13.setlist"]
+    assert "{musicxml: intro.musicxml}" in z.read("Serata 13/Blue.chs").decode()
+    shared = S.parse(z.read("Setlist/Serata 13.setlist").decode())
+    assert [(e.song, e.key, e.note) for e in shared.entries] == [
+        ("Serata 13/Blue.chs", "A", "voce sola"), ("Serata 13/Blue 2.chs", "", ""), ("Jazz/gone.chs", "", ""),
+        ("Serata 13/Blue.chs", "", "")]
+    other = tmp_path / "other"                          # unpacked into another library: every song is found
+    z.extractall(other)
+    loaded = S.load(other / "Setlist" / "Serata 13.setlist")
+    assert [bool(S.song_path(other, e)) for e in loaded.entries] == [True, True, False, True]
+
+
+def test_the_running_order_is_a_table_in_one_or_two_columns():
+    """Clean style, Legible font; artist under the title; key as played, "+2 · from G" under a transposed one; more than
+    15 songs: two columns, 30 a page (SPEC §8.2d)."""
+    from modernsheet.pdf import pdf_bytes
+    s = S.Setlist("Matrimonio", date="2026-12-13", note="cena alle 20")
+    rows = [S.PrintRow("Alba", "Duo Rossi", "A", semis=2, own="G"), S.PrintRow("Sera", "", "Bb"),
+            S.PrintRow("Senza chiave", key="G", found=True), S.PrintRow("Manca", missing=True)]
+    dl = S.running_order(s, rows)
+    texts = [o[3] for p in dl.pages for o in p if o[0] == "text"]
+    fonts = {o[4] for p in dl.pages for o in p if o[0] == "text"}
+    assert texts[:2] == ["Matrimonio", "13/12/2026 · cena alle 20"] and fonts <= {"Legible", "LegibleB", "Sym"}
+    assert {"Duo Rossi", "+2 · from G", "≈G", "file not found", "♭"} <= set(texts) and len(dl.pages) == 1
+    xs = lambda page: {round(o[1]) for o in page if o[0] == "text" and o[3] in {"1", "16"}}
+    assert len(xs(dl.pages[0])) == 1
+    many = S.running_order(s, [S.PrintRow(f"Brano {n}") for n in range(40)])
+    assert len(many.pages) == 2 and len(xs(many.pages[0])) == 2         # 1 and 16 side by side; 31-40 on page 2
+    assert pdf_bytes(many).startswith(b"%PDF")
+
+
+def test_a_break_is_a_line_of_its_own_among_the_songs(root):
+    """{break} / {break: note} in its place (SPEC §8.2d): kept on saving, never a missing song, unnumbered in the PDF,
+    left as it is in the shared .zip, and said in the live strip before the song after it."""
+    import io
+    import zipfile
+    import main
+    s = S.parse("{setlist: Sera}\nJazz/Autumn.chs\n{break: 20 minuti}\nJazz/Blue Bossa.chs\n{break}\n{futuro}\n")
+    assert [(e.song, e.note, e.brk) for e in s.entries] == [
+        ("Jazz/Autumn.chs", "", False), ("", "20 minuti", True), ("Jazz/Blue Bossa.chs", "", False), ("", "", True)]
+    assert s.extra == ["{futuro}"]
+    assert S.to_text(s).splitlines()[1:] == ["{futuro}", "Jazz/Autumn.chs", "{break: 20 minuti}", "Jazz/Blue Bossa.chs",
+                                            "{break}"]
+    assert S.song_path(root, s.entries[1]) is None
+    dl = S.running_order(s, [S.PrintRow("Autumn"), S.PrintRow("Break", "20 minuti", brk=True), S.PrintRow("Blue")])
+    texts = [o[3] for p in dl.pages for o in p if o[0] == "text"]
+    assert "Break · 20 minuti" in texts and "2" in texts and "3" not in texts
+    s.path = root / "Setlist" / "Sera.setlist"
+    z = zipfile.ZipFile(io.BytesIO(S.share_zip(root, s)))
+    assert "{break: 20 minuti}" in z.read("Setlist/Sera.setlist").decode()
+    app = object.__new__(main.App)
+    app.root, app.sl, app.tree = root, s, L.scan(root)
+    app.sl_songs = {x.path: x for x in app.tree.walk()}
+    from setlist_view import Live
+    app.live = Live([0, 2], 0)
+    assert app.strip_label() == f"1/2 · {main.tr('sl.next')}: {main.tr('sl.break')} · Blue Bossa (Cm)"
+
+
+def test_the_note_for_the_evening_is_over_the_song_title(root):
+    """Opened from a setlist, the song shows the entry's note over its title, blue on a highlighter stroke (SPEC §8.2d);
+    the same song from the library does not."""
+    import main
+    from modernsheet.layout import EVENING_INK
+    app = object.__new__(main.App)
+    app.root, app.settings = root, __import__("modernsheet.settings", fromlist=["Settings"]).Settings.from_json(None)
+    *_, built = app.lay_out(S.Entry("Jazz/Autumn.chs", note="attacca la voce"))
+    ops = built[0].pages[0]
+    note = next(o for o in ops if o[0] == "text" and o[3] == "attacca la voce")
+    title = next(o for o in ops if o[0] == "text" and o[3] == "Autumn")
+    assert note[6] == EVENING_INK and note[2] > title[2]
+    assert any(o[0] == "path" for o in ops[:ops.index(note)])
+    *_, plain = app.lay_out(S.Entry("Jazz/Autumn.chs"))
+    assert not any(o[0] == "text" and o[3] == "attacca la voce" for o in plain[0].pages[0])
+
+
+def test_after_a_break_the_running_order_goes_on_in_the_next_column():
+    """Two columns: the set after a break starts at the top of the next column, if the pages stay as many."""
+    song = [S.PrintRow(f"Song {i}") for i in range(30)]
+    brk = S.PrintRow("Break", brk=True)
+    assert [len(c) for c in S.column_split(song[:12] + [brk] + song[:14], 2)] == [13, 14]
+    assert [len(c) for c in S.column_split(song[:20] + [brk] + song[:9], 2)] == [15, 15]       # no room: as before
+    assert [len(c) for c in S.column_split(song[:5] + [brk] + song[:5], 1)] == [11]            # one column: as before

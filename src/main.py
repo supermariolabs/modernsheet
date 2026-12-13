@@ -1139,7 +1139,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     def target_folder(self) -> Path:
         """Where a new or imported song goes: the open folder, the main one during a search or in the examples."""
-        return self.root if not self.cwd or self.query.strip() or self.is_example(self.cwd) or self.at_setlists() else self.cwd
+        return self.root if not self.cwd or self.is_example(self.cwd) or self.at_setlists() else self.cwd
 
     def old_examples(self) -> bool:
         """The library has the "examples" folder that versions up to 0.63 copied into it."""
@@ -1423,7 +1423,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         ic.set_icon(self.view_btn, "list" if cards else "layout-grid")     # the view the button switches to
         self.view_btn.tooltip = tr("lib.view_list") if cards else tr("lib.view_cards")
         self.draw_sort_menu()
-        if self.at_setlists() and not self.query.strip():
+        if self.at_setlists():                   # the search there filters the setlists, it never lists songs
+            self.search.suffix_icon = self.clear_btn if self.query else None
             self.draw_setlists(cards)
             return
         folder = self.find_folder(self.cwd) or self.tree
@@ -1431,9 +1432,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         searching = bool(self.query.strip())
         self.search.suffix_icon = self.clear_btn if self.query else None
         if searching:
-            songs = library.sort_songs(library.search(self.examples if in_examples else self.tree, self.query), st.sort_by, st.sort_desc)
-            self.crumbs.controls = [ft.Text(tr("lib.results", n=len(songs), folder=self.place_label(EXAMPLES) if in_examples else self.tree.name),
-                                            color=ft.Colors.ON_SURFACE_VARIANT)]
+            # from the open folder down, through its subfolders (SPEC §8.2): never what is above it
+            songs = library.sort_songs(library.search(folder, self.query), st.sort_by, st.sort_desc)
+            where = self.place_label(EXAMPLES) if folder.path == EXAMPLES else \
+                self.home_label() if folder is self.tree else folder.name
+            self.crumbs.controls = [ft.Text(tr("lib.results", n=len(songs), folder=where), color=ft.Colors.ON_SURFACE_VARIANT)]
             folders = []
         else:
             songs = library.sort_songs(folder.songs, st.sort_by, st.sort_desc)
@@ -2317,8 +2320,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     tooltip=tr("ed.share_menu"), menu_position=ft.PopupMenuPosition.UNDER,
                     items=[item("file-down", "ed.export_pdf", self.export_pdf),
                            item("file-music", "ed.export_musicxml", self.export_musicxml),
-                           *([item("share-2", "ed.share_pdf", self.share_pdf),
-                              item("file-text", "ed.share_chs", self.share_chs)] if mobile else []),
+                           item("file-text", "ed.export_chs", self.export_chs),
+                           *([item("share-2", "ed.share_pdf", self.share_pdf)] if mobile else []),
                            item("archive", "ed.export_zip", self.export_song_zip)]),
                 ft.PopupMenuButton(
                     icon=ic.icon("ellipsis-vertical"), tooltip=tr("ed.more"), menu_position=ft.PopupMenuPosition.UNDER,
@@ -4460,7 +4463,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     async def import_this_draft(self):
         """The open draft's text as a new song (SPEC §2.2c), next to the draft (in the open folder for an example):
-        a chordsheet.com source as Import › From chordsheet.com, chords over the words as a .txt file; then opened."""
+        a chordsheet.com source as Import › From chordsheet.com, chords over the words as a .txt file; then opened.
+        In the key it is shown in: the transposition of the preview goes into the new song."""
         if not self.draft_import:
             return
         kind, text, title, artist = self.draft_import
@@ -4468,7 +4472,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             and self.path.parent.is_relative_to(self.root) else self.target_folder()
         if kind == "chordsheet":
             try:
-                path, problems = await asyncio.to_thread(chordsheet_com.import_text, dest, text, title, artist)
+                path, problems = await asyncio.to_thread(chordsheet_com.import_text, dest, text, title, artist, "",
+                                                         self.transpose)
             except (OSError, ValueError) as err:
                 self.toast(tr("lib.import_chs_failed", err=err))
                 return
@@ -4478,6 +4483,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                        (tr("ireal.to_check", n=1) if problems else ""))
             self.run(self.sync_now())
             return
+        text = chords_over.transpose_text(text, self.transpose)
         pro = chords_over.to_chordpro(text, title=title or chords_over.heading_title(text), artist=artist)
         await self.import_chordpro(dest, pro, title or "Song")
 
@@ -4681,6 +4687,14 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             return
         data = await asyncio.to_thread(pdf_bytes, self.dl)
         await self.share_file(ft.ShareFile.from_bytes(data, mime_type="application/pdf", name=self.export_name(".pdf")))
+
+    async def export_chs(self, e=None):
+        """The .chs source (as in the editor, saved or not, as written: not transposed): shared on iPad/iPhone and
+        Android, saved elsewhere, like the MusicXML."""
+        if self.page.platform in (ft.PagePlatform.IOS, ft.PagePlatform.ANDROID):
+            await self.share_chs()
+            return
+        await self.save_bytes(self.text.encode("utf-8"), self.export_name(".chs"), "chs", tr("ed.export_chs"))
 
     async def share_chs(self, e=None):
         """The .chs source (as in the editor, saved or not) through the system share sheet."""

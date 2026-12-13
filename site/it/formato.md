@@ -201,6 +201,7 @@ In `section_colors` la chiave può essere l'**etichetta** di una sezione (`Ritor
 | `[C diamond]` o `[C <>]` | **rombo**: accordo tenuto, lasciar suonare |
 | `[C7 $left=3,7 $right=9,b5]` | **voicing** per pianoforte: i gradi di ciascuna mano, [qui sotto](#voicing-per-pianoforte) |
 | `[A "1°"]` | **annotazione** sopra l'accordo, evidenziata in giallo; `[% "ripeti"]` su una battuta ripetuta, `["---"]` un'annotazione da sola (anche nel testo cantato) |
+| `==parole==` | **parole evidenziate** in giallo, come le annotazioni: nel testo cantato (anche su più sillabe e battute della stessa riga) e nelle righe `{text}` |
 
 Si combinano tra loro e con la durata, in quest'ordine: anticipo, nome (eventualmente tra parentesi), `:durata`, `~` e virgole, poi le parole: `[<(G7):2~ fermata]`. Sono solo notazione: non spostano l'accordo nel tempo.
 

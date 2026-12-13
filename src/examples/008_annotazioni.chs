@@ -5,6 +5,7 @@
 #   con il mouse sull'accordo o toccandolo, compare una piccola tastiera (sinistra in arancione, destra in verde);
 #   un accordo senza voicing mostra le sue note dalla tonica, mano destra. {voicings: show} le mette anche sul foglio
 #   (e nel PDF) per i voicing scritti; {voicings: all} per ogni accordo, la prima volta che compare.
+# ==parole== evidenzia parole del testo cantato o di una riga {text} con lo stesso evidenziatore.
 {format: v2}
 {title: 008 · Annotazioni}
 {subtitle: note sugli accordi}
@@ -22,8 +23,8 @@
 {end_of_verse}
 
 {start_of_chorus: Ritornello}
-{text: Con il testo cantato le annotazioni salgono sopra le parole.}
-| [F "piano"]canto | [G "cresc."]piano | [Em7]e poi | [Am7 "tutti"]forte |
+{text: Con il testo cantato le annotazioni salgono sopra le parole; ==così== si evidenziano le parole.}
+| [F "piano"]canto | [G "cresc."]piano | [Em7]==e poi | [Am7 "tutti"]forte== |
 | [Dm7 "rit."]la- | [G7 "f" fermata]scia | [C]an- | ["---"]dare |
 {end_of_chorus}
 

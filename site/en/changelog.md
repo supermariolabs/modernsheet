@@ -12,6 +12,28 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.104.4 — December 13, 2026 {#v0.104.4}
+
+[GitHub release]({{repo}}/releases/tag/v0.104.4) · apps for macOS, Windows, Linux and Android
+
+- **Setlists**:
+  - **Share**: the **running order PDF** (a table of the songs with artist and the key of the evening, in two columns
+    when there are many) and the **setlist with all its songs in a `.zip`** to pass on to another musician.
+  - **Add break**: planned breaks between songs, with a note; live they are skipped but the strip at the top reminds
+    you of them, and in the running order PDF the set after a break starts in the next column.
+  - A song's **note for the evening** shows over the title of its sheet, highlighted like an annotation.
+  - The selected row is easy to see (inverted colours); with none selected, added songs go at the end.
+  - The key's − and + go on like the song's transposition, from −5 to −6 and not to +6.
+- **Highlighted words**: `==words==` highlights parts of the lyrics and of `{text}` lines.
+- **Layout**: a long chord followed by a short one (`[F#m7] [_] [_] [G#m7]`) no longer makes the bar take two slots,
+  so the row keeps its bars.
+- **Key detection**: in a blues the I7 is the tonic (a blues in E is no longer found in A).
+- **Search**: starts from the open folder and goes down into its subfolders; in the Setlists folder it looks through
+  the setlists.
+- **Drafts**: *Import as a song* uses the key you are viewing the draft in.
+- **Export .chs source** in the Export and share menu, desktop too.
+- **Appearance**: *Save in the song* turns red when there are changes on trial, so it is not missed.
+
 ## 0.100.3 — December 11, 2026 {#v0.100.3}
 
 [Release on GitHub]({{repo}}/releases/tag/v0.100.3) · apps for macOS, Windows, Linux and Android

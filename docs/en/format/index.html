@@ -739,13 +739,17 @@
 <td><code>[A "1st"]</code></td>
 <td><strong>annotation</strong> above the chord, highlighted in yellow; <code>[% "repeat"]</code> on a repeated bar, <code>["---"]</code> an annotation on its own (also in sung lyrics)</td>
 </tr>
+<tr>
+<td><code>==words==</code></td>
+<td><strong>highlighted words</strong>, in yellow like the annotations: in the sung lyrics (also across syllables and bars of the same row) and in <code>{text}</code> lines</td>
+</tr>
 </tbody>
 </table>
 <p>They combine with each other and with the duration, in this order: push, name (optionally in parentheses), <code>:duration</code>, <code>~</code> and commas, then the words: <code>[&lt;(G7):2~ fermata]</code>. They are notation only: they do not move the chord in time.</p>
 <div class="example"><pre><code class="language-chs">| [C,,,] | [&lt;F~] [F] | [(G7)] [A &quot;1st&quot;] | [C diamond] [/] |
 | [Dm7:3] [G7:1 fermata] | [C] | [% &quot;repeat&quot;] | [C] |
-</code></pre><figure class="render" aria-label="The sheet Modern Sheet draws for this example"><svg xmlns="http://www.w3.org/2000/svg" viewBox="34.0 40.7 372.0 181.3" width="402" height="196" role="img">
-<rect x="34.0" y="40.7" width="372.0" height="181.3" fill="#ffffff"/>
+</code></pre><figure class="render" aria-label="The sheet Modern Sheet draws for this example"><svg xmlns="http://www.w3.org/2000/svg" viewBox="34.0 40.7 372.0 119.3" width="402" height="129" role="img">
+<rect x="34.0" y="40.7" width="372.0" height="119.3" fill="#ffffff"/>
 <text x="43.00" y="78.80" fill="#6b6b6b" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
 <text x="72.20" y="67.60" fill="#6b6b6b" style="font-family:'ms-MS Hand';font-size:11.65px" xml:space="preserve"></text>
 <text x="72.20" y="78.80" fill="#6b6b6b" style="font-family:'ms-MS Hand';font-size:11.65px" xml:space="preserve"></text>
@@ -797,30 +801,24 @@
 <text x="95.00" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">D</text>
 <text x="104.84" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.61" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:13.60px" xml:space="preserve">m</text>
 <text x="114.61" y="134.86" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:10.54px" xml:space="preserve">7</text>
-<rect x="201.88" y="125.85" width="19.75" height="17.85" rx="0.00" fill="#ffffff"/>
-<text x="203.38" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">G</text>
-<text x="213.76" y="134.86" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:10.54px" xml:space="preserve">7</text>
-<text x="206.47" y="120.00" fill="#0f0f0f" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
+<rect x="136.00" y="125.85" width="19.75" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="137.50" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">G</text>
+<text x="147.88" y="134.86" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.47" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:10.54px" xml:space="preserve">7</text>
+<text x="140.59" y="120.00" fill="#0f0f0f" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
+<line x1="166.25" y1="124.00" x2="166.25" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<rect x="170.75" y="125.85" width="13.59" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="172.25" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">C</text>
 <line x1="243.50" y1="124.00" x2="243.50" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
-<rect x="248.00" y="125.85" width="13.59" height="17.85" rx="0.00" fill="#ffffff"/>
-<text x="249.50" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">C</text>
+<rect x="275.42" y="126.20" width="17.42" height="18.00" rx="0.00" fill="#ffffff"/>
+<text x="277.42" y="135.20" fill="#0f0f0f" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
+<path d="M249.12 120.22 C248.22 116.99 249.72 113.30 250.62 110.99 C257.78 110.99 257.78 111.18 264.94 111.18 C272.10 111.18 272.10 110.96 279.26 110.96 C280.16 114.03 278.66 117.54 277.76 119.73 C270.60 119.73 270.60 120.61 263.44 120.61 C256.28 120.61 256.28 120.22 249.12 120.22 Z" fill="#fff16b"/>
+<path d="M252.25 119.50 C251.54 118.18 253.26 116.67 253.97 115.73 C258.49 115.73 258.49 115.72 263.00 115.72 C267.52 115.72 267.52 115.23 272.04 115.23 C272.74 116.35 271.02 117.64 270.31 118.44 C265.80 118.44 265.80 118.85 261.28 118.85 C256.76 118.85 256.76 119.50 252.25 119.50 Z" fill="#ffe442"/>
+<text x="251.50" y="118.00" fill="#40404c" style="font-family:'ms-MS Hand Script';font-size:8.50px" xml:space="preserve">repeat</text>
 <line x1="320.75" y1="124.00" x2="320.75" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
-<rect x="352.67" y="126.20" width="17.42" height="18.00" rx="0.00" fill="#ffffff"/>
-<text x="354.67" y="135.20" fill="#0f0f0f" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
-<path d="M326.37 120.22 C325.47 116.99 326.97 113.30 327.87 110.99 C335.03 110.99 335.03 111.18 342.19 111.18 C349.35 111.18 349.35 110.96 356.51 110.96 C357.41 114.03 355.91 117.54 355.01 119.73 C347.85 119.73 347.85 120.61 340.69 120.61 C333.53 120.61 333.53 120.22 326.37 120.22 Z" fill="#fff16b"/>
-<path d="M329.50 119.50 C328.79 118.18 330.51 116.67 331.22 115.73 C335.74 115.73 335.74 115.72 340.25 115.72 C344.77 115.72 344.77 115.23 349.29 115.23 C349.99 116.35 348.27 117.64 347.56 118.44 C343.05 118.44 343.05 118.85 338.53 118.85 C334.01 118.85 334.01 119.50 329.50 119.50 Z" fill="#ffe442"/>
-<text x="328.75" y="118.00" fill="#40404c" style="font-family:'ms-MS Hand Script';font-size:8.50px" xml:space="preserve">repeat</text>
-<line x1="398.00" y1="124.00" x2="398.00" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
-<text x="43.00" y="202.80" fill="#6b6b6b" style="font-family:'ms-MS Hand';font-size:22.40px" xml:space="preserve"></text>
-<line x1="42.00" y1="186.00" x2="166.25" y2="186.00" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
-<line x1="42.00" y1="191.60" x2="166.25" y2="191.60" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
-<line x1="42.00" y1="197.20" x2="166.25" y2="197.20" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
-<line x1="42.00" y1="202.80" x2="166.25" y2="202.80" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
-<line x1="42.00" y1="208.40" x2="166.25" y2="208.40" stroke="#9e9e9e" stroke-width="0.75" stroke-linecap="butt"/>
-<rect x="93.50" y="187.85" width="13.59" height="17.85" rx="0.00" fill="#ffffff"/>
-<text x="95.00" y="202.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">C</text>
-<line x1="161.25" y1="186.00" x2="161.25" y2="208.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
-<line x1="164.65" y1="186.00" x2="164.65" y2="208.40" stroke="#6b6b6b" stroke-width="3.20" stroke-linecap="butt"/>
+<rect x="325.25" y="125.85" width="13.59" height="17.85" rx="0.00" fill="#ffffff"/>
+<text x="326.75" y="140.98" fill="#0f0f0f" stroke="#0f0f0f" stroke-width="0.77" stroke-linejoin="round" style="font-family:'ms-MS Hand Script';font-size:17.00px" xml:space="preserve">C</text>
+<line x1="393.00" y1="124.00" x2="393.00" y2="146.40" stroke="#6b6b6b" stroke-width="1.20" stroke-linecap="butt"/>
+<line x1="396.40" y1="124.00" x2="396.40" y2="146.40" stroke="#6b6b6b" stroke-width="3.20" stroke-linecap="butt"/>
 </svg></figure></div>
 <h3 id="piano-voicings">Piano voicings<a class="headerlink" href="#piano-voicings">#</a></h3>
 <p><code>[C7 $left=3,7 $right=9,b5]</code> says which <strong>degrees of the chord</strong> each hand plays, separated by commas: here the left

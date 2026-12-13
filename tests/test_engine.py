@@ -1520,3 +1520,45 @@ def test_boxes_side_by_side_keep_apart(theme):
                    and op[6] != (1, 1, 1))
     pairs = [(a, b) for a, b in zip(boxes, boxes[1:])]
     assert pairs and all(b[0] - a[1] >= 8 for a, b in pairs[-1:]), boxes
+
+
+def test_highlighted_words_get_the_highlighter_and_lose_their_marks():
+    """==words== (SPEC §2.4d): the marks are not printed; an open highlight goes on over the next syllables of the row;
+    the chords never read the marks."""
+    from modernsheet import layout, parse
+    base = "{format: v2}\n{title: T}\n{key: C}\n{start_of_verse}\n%s\n{end_of_verse}\n"
+
+    def ops(body):
+        return [o for page in layout(parse(base % body)).pages for o in page]
+
+    def yellow(os_):                                   # the highlighter strokes (Layout.HIGHLIGHT and its denser line)
+        return [o for o in os_ if o[0] == "path" and o[2] and o[2][0] > 0.95 and o[2][2] < 0.5]
+    plain = ops("| [C]canta | [G]piano | [F]qui |")
+    marked = ops("| [C]==canta | [G]piano== | [F]qui |\n{text: un ==avviso== qui}")
+    texts = [o[3] for o in marked if o[0] == "text"]
+    assert "canta" in texts and "piano" in texts and "qui" in texts and not any("==" in t for t in texts)
+    assert not yellow(plain)
+    assert len(yellow(marked)) == 3 * 2                # canta, piano (still open), avviso: a stroke and its dense line each
+
+
+def test_a_long_chord_and_a_short_one_share_one_slot():
+    """[F#m7] [_] [_] [G#m7]: on their beats the G#m7 would need a second slot; side by side they fit in one, so the row
+    keeps its four bars (SPEC §4.2). Chords one per beat keep their beats (and a second slot if they must)."""
+    for theme in ("grid", "realbook", "clean"):
+        src = ("{format: v2}\n{key: E}\n{start_of_verse: A}\n| [F#m7] [_] [_] [G#m7] | [C#m7] | | [_] [_] [Amaj7] [B] |\n"
+               "{end_of_verse}\n")
+        lay = Layout(parse(src), theme=theme)
+        lay.plan()
+        (_, rows, _), = lay.layout
+        assert [len(r) for r in rows] == [4], theme
+        b = rows[0][0]
+        assert lay.packs(b, lay.proportional_need(b)) and lay.slots(b, 4) == 1
+    even = parse("{start_of_verse: A}\n| [Em7] [A7] [Dm7] [G7] |\n{end_of_verse}\n").sections[0].bars[0]
+    lay = Layout(parse("{start_of_verse: A}\n| [C] |\n{end_of_verse}\n"))
+    assert not lay.packs(even, lay.proportional_need(even))
+    slash = parse("{format: v2}\n{start_of_verse: A}\n| [F#m7] [/] [/] [G#m7] |\n{end_of_verse}\n").sections[0].bars[0]
+    assert not lay.packable(slash)                                  # beat slashes stay where they are: no packing
+    from modernsheet.layout import layout_sheets
+    dl = layout_sheets(parse(src), theme="grid")
+    x = {o[3]: o[1] for o in dl.pages[0] if o[0] == "text" and o[3] in ("F", "G")}
+    assert x["G"] > x["F"]                                           # in order, G#m7 after F#m7

@@ -259,6 +259,7 @@ class LyricsLayout(Layout):
 
     def draw_row_of(self, row: list[Atom], indent: float) -> None:
         top = any(a.sign or a.event is not None for a in row)
+        self.hl_open = False                     # a ==highlight== never runs on into the next line
         h = self.row_height(row) - self.free
         self.ensure(h + self.free)
         chords_y = self.y - self.chord_text * 0.86
@@ -268,7 +269,7 @@ class LyricsLayout(Layout):
             self.draw_top(a, x, chords_y)
             end = x
             if a.text.strip():
-                end = self.text(x, words_y, a.text.rstrip(), self.th.text, self.text_size, self.th.lyric_ink)
+                end = self.words(x, words_y, a.text.rstrip(), self.th.text, self.text_size, self.th.lyric_ink)
             step = self.advance(a)
             # a chord wider than its syllable pulls the word apart: a hyphen says that it goes on
             if a.text.strip() and not a.ends and i + 1 < len(row) and row[i + 1].text[:1].strip():

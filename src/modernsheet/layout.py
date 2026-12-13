@@ -10,6 +10,8 @@ from dataclasses import dataclass, replace
 from .voicing import PAD, WHITE_H, default_pitches as default_voicing, keyboard_ops, pitches as voicing_pitches, \
     size as voicing_size
 
+PACK_GAP = 10          # room after each chord pulled off its beat (on their beats they keep 7)
+PACK_SAVING = 0.75     # a bar's chords leave their beats only if side by side they need at most this part of the room
 VOICING_MODES = ("hide", "show", "all")         # {voicings}: piano keyboards on the sheet (SPEC §2.4c)
 from . import fonts
 from . import tab as tab_mod
@@ -61,6 +63,7 @@ def hex_rgb(h: str) -> tuple:
 
 
 DEFAULT_LABEL_COLOR = hex_rgb("#0066CC")   # section boxes, unless configured otherwise
+EVENING_INK = DEFAULT_LABEL_COLOR          # the setlist's note over the title of a song (SPEC §8.2d)
 
 # Section-label colours when label_colors = "by_type" (all keep white text >= 4.5:1 contrast)
 SECTION_PALETTE = {
@@ -183,8 +186,10 @@ class Layout:
                  note_names: str = "letters", label_colors: str = "theme", style: Style | None = None,
                  staff_size: float = 100, chord_size: float = 100, lyric_size: float = 100,
                  note_size: float = 100, view_force: bool = False, page: tuple[float, float] | None = None,
-                 columns: int | str = "auto", chords: str = "auto", font: str = "", voicings: str = "auto"):
+                 columns: int | str = "auto", chords: str = "auto", font: str = "", voicings: str = "auto",
+                 evening_note: str = ""):
         self.font = fonts.font_choice(theme, font)        # one of the theme's fonts (SPEC §4)
+        self.evening_note = evening_note                   # the setlist's note for this song (SPEC §8.2d): over the title
         self.font_asked = font                             # as asked: a draft's chart picks it among its own
         self.metrics = fonts.registry(theme, self.font)
         self.theme_name = theme
@@ -299,12 +304,53 @@ class Layout:
                 out.append([g, f, s])
         return out
 
+    MARK = "=="                     # ==words== in lyrics and {text} lines: highlighted (SPEC §2.4d); never printed
+
     def text_width(self, text, font, size):
+        text = text.replace(self.MARK, "")
         return sum(self.metrics.stringWidth(g, f, size * s) for g, f, s in self.runs(text, font))
+
+    hl_open = False                 # inside ==…== : a highlight started in an earlier syllable of the row or line
+    _marks = False                  # set by words(): only lyrics and {text} lines read the marks
+
+    def words(self, x, y, text, font, size, color=None):
+        """Lyrics and {text} lines: text() with the ==highlight== marks read (chords and the rest never are)."""
+        self._marks = True
+        try:
+            return self.text(x, y, text, font, size, color)
+        finally:
+            self._marks = False
 
     def text(self, x, y, text, font, size, color=None, bold=False):
         """Draw text with font fallback. bold=True strokes the outline (fill+stroke render
-        mode) to embolden fonts that have no bold weight, such as MS Hand Script."""
+        mode) to embolden fonts that have no bold weight, such as MS Hand Script.
+        ==…== marks highlighted words (SPEC §2.4d): the marks are not drawn, the words get the annotations' highlighter
+        stroke; a mark left open goes on in the next text drawn (the next syllables), until the row resets hl_open."""
+        if not self._marks:
+            return self._text(x, y, text, font, size, color, bold)
+        if self.MARK in text:
+            parts = text.split(self.MARK)
+            for i, part in enumerate(parts):
+                if i:
+                    self.hl_open = not self.hl_open
+                if not part:
+                    continue
+                if self.hl_open and part.strip():
+                    lead = self.text_width(part[:len(part) - len(part.lstrip())], font, size)
+                    w = self.text_width(part.strip(), font, size)
+                    seed = zlib.crc32(f"{part}|{x:.0f}|{y:.0f}".encode())
+                    self.highlighter(x + lead - size * 0.22, x + lead + w + size * 0.12, y - size * 0.24, y + size * 0.8,
+                                     random.Random(seed))
+                x = self._text(x, y, part, font, size, color, bold)
+            return x
+        if self.hl_open and text.strip():                # a syllable inside an open highlight
+            seed = zlib.crc32(f"{text}|{x:.0f}|{y:.0f}".encode())
+            lead = self.text_width(text[:len(text) - len(text.lstrip())], font, size)
+            self.highlighter(x + lead - size * 0.22, x + lead + self.text_width(text.strip(), font, size) + size * 0.12,
+                             y - size * 0.24, y + size * 0.8, random.Random(seed))
+        return self._text(x, y, text, font, size, color, bold)
+
+    def _text(self, x, y, text, font, size, color=None, bold=False):
         color = color or self.th.ink
         c = self.c
         c.saveState()
@@ -493,6 +539,14 @@ class Layout:
         if th.upper_title:
             title = title.upper()
         title_base = self.y - th.title_size * 0.85 + (12 if th.compact_header else 0)   # grid: less room on top
+        if self.evening_note:                    # the setlist's note for the evening, over the title, as an annotation
+            size = self.EVENING_SIZE
+            base = title_base + th.title_size * 0.95 + 4
+            text = self.fit(self.evening_note, th.note, size, R - L)
+            x = (self.page_w - self.text_width(text, th.note, size)) / 2 if th.centered_title else L
+            self.highlighter(x - size * 0.28, x + self.text_width(text, th.note, size) + size * 0.3,
+                             base - size * 0.24, base + size * 0.8, random.Random(zlib.crc32(text.encode())))
+            self.text(x, base, text, th.note, size, EVENING_INK)
         if th.centered_title:
             w = self.text_width(title, th.title, th.title_size)
             self.text((self.page_w - w) / 2, title_base, title, th.title, th.title_size)
@@ -968,6 +1022,7 @@ class Layout:
                 + self.voicing_room(row) + self.annotation_room(row))
 
     # -- annotations, as if a yellow highlighter had gone over them
+    EVENING_SIZE = 12                        # the setlist's note over the title
     HIGHLIGHT = (1.0, 0.945, 0.42)           # the stroke (opaque: it lies under the text, over nothing else)
     HIGHLIGHT_DENSE = (1.0, 0.895, 0.26)     # where the tip went over twice and the ink is thicker
 
@@ -1079,12 +1134,14 @@ class Layout:
 
     def draw_texts(self, texts):
         """{text: …} lines between rows: full width, wrapped, in the theme's note font."""
+        self.hl_open = False
         for ln in self.text_lines(texts):
             self.ensure(self.TEXT_LEAD + 6)
-            self.text(self.st.margin, self.y - self.TEXT_LEAD + 3, ln, self.th.note, self.TEXT_SIZE, self.th.lyric_ink)
+            self.words(self.st.margin, self.y - self.TEXT_LEAD + 3, ln, self.th.note, self.TEXT_SIZE, self.th.lyric_ink)
             self.y -= self.TEXT_LEAD
         if texts:
             self.y -= 6
+        self.hl_open = False
 
     def draw_voltas(self, row, xs, line_y):
         """Ending brackets: horizontal line with the number; closed ends hook down. A bracket that
@@ -1707,13 +1764,59 @@ class Layout:
         width of the whole bar. Short durations count as at least half a beat."""
         if b.notation:
             return self.bar_extra(b, first_in_row) + (12 if b.repeat_end else 3) + self.notation_need(b)
+        need = self.proportional_need(b)
+        if self.packs(b, need):              # side by side, pulled off their beats only as far as needed (pack_chords)
+            need = self.packed_need(b)
+        return self.bar_extra(b, first_in_row) + (12 if b.repeat_end else 3) + need
+
+    def proportional_need(self, b: Bar) -> float:
+        """Room the chords of a bar need on their beats at chord_fit_size: the widest chord per beat times the beats."""
         chords = [e for e in b.events if e.chord]
         cell = 0.0
         for j, e in enumerate(chords):
             end = chords[j + 1].start if j + 1 < len(chords) else b.beats
             w = self.event_width(e, self.th.chord_fit_size) + 8
             cell = max(cell, w / max(end - e.start, HALF))
-        return self.bar_extra(b, first_in_row) + (12 if b.repeat_end else 3) + cell * b.beats
+        return cell * b.beats
+
+    def packed_need(self, b: Bar) -> float:
+        """Room the chords of a bar need side by side at chord_fit_size (pack_chords)."""
+        return sum(self.event_width(e, self.th.chord_fit_size) + PACK_GAP + 1 for e in b.events if e.chord)
+
+    def packs(self, b: Bar, need: float) -> bool:
+        """Whether a bar's chords leave their beats to fit (SPEC §4.2): it is packable and side by side they need much less
+        room than on their beats (`need`), as a long chord before a short one ([F#m7] [_] [_] [G#m7]). Chords evenly spread
+        (one per beat) gain nothing: they keep their beats and, if they must, a second slot."""
+        return self.packable(b) and self.packed_need(b) <= PACK_SAVING * need
+
+    @staticmethod
+    def packable(b: Bar) -> bool:
+        """A bar whose chords may leave their beats to fit (SPEC §4.2, "Accordi vicini"): nothing else is drawn in it on a
+        beat (only [_] between them: no beat symbols, rhythm slashes or words under them) and it has two chords or more."""
+        return (not b.notation and sum(1 for e in b.events if e.chord) > 1
+                and all((e.chord and not e.strokes) or e.symbol == "_" for e in b.events)
+                and not any(e.lyric for e in b.events))
+
+    def pack_chords(self, chords: list, ax: float, right: float, cell: float) -> tuple[float, dict]:
+        """Chords that do not fit on their beats at chord_fit_size: one size for all, the largest at which they fit side by
+        side, and each chord's x: on its beat if there is room, else pulled left just enough (never before the one before
+        it). Returns (size, {id(event): x})."""
+        th, gap = self.th, PACK_GAP
+        avail = right + 2 - ax
+        widths = [self.event_width(e, th.chord_size) for e in chords]
+        size = th.chord_size * min(1.0, (avail - gap * len(chords)) / max(sum(widths), 1e-6))
+        size = max(th.chord_min_size, size)
+        ws = [self.event_width(e, size) + gap for e in chords]
+        xs = [ax + e.start * cell for e in chords]
+        limit = right + 2
+        for j in range(len(chords) - 1, -1, -1):          # from the right: each one ends before the next
+            xs[j] = min(xs[j], limit - ws[j])
+            limit = xs[j]
+        low = ax
+        for j in range(len(chords)):                       # from the left: none before the start or on the one before
+            xs[j] = max(xs[j], low)
+            low = xs[j] + ws[j]
+        return size, {id(e): x for e, x in zip(chords, xs)}
 
     def slots(self, b: Bar, capacity: int) -> int:
         """Uniform mode: a crowded bar spans 2 (or more) standard bar widths,
@@ -2130,6 +2233,7 @@ class Layout:
         bx1 = x
         spans = []
         self.row_chords, self.row_lyrics, self.row_events = [], [], []
+        self.hl_open = False                         # a ==highlight== never runs on into the next row
         self.row_tabs = []
         self.row_hi, self.row_lo = top, top - self.STAFF_H
         for i, b in enumerate(row):
@@ -2166,7 +2270,7 @@ class Layout:
         lyric_y = min(top - self.STAFF_H - 14, self.row_lo - 11)
         if self.row_lyrics:
             for lx, lyr, b, k, w in self.row_lyrics:
-                self.text(lx, lyric_y, lyr, self.th.text, self.th.lyric_size, self.th.lyric_ink)
+                self.words(lx, lyric_y, lyr, self.th.text, self.th.lyric_size, self.th.lyric_ink)
                 # the syllable of stem k (DisplayList.hits "lyric": the visual editor edits it there)
                 self.hit("lyric", b, k, lx - 2, lyric_y - 3, lx + w + 2, lyric_y + self.th.lyric_size + 1)
         if self.row_tabs:                  # "both": the tablature under the staff and its lyrics
@@ -2219,10 +2323,18 @@ class Layout:
             w = self.event_width(e, th.chord_size)
             if w > limit:
                 size = min(size, th.chord_size * limit / w)
+        packed = {}
+        if size < th.chord_size and self.packs(b, self.proportional_need(b)):   # smaller on their beats: side by side
+            p_size, p_at = self.pack_chords(chords, ax, right, cell)
+            if p_size > size:
+                size, packed = p_size, p_at
         size = max(th.chord_min_size, size)
 
+        def at(o) -> float:
+            return packed.get(id(o), ax + o.start * cell)
+
         for k, e in enumerate(b.events):
-            ex = ax + e.start * cell - 1
+            ex = at(e) - 1
             if not alone:
                 # a symbol's place to pick spans the beats it was written for (a [_:1] the last-event rule
                 # stretches to the end of a short bar is still one beat)
@@ -2243,7 +2355,7 @@ class Layout:
                 above = self.annotation_base(top, size)        # annotation: over the lyrics, if any, and the chord
                 if e.note:
                     nxt = [o for o in chords if o.start > e.start and o.note]
-                    room = (ax + nxt[0].start * cell - 4 if nxt else bx1 - 2) - ex
+                    room = (at(nxt[0]) - 4 if nxt else bx1 - 2) - ex
                     self.annotation(ex, above, self.fit(e.note, th.note, self.NOTE_SIZE, max(room, 12)), b, e)
                 if e.fermata:                            # over the annotation, if any; over a large chord too
                     y = above - 2 + (11 * self.NOTE_SIZE / Layout.NOTE_SIZE if e.note else 0)
@@ -2261,7 +2373,7 @@ class Layout:
                 nxt = [o for o in b.events if o.start > e.start and (o.lyric or o.chord)]
                 room = (ax + nxt[0].start * cell - 1 if nxt else bx1) - ex - 4
                 shown = self.fit(e.lyric, th.text, th.lyric_size, room)
-                self.text(ex, top + 6, shown, th.text, th.lyric_size, th.lyric_ink)
+                self.words(ex, top + 6, shown, th.text, th.lyric_size, th.lyric_ink)
                 if not alone:                            # the words of event k ("lyric" hit, as above)
                     w = self.text_width(shown, th.text, th.lyric_size)
                     self.hit("lyric", b, k, ex - 2, top + 3, ex + w + 2, top + 7 + th.lyric_size)

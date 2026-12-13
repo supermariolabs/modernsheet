@@ -330,6 +330,9 @@ class LookPanel:
         self.look_for_view(str(self.look_value("view")))
         n = len(self.trial)
         self.look_save.disabled = not n
+        # with changes to keep: red, light on it, so that it is not missed (SPEC §8.2); otherwise as before, greyed
+        self.look_save.style = ft.ButtonStyle(bgcolor=pal.RED, color=ft.Colors.WHITE) if n else None
+        self.look_save.icon = ic.icon("save", ic.SMALL, ft.Colors.WHITE if n else ft.Colors.ON_SECONDARY_CONTAINER)
         self.look_drop.visible = bool(n)
         self.look_note.value = tr_count(n, "ed.look_changes") if n else tr("ed.look_same")
         self.look_note.color = pal.AMBER if n else ft.Colors.ON_SURFACE_VARIANT

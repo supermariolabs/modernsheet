@@ -201,6 +201,7 @@ In `section_colors` a key can be a section's **label** (`Chorus`), its **kind** 
 | `[C diamond]` or `[C <>]` | **diamond**: held chord, let ring |
 | `[C7 $left=3,7 $right=9,b5]` | **piano voicing**: the degrees of each hand, [below](#piano-voicings) |
 | `[A "1st"]` | **annotation** above the chord, highlighted in yellow; `[% "repeat"]` on a repeated bar, `["---"]` an annotation on its own (also in sung lyrics) |
+| `==words==` | **highlighted words**, in yellow like the annotations: in the sung lyrics (also across syllables and bars of the same row) and in `{text}` lines |
 
 They combine with each other and with the duration, in this order: push, name (optionally in parentheses), `:duration`, `~` and commas, then the words: `[<(G7):2~ fermata]`. They are notation only: they do not move the chord in time.
 

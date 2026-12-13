@@ -28,6 +28,7 @@ MINOR_SCALES = {0, 2, 3, 5, 7, 8, 10} | {11} | {9}      # natural, harmonic (rai
 WINDOW = 2              # bars on each side of a bar in its local fit
 PROFILE_SHARE = 0.3    # the pitch profiles' part in a key's fit, beside the chord functions
 BLUES_BONUS = 0.15     # I7, IV7 and V7 all there
+BLUES_SHARE = 0.5      # … and this much of the chords' time: then the I7 is the tonic (first and last chord)
 ISSUE_MARGIN = 0.15    # the key found must fit this much better than the key written
 FIRST_BONUS = 0.05     # the first chord on the tonic
 LAST_BONUS = 0.12      # the last chord on the tonic
@@ -160,6 +161,21 @@ def chord_kind(chord: str) -> tuple[int, str] | None:
     return root, "five"
 
 
+def blues_tonics(chords: list[tuple[str, float]], share: float = 0.0) -> set[int]:
+    """The tonics of the blues the chords can be: dominant sevenths on I, IV and V all there (E7, A7, B7 → E) and,
+    with `share`, at least that part of the chords' duration (secondary dominants in a jazz tune are not a blues)."""
+    dur: dict[int, float] = {}
+    total = 0.0
+    for c, d in chords:
+        kind = chord_kind(c)
+        if kind:
+            total += d
+            if kind[1] == "dom":
+                dur[kind[0]] = dur.get(kind[0], 0.0) + d
+    return {pc for pc in dur if (pc + 5) % 12 in dur and (pc + 7) % 12 in dur
+            and sum(dur[(pc + s) % 12] for s in (0, 5, 7)) >= share * total}
+
+
 def functions(chords: list[tuple[str, float]]) -> list[float]:
     """For each of the 24 keys, how well the chords fit it as degrees of it (duration weighted, 0..1)."""
     out = [0.0] * 24
@@ -174,9 +190,9 @@ def functions(chords: list[tuple[str, float]]) -> list[float]:
             table = MINOR_FUNCTIONS if minor else MAJOR_FUNCTIONS
             out[i] += dur * table.get(((root - pc) % 12, k), -0.25)
     # a blues: dominant sevenths on I, IV and V; the I7 is the tonic, not the V7 of the key a fourth up
-    doms = {kind[0] for kind in (chord_kind(c) for c, _ in chords) if kind and kind[1] == "dom"}
+    blues = blues_tonics(chords)
     for i, (pc, minor) in enumerate(KEYS):
-        if not minor and {pc, (pc + 5) % 12, (pc + 7) % 12} <= doms:
+        if not minor and pc in blues:
             out[i] += BLUES_BONUS * total
     return [v / total for v in out] if total else out
 
@@ -209,8 +225,9 @@ def fit(chords: list[tuple[str, float]]) -> list[float]:
     return [PROFILE_SHARE * correlation(w, p) + f for p, f in zip(PROFILES, functions(chords))]
 
 
-def tonic_bonus(k: int, first_chord: str | None, last_chord: str | None) -> float:
-    """The first chord on the tonic, the last on the tonic or on its dominant (a turnaround back to the top)."""
+def tonic_bonus(k: int, first_chord: str | None, last_chord: str | None, blues: set[int] = frozenset()) -> float:
+    """The first chord on the tonic, the last on the tonic or on its dominant (a turnaround back to the top). In a blues
+    (`blues`: its possible tonics, blues_tonics) the I7 is the tonic: an E7 that ends a blues in E is not the V7 of A."""
     pc, minor = KEYS[k]
     bonus = 0.0
     for chord, value, last in ((first_chord, FIRST_BONUS, False), (last_chord, LAST_BONUS, True)):
@@ -218,9 +235,9 @@ def tonic_bonus(k: int, first_chord: str | None, last_chord: str | None) -> floa
         if not kind:
             continue
         root, sort = kind
-        if root == pc and sort == ("min" if minor else "maj"):
+        if root == pc and (sort == ("min" if minor else "maj") or (not minor and sort == "dom" and pc in blues)):
             bonus += value
-        elif last and sort in ("dom", "sus") and (root + 5) % 12 == pc:
+        elif last and sort in ("dom", "sus") and (root + 5) % 12 == pc and root not in blues:
             bonus += value * DOMINANT_END
     return bonus
 
@@ -229,8 +246,8 @@ def best_key(chords: list[tuple[str, float]], first: str | None = None, last: st
     """Index in KEYS of the key that fits the chords best (None without chords)."""
     if not any(chord_tones(c) for c, _ in chords):
         return None
-    w = fit(chords)
-    return max(range(24), key=lambda j: w[j] + tonic_bonus(j, first, last))
+    w, blues = fit(chords), blues_tonics(chords, BLUES_SHARE)
+    return max(range(24), key=lambda j: w[j] + tonic_bonus(j, first, last, blues))
 
 
 def bar_chords(bar) -> list[tuple[str, float]]:
@@ -255,6 +272,7 @@ def find(song) -> Finding | None:
     flats = sum(c.count("b") for c, _ in every) > sum(c.count("#") for c, _ in every)
     firsts = [c for c, _ in every if chord_tones(c)]
     first, final = firsts[0], firsts[-1]
+    blues = blues_tonics(every, BLUES_SHARE)
 
     # the path: one key per bar
     local = []
@@ -263,7 +281,7 @@ def find(song) -> Finding | None:
         local.append(fit([c for cs in per_bar[lo:hi] for c in cs]))
     whole = fit(every)
     n = len(bars)
-    score = [whole[k] + tonic_bonus(k, first, None) + local[0][k] for k in range(24)]
+    score = [whole[k] + tonic_bonus(k, first, None, blues) + local[0][k] for k in range(24)]
     back = [[0] * 24 for _ in range(n)]
     for i in range(1, n):
         best = max(range(24), key=lambda k: score[k])
@@ -273,7 +291,7 @@ def find(song) -> Finding | None:
             back[i][k] = k if stay >= move else best
             new.append(max(stay, move) + local[i][k])
         score = new
-    end = max(range(24), key=lambda k: score[k] + tonic_bonus(k, None, final) * n)
+    end = max(range(24), key=lambda k: score[k] + tonic_bonus(k, None, final, blues) * n)
     path = [end]
     for i in range(n - 1, 0, -1):
         path.append(back[i][path[-1]])
@@ -301,7 +319,7 @@ def find(song) -> Finding | None:
         w = fit([c for cs in per_bar[a:b] for c in cs])
         last_chord = final if idx == len(runs) - 1 else None
         first_chord = first if idx == 0 else None
-        best = max(range(24), key=lambda j: w[j] + tonic_bonus(j, first_chord, last_chord))
+        best = max(range(24), key=lambda j: w[j] + tonic_bonus(j, first_chord, last_chord, blues))
         keys.append((best, a, w[best]))
     out, changes = [], []
     for best, a, w in keys:
