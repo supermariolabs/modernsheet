@@ -18,7 +18,7 @@ from .layout import THEMES, Layout, layout_class, layout_fitted, layout_sheets
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.104.4"
+__version__ = "0.117.2"
 
 
 def layout(song: Song, *, page_fit: str = "none", view: str = "auto", columns: str = "auto",
@@ -43,11 +43,12 @@ def layout(song: Song, *, page_fit: str = "none", view: str = "auto", columns: s
     return layout_sheets(song, columns=cols, orientation=turn, view=view, **opts)
 
 
-def render_pdf(song: Song, target, **opts) -> DisplayList:
-    """Lay out and write a PDF to a path or binary file object; returns the DisplayList."""
+def render_pdf(song: Song, target, source: tuple[str, str] | None = None, **opts) -> DisplayList:
+    """Lay out and write a PDF to a path or binary file object; returns the DisplayList. source: (the .chs text, its
+    file name), attached to the PDF if the song stands by itself (pdf_source)."""
     from .pdf import write_pdf
     dl = layout(song, **opts)
-    write_pdf(dl, target)
+    write_pdf(dl, target, source)
     return dl
 
 

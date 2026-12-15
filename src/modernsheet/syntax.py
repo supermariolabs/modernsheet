@@ -172,7 +172,8 @@ _PLAIN = [
     ("capo", "capo: ‹›}"),
     ("tags", "tags: ‹›}"),
     ("link", "link: ‹https://›}"),
-    ("start_of_midi", "start_of_midi}\n‹channel 1›\nprogram 1\n{end_of_midi}"),
+    ("ext", "ext: ‹file.txt›}"),
+    ("start_of_midi", "start_of_midi}‹›"),
     None,                                          # the start_of_… sections go here
     ("br", "br}‹›"),
     ("volta", "volta: ‹1›}"),
@@ -186,7 +187,7 @@ _PLAIN = [
     ("fine", "fine}‹›"),
     ("coda", "coda}‹›"),
     ("musicxml", "musicxml: ‹›}"),
-    ("start_of_notes", "start_of_notes}\n| ‹C4 D E F› |\n{end_of_notes}"),
+    ("start_of_notes", "start_of_notes}‹›"),
     ("bars_per_line", "bars_per_line: ‹4›}"),
     ("bar_width", "bar_width: ‹fit›}"),
     ("view", "view: ‹lyrics›}"),
@@ -220,7 +221,7 @@ def directives() -> list[Completion]:
         if item is None:
             for k in SECTIONS:
                 label = tr(f"section.{k}")
-                out.append(Completion(f"start_of_{k}", f"start_of_{k}: ‹{label}›}}\n\n{{end_of_{k}}}",
+                out.append(Completion(f"start_of_{k}", f"start_of_{k}: ‹{label}›}}",
                                       tr("hint.section", label=label)))
         else:
             out.append(Completion(item[0], item[1], tr(f"hint.{item[0]}")))
@@ -292,7 +293,7 @@ def suggestions(text: str, caret: int) -> list[Completion]:
     start, prefix = ctx
     section = open_section(text, start - 1)
     items = directives()
-    if section:                                  # a new section goes after this one ends (blocks.completed)
+    if section:                                  # its end first: a new section goes after it
         items = [Completion(f"end_of_{section}", f"end_of_{section}}}‹›", tr("hint.end_section"))] + items
     if open_midi(text, start - 1):
         items = [Completion("end_of_midi", "end_of_midi}‹›", tr("hint.end_of_midi"))]
@@ -306,8 +307,8 @@ def suggestions(text: str, caret: int) -> list[Completion]:
 
 def apply(text: str, caret: int, completion: Completion) -> tuple[str, int, int]:
     """Insert `completion` at the `{` before the caret; returns (new text, selection start, selection end):
-    the snippet's placeholder is selected, so typing replaces it. A block ({start_of_…}: sections, notes, MIDI)
-    is written as the Insert menu writes it, with example content (blocks.completed).
+    the snippet's placeholder is selected, so typing replaces it. Only the one tag is written, an opening or a
+    closing one, never a whole block (from 0.106.2: the Insert menu writes blocks).
     If the directive is already written after the caret (`{ti|tle: …}`), only the name is completed."""
     ctx = context(text, caret)
     if ctx is None:
@@ -317,10 +318,6 @@ def apply(text: str, caret: int, completion: Completion) -> tuple[str, int, int]
     if end < len(text) and text[end] in ":}":
         new = completion.name
         return text[:start] + new + text[end:], start + len(new), start + len(new)
-    from . import blocks                                     # (blocks imports this module)
-    block = blocks.completed(text, start - 1, end, completion.name)
-    if block:                                    # a block: the same as from the Insert menu
-        return block
     snippet = completion.snippet
     a = snippet.index(OPEN)
     b = snippet.index(CLOSE) - 1

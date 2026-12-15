@@ -170,7 +170,7 @@ def context(text: str, caret: int) -> Context:
 
 HEADER = ["title", "subtitle", "artist", "composer", "key", "time", "tempo", "capo", "tuning", "view", "columns",
           "orientation", "page_fit", "chords", "theme", "font", "bar_width", "notation", "chord_symbols", "note_names", "label_colors",
-          "row_spacing", "staff_size", "chord_size", "lyric_size", "note_size", "tags", "draft"]
+          "row_spacing", "staff_size", "chord_size", "lyric_size", "note_size", "tags", "ext", "draft"]
 _HEADER_ANCHORS = set(HEADER) | {"format", "view", "created", "modified", "bar_width", "row_spacing", "bars_per_line",
                                  "label_colors", "section_colors"}
 
@@ -630,8 +630,9 @@ GUITAR_BLOCK = Block(
 # writes is musicxml_in.insertion or musicxml_in.reference, put at the caret as the notes are
 MUSICXML_BLOCK = Block("musicxml", "file-music", [], lambda v, ctx: v.get("snippet", ""), "music")
 
-# a draft (SPEC §2.2c): the app asks for the file, copies it next to the song and writes {draft: $tmp=…} in the header
-DRAFT_BLOCK = Block("draft", "square-pen", [Field("draft", "raw")], lambda v, ctx: "", "header")
+# an external file (SPEC §2.2c): the app asks for the file, copies it next to the song and writes {ext: …} in the
+# header (an old {draft: …} line goes: the value of "draft" is always empty)
+DRAFT_BLOCK = Block("draft", "external-link", [Field("ext", "raw"), Field("draft", "raw")], lambda v, ctx: "", "header")
 
 BLOCKS: list[Block] = [HEADER_BLOCK, SECTION_BLOCK, CHORD_BLOCK, REPEAT_BLOCK, CHANGE_BLOCK, NAV_BLOCK,
                        TEXT_BLOCK, REF_BLOCK, NOTES_BLOCK, MUSICXML_BLOCK, LAYOUT_BLOCK, GUITAR_BLOCK, DRAFT_BLOCK]
@@ -757,48 +758,3 @@ def preview(block: Block, values: dict, text: str, caret: int) -> str:
         snippet = f"{{start_of_verse: {tr('section.verse')}}}\n{snippet}\n{{end_of_verse}}"
     return snippet
 
-
-# ---------------------------------------------------------------- blocks from the editor's completion
-
-MIDI_EXAMPLE = ["channel 1", "program 1"]
-
-
-def completed(text: str, start: int, end: int, name: str) -> tuple[str, int, int] | None:
-    """A {start_of_…} chosen in the editor's completion popup writes the same block as the Insert menu, with its
-    default options (example content between the two comments) and in the same place: `text[start:end]` (the "{"
-    and the name typed so far) goes away, and a line left empty with it. Returns (new text, selection start, end):
-    the label of a section is selected, else the first line of the block's content; None for other directives."""
-    kind = name.removeprefix("start_of_")
-    if name == "start_of_notes":
-        block, extra = NOTES_BLOCK, {}
-    elif name.startswith("start_of_") and kind in SECTIONS:
-        block, extra = SECTION_BLOCK, {"kind": kind}
-    elif name == "start_of_midi":
-        block, extra = None, {}
-    else:
-        return None
-    head = text[:start].rstrip(" \t") if text[end:end + 1] in ("", "\n") else text[:start]   # no spaces left behind
-    base, caret = head + text[end:], len(head)
-    ls, le = _line_bounds(base, caret)
-    if not base[ls:le].strip():                                  # the fragment was alone on its line
-        base, caret = base[:ls] + base[le + 1:], ls
-    if block is None:                                            # MIDI commands: where they are written
-        lines = _example(["{start_of_midi}", *MIDI_EXAMPLE, "{end_of_midi}"])
-        new, a, b = _put_line(base, _after_line(base, caret), "\n".join(lines))
-    else:
-        caret = target(base, caret)
-        ctx = context(base, caret)
-        values = block.normalize({**block.defaults(ctx), **extra}, ctx)
-        new, a, b = insert(base, caret, block, values)
-    pos = a
-    for line in new[a:b].split("\n"):
-        stripped = line.strip()
-        m = re.match(r"\{\s*start_of_" + re.escape(kind) + r"\s*:\s*([^}]*?)\s*\}", stripped)
-        if block is SECTION_BLOCK and m:                         # a section: its label
-            at = pos + line.index(m.group(1), line.index(":"))
-            return new, at, at + len(m.group(1))
-        if stripped and not stripped.startswith(("#", "{")):     # else the first line of content
-            at = pos + line.index(stripped)
-            return new, at, at + len(stripped)
-        pos += len(line) + 1
-    return new, b, b

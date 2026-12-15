@@ -1265,9 +1265,10 @@ def ops_bottom_of(dl):
 
 
 def test_draft_pages(tmp_path):
-    """{draft} (SPEC §2.2c): with $tmp=file.txt the file's text on pages of its own after the header, each with the
-    ribbon (an "rtext" operation), the song's sections from the page after; without sections only the draft; a file
-    that is not there, or not a .txt, is a warning; {draft} after a section a warning."""
+    """{ext: file.txt} (or {draft: $tmp=file.txt}, as before; SPEC §2.2c): the file's text on pages of its own after the
+    header, without the ribbon (from 0.107), the song's sections from the page after, each page of these with the
+    "draft" ribbon (an "rtext" operation); without sections only the file; a file that is not there, or not a .txt,
+    is a warning; {ext} after a section a warning."""
     from modernsheet import layout
     (tmp_path / "b.draft.txt").write_text("G   D\nciao\n" * 60)
     head = "{format: v2}\n{title: B}\n{key: G}\n{draft: $tmp=b.draft.txt}\n"
@@ -1275,17 +1276,24 @@ def test_draft_pages(tmp_path):
     assert only.draft and only.draft_file == "b.draft.txt" and only.draft_text.startswith("G   D") and not only.warnings
     dl = layout(only)
     ribbons = [sum(1 for o in p if o[0] == "rtext") for p in dl.pages]
-    assert len(dl.pages) >= 2 and ribbons == [1] * len(dl.pages) and "Mono" in dl.fonts
+    assert len(dl.pages) >= 2 and ribbons == [0] * len(dl.pages) and "Mono" in dl.fonts
     both = layout(parse(head + "\n{start_of_verse: A}\n| [G] | [D] |\n{end_of_verse}\n", base_dir=tmp_path))
-    assert len(both.pages) == len(dl.pages) + 1 and not any(o[0] == "rtext" for o in both.pages[-1])
+    assert [sum(1 for o in p if o[0] == "rtext") for p in both.pages] == [0] * len(dl.pages) + [1]
+    ext = layout(parse(head.replace("{draft:", "{ext:") + "\n{start_of_verse: A}\n| [G] |\n" * 1 + "{end_of_verse}\n",
+                       base_dir=tmp_path))
+    assert [sum(1 for o in p if o[0] == "rtext") for p in ext.pages] == [0] * len(dl.pages) + [1]   # {ext}: the same
     assert any(o[0] == "text" and o[3] == "B" for o in both.pages[0])          # the header on the draft's first page
     lyr = layout(parse(head + "\n{start_of_verse: A}\nla [G]la\n{end_of_verse}\n", base_dir=tmp_path), view="lyrics")
-    assert sum(1 for o in lyr.pages[0] if o[0] == "rtext") == 1
+    assert [sum(1 for o in p if o[0] == "rtext") for p in lyr.pages] == [0] * (len(lyr.pages) - 1) + [1]
     plain = parse("{format: v2}\n{title: B}\n{draft}\n")
     assert plain.draft and plain.draft_text is None and not plain.warnings
     assert not any(o[0] == "rtext" for p in layout(plain).pages for o in p)
     assert parse("{format: v2}\n{title: B}\n{draft: $tmp=none.txt}\n", base_dir=tmp_path).warnings
     assert parse("{format: v2}\n{title: B}\n{draft: $tmp=x.doc}\n").warnings
+    # "$tmp=" may be there or not, quotes too: the same file (0.108.4)
+    for value in ("b.draft.txt", "$tmp=b.draft.txt", '"b.draft.txt"', ' $tmp = "b.draft.txt" '):
+        s = parse("{format: v2}\n{title: B}\n{ext: " + value + "}\n", base_dir=tmp_path)
+        assert s.draft_file == "b.draft.txt" and s.draft_text.startswith("G   D") and not s.warnings, value
     assert parse("{format: v2}\n{title: B}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n{draft}\n").warnings
     # a line too long for the page goes on below, the text never smaller than DRAFT_MIN
     (tmp_path / "long.txt").write_text("x" * 400)
@@ -1315,7 +1323,7 @@ def test_draft_pdf_pages(tmp_path, monkeypatch):
         picture = pdf_pages.render(song.draft_pdf, 1, 1.0)
         assert picture[:3] == b"\xff\xd8\xff" or picture[:4] == b"\x89PNG"           # a JPEG or a PNG
         dl = layout(song)
-        assert [[o[0] for o in p if o[0] in ("image", "rtext")] for p in dl.pages] == [["image", "rtext"]] * 2 + [[]]
+        assert [[o[0] for o in p if o[0] in ("image", "rtext")] for p in dl.pages] == [["image"]] * 2 + [["rtext"]]
         assert not any(o[0] == "text" and " - p. " in o[3] for p in dl.pages[:2] for o in p)    # no footer on them
         assert b"/Image" in pdf_bytes(dl) or b"/XObject" in pdf_bytes(dl)
         assert f"data:{pdf_pages.mime(picture)};base64," in page_svg(dl, 0, registry())
@@ -1401,7 +1409,7 @@ def test_draft_chordsheet_source(tmp_path):
     follows the transposition. A text with words and chords over them stays text."""
     from modernsheet.chordsheet_com import is_source
     assert is_source(CSM_SOURCE)
-    assert not is_source((EX / "026_bozza.draft.txt").read_text())
+    assert not is_source((EX / "026_file_esterno.draft.txt").read_text())
     assert not is_source("C     G\nla luna e il mare\nsotto la luce del faro\n")
     (tmp_path / "d.draft.txt").write_text(CSM_SOURCE)
     head = "{format: v2}\n{title: Idea}\n{key: C}\n{draft: $tmp=d.draft.txt}\n"
@@ -1410,7 +1418,7 @@ def test_draft_chordsheet_source(tmp_path):
     assert song.draft_song.meta["title"] == "Idea" and song.draft_song.meta["key"] == "C"
     dl = layout_class(song)(song).run()
     assert len(dl.pages) == 2
-    assert any(op[0] == "rtext" for op in dl.pages[0])              # the ribbon
+    assert [any(op[0] == "rtext" for op in p) for p in dl.pages] == [False, True]   # the ribbon on the .chs only
     assert "IDEA" in page_texts(dl, 0) and "Intro" in page_texts(dl, 0)
     assert "BrushText" in dl.fonts                                  # the chart's faces, for the PDF
     pdf_bytes(dl)
@@ -1562,3 +1570,201 @@ def test_a_long_chord_and_a_short_one_share_one_slot():
     dl = layout_sheets(parse(src), theme="grid")
     x = {o[3]: o[1] for o in dl.pages[0] if o[0] == "text" and o[3] in ("F", "G")}
     assert x["G"] > x["F"]                                           # in order, G#m7 after F#m7
+
+
+def test_highlighter_strokes_over_an_external_pdf(tmp_path):
+    """{highlight: page color size x,y …} (SPEC §2.2d): read, written back the same, put after the last one (else after
+    {ext}); bad values warned; only with an external PDF; drawn over its page as see-through "mark" operations, the
+    same every time, in the PDF, the SVG and the Flet shapes."""
+    from modernsheet import marks
+    from modernsheet.display import DisplayList, moved
+    from modernsheet.screen import screen_ops
+    m = marks.parse("1 green 20 80,368 480,369 600,380")
+    assert (m.page, m.color, m.size, m.points) == (1, "green", 20, [(80, 368), (480, 369), (600, 380)])
+    assert marks.parse(marks.directive(m)[len("{highlight: "):-1]) == m
+    assert marks.parse("1 #ff0000 20 1,2 3,4").rgb == (1.0, 0.0, 0.0)
+    for bad in ("1 green 20", "0 green 20 1,2", "1 grey 20 1,2", "1 green 900 1,2", "1 green 20 1;2"):
+        assert isinstance(marks.parse(bad), str), bad
+    text = "{format: v2}\n{title: T}\n{ext: a.pdf}\n\n{start_of_verse}\n"
+    once, at = marks.insert(text, "{highlight: A}")
+    assert once.splitlines()[3] == "{highlight: A}" and once[at:].startswith("{highlight: A}")
+    assert marks.insert(once, "{highlight: B}")[0].splitlines()[3:5] == ["{highlight: A}", "{highlight: B}"]
+    # a stroke drawn by hand: thinned, whole thousandths
+    wobbly = [(100 + i, 300 + (i % 2) * 0.4) for i in range(300)]
+    assert marks.stroke_points(wobbly, 20) == [(100, 300), (399, 300)]
+    assert parse("{format: v2}\n{title: T}\n{highlight: 1 yellow 20 1,2 3,4}\n").warnings      # no external PDF
+    assert parse("{format: v2}\n{title: T}\n{highlight: 1 grey 20 1,2}\n").warnings
+    # the layout: over the PDF's page, translucent, the same outline every time
+    pdf = tmp_path / "x.draft.pdf"
+    pdf.write_bytes((EX.parent.parent / "examples-pdf" / "001_primi_accordi.pdf").read_bytes())
+    src = "{format: v2}\n{title: B}\n{ext: x.draft.pdf}\n{highlight: 1 yellow 20 80,100 500,100}\n"
+    song = parse(src, base_dir=tmp_path)
+    assert not song.warnings and len(song.draft_marks) == 1
+    from modernsheet import pdf_pages
+    if not pdf_pages.sizes(str(pdf)):
+        return                                        # PDFs not drawn on this platform
+    dl = layout(song)
+    ops = dl.pages[0]
+    kinds = [o[0] for o in ops]
+    assert kinds.index("image") < kinds.index("mark")
+    m_ops = [o for o in ops if o[0] == "mark"]
+    assert all(o[2] == marks.COLORS["yellow"] and o[3] == marks.ALPHA for o in m_ops) and len(m_ops) == 2
+    assert m_ops == [o for o in layout(parse(src, base_dir=tmp_path)).pages[0] if o[0] == "mark"]
+    assert moved(m_ops[0], 2.0)[0] == "mark"
+    assert any(o[0] == "mark" for o in screen_ops(dl, 0, 1.0, None))
+    from modernsheet.svg import page_svg
+    from modernsheet.fonts import registry
+    assert "mix-blend-mode:multiply" in page_svg(dl, 0, registry("realbook"))
+
+
+def test_a_highlighter_stroke_going_back_over_itself_adds_up():
+    """A stroke that turns back over the same words is cut into passes, each filled on its own: their ink adds up
+    instead of one self-crossing outline leaving a hole (SPEC §2.2d)."""
+    from modernsheet import marks
+    back_and_forth = [(100, 300), (400, 302), (120, 305), (420, 303)]
+    assert [p[0] for p in marks.passes(back_and_forth)] == [(100, 300), (400, 302), (120, 305)]
+    assert len(marks.strokes(back_and_forth, 20, 1)) == 4                    # three passes and the denser streak
+    assert len(marks.passes([(0, 0), (10, 0), (20, 1), (30, 0), (40, 8)])) == 1   # a wavy line is one pass
+
+
+def test_pen_notes_over_an_external_pdf(tmp_path):
+    """{pen: page color size x,y "text"} (SPEC §2.2d): read and written back the same (quotes and new lines escaped),
+    bad values warned, only with an external PDF; drawn over the page in the handwritten font, a line per line."""
+    from modernsheet import marks
+    n = marks.parse_pen('1 red 24 600,255 "Attenzione: \\"qui\\"\\nentra la voce"')
+    assert (n.page, n.color, n.size, n.x, n.y) == (1, "red", 24, 600, 255)
+    assert n.text == 'Attenzione: "qui"\nentra la voce' and n.rgb == marks.PEN_COLORS["red"]
+    assert marks.parse_pen(marks.pen_directive(n)[len("{pen: "):-1]) == n
+    for bad in ('1 red 24 1,2', '1 green 24 1,2 "x"', '0 red 24 1,2 "x"', '1 red 24 1;2 "x"', '1 red 999 1,2 "x"'):
+        assert isinstance(marks.parse_pen(bad), str), bad
+    text, _ = marks.insert("{title: T}\n{ext: a.pdf}\n{highlight: 1 yellow 20 1,2 3,4}\n", '{pen: 1 blue 24 1,2 "x"}')
+    assert text.splitlines()[3].startswith("{pen:")
+    assert parse('{format: v2}\n{title: T}\n{pen: 1 blue 24 1,2 "x"}\n').warnings      # no external PDF
+    pdf = tmp_path / "x.draft.pdf"
+    pdf.write_bytes((EX.parent.parent / "examples-pdf" / "001_primi_accordi.pdf").read_bytes())
+    song = parse('{format: v2}\n{title: B}\n{ext: x.draft.pdf}\n{pen: 1 blue 24 500,300 "uno\\ndue"}\n',
+                 base_dir=tmp_path)
+    assert not song.warnings and len(song.draft_notes) == 1
+    from modernsheet import pdf_pages
+    if not pdf_pages.sizes(str(pdf)):
+        return
+    for theme in ("realbook", "clean"):
+        dl = layout(song, theme=theme)
+        written = [o for o in dl.pages[0] if o[0] == "text" and o[4] == marks.PEN_FONT and o[3] in ("uno", "due")]
+        assert [o[3] for o in written] == ["uno", "due"] and written[0][2] > written[1][2]
+        assert written[0][6] == marks.PEN_COLORS["blue"] and marks.PEN_FONT in dl.fonts
+
+
+def test_pen_notes_found_rewritten_and_taken_away():
+    """The app's pen rewrites or moves a note by its line (SPEC §2.2d): pen_lines finds the notes that read, with
+    their lines; replace_line rewrites one, or takes it away."""
+    from modernsheet import marks
+    text = '{title: T}\n{ext: a.pdf}\n{pen: 1 blue 24 10,20 "uno"}\n{pen: bad}\n{pen: 2 red 18 5,6 "due"}\n'
+    found = marks.pen_lines(text)
+    assert [(i, n.text, n.page) for i, n in found] == [(2, "uno", 1), (4, "due", 2)]
+    i, n = found[0]
+    moved = marks.PenNote(n.page, n.color, n.size, 300, 400, n.text)
+    assert marks.replace_line(text, i, marks.pen_directive(moved)).splitlines()[2] == '{pen: 1 blue 24 300,400 "uno"}'
+    assert "uno" not in marks.replace_line(text, i, None)
+
+
+def test_writing_by_hand_over_an_external_pdf(tmp_path):
+    """{ink: page color size x,y …} (SPEC §2.2d): a pen's ink, read and written back the same, bad values warned;
+    drawn over the page as short round-ended lines along a smooth curve, in the ink, over the highlighter."""
+    from modernsheet import marks
+    m = marks.parse("1 red 3 10,20 30,25 50,20", ink=True)
+    assert isinstance(m, marks.Ink) and m.rgb == marks.PEN_COLORS["red"] and m.points == [(10, 20), (30, 25), (50, 20)]
+    assert marks.directive(m) == "{ink: 1 red 3 10,20 30,25 50,20}"
+    assert marks.parse(marks.directive(m)[len("{ink: "):-1], ink=True) == m
+    for bad in ("1 yellow 3 1,2", "1 red 0 1,2", "1 red 3", "x red 3 1,2"):
+        assert isinstance(marks.parse(bad, ink=True), str), bad
+    assert marks.ink_points([(0, 0), (0.2, 0.1), (5, 5), (10, 10)]) == [(0, 0), (10, 10)]
+    assert marks.ink_lines([(5, 5)], 2) == [(5, 5, 5, 5)]                  # a dot
+    pieces = marks.ink_lines([(0, 0), (10, 10), (20, 0)], 1)
+    assert pieces[0][:2] == (0, 0) and pieces[-1][2:] == (20, 0) and len(pieces) > 4
+    text, _ = marks.insert("{title: T}\n{ext: a.pdf}\n{pen: 1 blue 18 1,2 \"x\"}\n{x}\n", "{ink: 1 red 3 1,2}")
+    assert text.splitlines()[3] == "{ink: 1 red 3 1,2}"
+    pdf = tmp_path / "x.draft.pdf"
+    pdf.write_bytes((EX.parent.parent / "examples-pdf" / "001_primi_accordi.pdf").read_bytes())
+    song = parse("{format: v2}\n{title: B}\n{ext: x.draft.pdf}\n{highlight: 1 yellow 20 100,100 300,100}\n"
+                 "{ink: 1 blue 3 100,100 200,150 300,100}\n{ink: 1 green 3 1,1}\n", base_dir=tmp_path)
+    assert len(song.warnings) == 1 and "ink" in song.warnings[0]
+    from modernsheet import pdf_pages
+    if not pdf_pages.sizes(str(pdf)):
+        return
+    ops = layout(song).pages[0]
+    lines = [i for i, o in enumerate(ops) if o[0] == "line" and o[5] == marks.PEN_COLORS["blue"] and o[7] == 1]
+    mark = max(i for i, o in enumerate(ops) if o[0] == "mark")
+    assert len(lines) > 4 and min(lines) > mark
+
+
+def test_a_song_pdf_carries_its_chs(tmp_path):
+    """SPEC §7: the PDF of a single song that stands by itself has its .chs attached, found again as it was; not a
+    song citing other files, not a PDF of several songs; tags added once."""
+    from modernsheet import pdf_source, render_pdf
+    from modernsheet.pdf import pdf_bytes_joined
+    text = (EX / "001_primi_accordi.chs").read_text(encoding="utf-8")
+    assert pdf_source.standalone(text) and pdf_source.standalone("# {ext: a.pdf} in a comment\n")
+    for cites in ("{ext: a.pdf}", "{draft: a.txt}", " {musicxml: a.musicxml | 1-4}"):
+        assert not pdf_source.standalone(f"{{title: T}}\n{cites}\n")
+    out = tmp_path / "a.pdf"
+    render_pdf(parse(text), str(out), source=(text, "001_primi_accordi.chs"))
+    data = out.read_bytes()
+    assert pdf_source.attached(data) == text and b"/EmbeddedFiles" in data and b"(001_primi_accordi.chs)" in data
+    accented = "{title: Così è}\n[C] perché\n"
+    assert pdf_source.attached(pdf_bytes(layout(parse(accented)), (accented, "Così.chs"))) == accented
+    assert pdf_source.attached(pdf_bytes(layout(parse(text)))) is None
+    assert pdf_source.attached(pdf_bytes(layout(parse(text)), ("{ext: x.pdf}\n" + text, "x.chs"))) is None
+    assert pdf_source.attached(pdf_bytes_joined([layout(parse(text))] * 2, "set")) is None
+    assert pdf_source.attached(b"%PDF-1.4 nothing") is None
+    assert pdf_source.tagged("{title: T}\n[C]") == "{title: T}\n{tags: pdf}\n[C]"
+    assert pdf_source.tagged("{tags: a,  B}\n") == "{tags: a, b, pdf}\n"
+    assert pdf_source.tagged("{tags: pdf, x}") == "{tags: pdf, x}"
+    assert pdf_source.tagged("[C]") == "{tags: pdf}\n[C]"
+
+
+def test_the_white_marker_covers_the_pdf_under_the_notes(tmp_path):
+    """{whiteout: page size x,y …} (SPEC §2.2d): read and written back the same, bad values warned; drawn in white over
+    the PDF's page and under the highlighter; the eraser finds it, the whiteout leaves it (keep_white)."""
+    from modernsheet import marks
+    m = marks.parse_whiteout("1 16 10,20 30,20")
+    assert isinstance(m, marks.Whiteout) and m.rgb == (1.0, 1.0, 1.0) and m.points == [(10, 20), (30, 20)]
+    assert marks.directive(m) == "{whiteout: 1 16 10,20 30,20}"
+    for bad in ("1 16", "1 0 1,2", "x 16 1,2", "1 16 a"):
+        assert isinstance(marks.parse_whiteout(bad), str), bad
+    text = "{ext: a.pdf}\n{whiteout: 1 16 1,1}\n{ink: 1 red 2 1,1}\n"
+    assert [type(m).__name__ for _, m in marks.mark_lines(text)] == ["Whiteout", "Ink"]
+    assert marks.insert(text, "{whiteout: 1 8 5,5}")[0].splitlines()[3] == "{whiteout: 1 8 5,5}"
+    pdf = tmp_path / "x.draft.pdf"
+    pdf.write_bytes((EX.parent.parent / "examples-pdf" / "001_primi_accordi.pdf").read_bytes())
+    song = parse("{format: v2}\n{title: B}\n{ext: x.draft.pdf}\n{highlight: 1 yellow 20 100,100 300,100}\n"
+                 "{whiteout: 1 30 100,100 300,100}\n{whiteout: 1 bad}\n", base_dir=tmp_path)
+    assert len(song.warnings) == 1 and "whiteout" in song.warnings[0]
+    from modernsheet import pdf_pages
+    if not pdf_pages.sizes(str(pdf)):
+        return
+    ops = layout(song).pages[0]
+    white = [i for i, o in enumerate(ops) if o[0] == "line" and o[5] == (1, 1, 1) and o[7] == 1]
+    image = max(i for i, o in enumerate(ops) if o[0] == "image")
+    mark = min(i for i, o in enumerate(ops) if o[0] == "mark")
+    assert white and image < min(white) and max(white) < mark
+
+
+def test_the_eraser_finds_and_takes_away_strokes():
+    """The app's eraser (SPEC §2.2d): highlighter strokes and lines written by hand with their source lines, whether a
+    point is near one or near a pen note's rectangle, and the song without them."""
+    from modernsheet import marks
+    text = ('{ext: a.pdf}\n{highlight: 1 yellow 20 0,0 100,0}\n{pen: 1 blue 18 5,5 "x"}\n'
+            '{ink: 1 red 2 0,50 100,50}\n{ink: 1 red 2 70,70}\n{ink: bad}\n')
+    found = marks.mark_lines(text)
+    assert [(i, type(m).__name__) for i, m in found] == [(1, "Mark"), (3, "Ink"), (4, "Ink")]
+    assert marks.touches([(0, 50), (100, 50)], 50, 55, 6) and not marks.touches([(0, 50), (100, 50)], 50, 60, 6)
+    assert marks.touches([(70, 70)], 72, 71, 3) and not marks.touches([(70, 70)], 80, 70, 3)
+    assert marks.parse("1 grey 2 0,0 9,9", ink=True).rgb == marks.PEN_COLORS["grey"]       # the pencil's grey
+    assert marks.parse_pen('1 grey 18 5,5 "x"').rgb == marks.PEN_COLORS["grey"]
+    assert marks.near_box((10, 10, 50, 20), 30, 20, 0) and marks.near_box((10, 10, 50, 20), 63, 33, 5)
+    assert not marks.near_box((10, 10, 50, 20), 70, 20, 5) and not marks.near_box((10, 10, 50, 20), 30, 36, 5)
+    assert marks.remove_lines(text, {1, 2, 4}).splitlines() == ["{ext: a.pdf}", "{ink: 1 red 2 0,50 100,50}",
+                                                               "{ink: bad}"]
+    assert marks.remove_lines(text, {1, 4}).splitlines() == ["{ext: a.pdf}", '{pen: 1 blue 18 5,5 "x"}',
+                                                            "{ink: 1 red 2 0,50 100,50}", "{ink: bad}"]

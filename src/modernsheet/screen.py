@@ -21,6 +21,7 @@ def screen_ops(dl: DisplayList, page_index: int, scale: float, metrics):
         ("rect",   x, y, w, h, radius, fill, stroke, width)          y = top edge
         ("circle", cx, cy, r, fill, stroke, width)
         ("path",   [("M",x,y)|("L",x,y)|("C",x1,y1,x2,y2,x,y)|("Z",)], fill, stroke, width)
+        ("mark",   [segments as "path"], fill, alpha)                 see-through, multiplied
         ("text",   x, top, string, font, size, color, outline, baseline)
     """
     H = dl.page_size[1]
@@ -37,8 +38,8 @@ def screen_ops(dl: DisplayList, page_index: int, scale: float, metrics):
         elif kind == "circle":
             _, cx, cy, r, fill, stroke, lw = op
             yield ("circle", cx * k, Y(cy), r * k, hex_color(fill), hex_color(stroke), lw * k)
-        elif kind == "path":
-            _, segs, fill, stroke, lw = op
+        elif kind in ("path", "mark"):
+            segs = op[1]
             out = []
             for s in segs:
                 if s[0] in ("M", "L"):
@@ -47,7 +48,10 @@ def screen_ops(dl: DisplayList, page_index: int, scale: float, metrics):
                     out.append(("C", s[1] * k, Y(s[2]), s[3] * k, Y(s[4]), s[5] * k, Y(s[6])))
                 else:
                     out.append(("Z",))
-            yield ("path", out, hex_color(fill), hex_color(stroke), lw * k)
+            if kind == "mark":
+                yield ("mark", out, hex_color(op[2]), op[3])
+            else:
+                yield ("path", out, hex_color(op[2]), hex_color(op[3]), op[4] * k)
         elif kind == "image":                      # top left corner, size, and what to draw
             _, x, y, w, h, src = op
             yield ("image", x * k, Y(y + h), w * k, h * k, src)

@@ -12,6 +12,38 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.117.2 — 15 dicembre 2026 {#v0.117.2}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.117.2) · app per macOS, Windows, Linux e Android
+
+- **Note sopra un PDF esterno**: il pulsante **Note** sopra lo spartito apre una palette per annotare le pagine del PDF.
+  Ogni segno diventa una riga del brano, si annulla e si ripristina.
+  - **Scorri** (la mano, scelta all'apertura): la pagina scorre. Con gli altri strumenti la pagina sta ferma, così il
+    pennino o il dito non la spostano.
+  - **Evidenziatore** (`{highlight}`): colori e punta da 1 a 4; ripassando sulle stesse parole l'inchiostro si somma.
+  - **Testo** (`{pen}`): la **penna** scrive la nota direttamente sulla pagina, in scrittura a mano, in blu, nero,
+    rosso o grigio matita, con la grandezza in punti; **Sposta** trascina una nota, un doppio clic la riapre.
+  - **A mano** (`{ink}`): scrivi e disegni con il pennino, il dito o il mouse, in tre tratti.
+  - **Cancella**: la **gomma** toglie pennellate, tratti e note; il **cancellino** (`{whiteout}`) è un pennarello bianco
+    che copre anche lo spartito sotto.
+  - Colori in un menu a tendina, grandezze con − e +.
+- **Il brano dentro il PDF**: il PDF di un brano porta con sé il suo `.chs`, allegato. Importandolo, Modern Sheet lo
+  riapre come brano da modificare, con il tag `pdf`; come file esterno il brano prende titolo, artista, tonalità e tag,
+  con il resto del sorgente commentato. Non vale per i brani con file esterni o MusicXML né per setlist e raccolte.
+- **Importa**: una sola finestra per file e link, con la casella **File esterno** che copia il file così com'è invece
+  di convertirlo.
+- **File esterno**: la direttiva `{draft}` si chiama `{ext}` (la vecchia si legge ancora); nella libreria un'etichetta
+  dice il tipo del file (PDF, ChordPro, ChordSheet, TXT); il nastro *Bozza* solo sulle sezioni scritte dopo; in
+  *Aspetto* disattivate le opzioni che non fanno nulla.
+- **Setlist**: *Condividi › PDF completo*, la scaletta e tutti i brani nelle tonalità della serata; trasposizione in
+  semitoni; *Apri* porta il brano nella tonalità della serata.
+- **Ricerca**: ogni risultato mostra la sua cartella, che un clic apre.
+- **Desktop**: la finestra si riapre con la dimensione e la posizione dell'ultima volta.
+- **Editor**: il completamento scrive solo il tag di apertura o di chiusura; la palette degli editor visuali è
+  centrata sotto lo spartito.
+- **Correzioni**: cancellata una ricerca senza risultati la libreria restava vuota; le righe delle schede sempre allo
+  stesso posto; nello schermo intero pulsanti più visibili.
+
 ## 0.104.4 — 13 dicembre 2026 {#v0.104.4}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.104.4) · app per macOS, Windows, Linux e Android

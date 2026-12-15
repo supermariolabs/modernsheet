@@ -19,7 +19,7 @@ L'app non chiede l'accesso a fotocamera, microfono, posizione, contatti o foto. 
 
 ## File che condividi o esporti
 
-Quando usi *Condividi*, *Esporta PDF*, *Salva con nome* o *Esporta la libreria*, il file va **solo dove scegli tu** (un'altra app, una cartella, un messaggio), attraverso le finestre del sistema operativo. Quando importi un file, l'app legge solo quello che hai scelto.
+Quando usi *Condividi*, *Esporta PDF*, *Salva con nome* o *Esporta la libreria*, il file va **solo dove scegli tu** (un'altra app, una cartella, un messaggio), attraverso le finestre del sistema operativo. Quando importi un file, l'app legge solo quello che hai scelto. Il PDF di un brano contiene anche il suo sorgente `.chs` come allegato, con i commenti e le note che ci hai scritto: chi riceve il PDF può leggerli.
 
 ## Google Drive (facoltativo)
 

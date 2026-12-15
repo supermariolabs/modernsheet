@@ -22,8 +22,40 @@ class Parser(v1.Parser):
         """{orientation: portrait|landscape} (0.68.1, SPEC §4.2): the sheet upright or sideways, the song's own.
         {view: chords} (0.72, SPEC §4.9b): the song as a grid of chords; the other views as in format 1."""
         name, value = v1.split_directive(body)
-        if name == "draft":                     # 0.82, SPEC §2.2c: a draft, and the file it is in meanwhile
-            self.draft(value)
+        if name in ("ext", "draft"):            # SPEC §2.2c: the external file the song is in ({ext} from 0.107,
+            self.draft(value, name)             # {draft} from 0.82, read the same)
+            return
+        if name == "highlight":                 # 0.111, SPEC §2.2d: a highlighter stroke over the external PDF
+            from .. import marks
+            m = marks.parse(value)
+            if isinstance(m, str):
+                self.warn(f"highlight: {m}")
+            else:
+                self.song.draft_marks.append(m)
+            return
+        if name == "ink":                       # 0.114, SPEC §2.2d: a line written by hand over the external PDF
+            from .. import marks
+            m = marks.parse(value, ink=True)
+            if isinstance(m, str):
+                self.warn(f"ink: {m}")
+            else:
+                self.song.draft_marks.append(m)
+            return
+        if name == "whiteout":                  # 0.116, SPEC §2.2d: a white marker's stroke, covering the PDF's page
+            from .. import marks
+            m = marks.parse_whiteout(value)
+            if isinstance(m, str):
+                self.warn(f"whiteout: {m}")
+            else:
+                self.song.draft_marks.append(m)
+            return
+        if name == "pen":                       # 0.112, SPEC §2.2d: a note written with a pen over the external PDF
+            from .. import marks
+            n = marks.parse_pen(value)
+            if isinstance(n, str):
+                self.warn(f"pen: {n}")
+            else:
+                self.song.draft_notes.append(n)
             return
         if name == "voicings":                  # 0.80, SPEC §2.4c: piano keyboards on the sheet
             if self.song.sections:
@@ -52,6 +84,9 @@ class Parser(v1.Parser):
 
     def parse(self) -> Song:
         song = super().parse()
+        if (song.draft_marks or song.draft_notes) and not song.draft_file.lower().endswith(".pdf"):
+            self.warn(f"{'highlight' if song.draft_marks else 'pen'}: only over the pages of an external PDF "
+                      "({ext: file.pdf})")
         if song.draft_text:                             # a chordsheet.com source: a chart of its own (SPEC §2.2c)
             from .. import chordsheet_com
             from ..theory import transpose_key
@@ -74,33 +109,33 @@ class Parser(v1.Parser):
                                              song.meta.get("key", "") if song.key_written else "")
         return song
 
-    DRAFT_RE = v1.re.compile(r'\$tmp\s*=\s*(?:"([^"]+)"|(.+))$')
+    DRAFT_RE = v1.re.compile(r'(?:\$tmp\s*=\s*)?(?:"([^"]+)"|(.+))$')   # "$tmp=" of the first {draft}: optional
     DRAFT_TYPES = (".txt", ".pdf")              # .pdf: its pages drawn where the platform can (pdf_pages.py)
 
-    def draft(self, value: str) -> None:
-        """{draft}: the song is a draft (a ribbon on its card and on its pages); `$tmp=file` the file it is in while the
-        .chs is not written yet, relative to the song's folder (an absolute path is read too, on that computer)."""
+    def draft(self, value: str, name: str = "ext") -> None:
+        """{ext: file} (or {draft: $tmp=file}, as before; "$tmp=" may be there or not, from 0.108.4): the external file the song is in while the .chs is not written
+        yet, relative to the song's folder (an absolute path is read too, on that computer)."""
         if self.song.sections:
-            self.warn("{draft} applies to the whole song: write it in the header, before the first section")
+            self.warn(f"{{{name}}} applies to the whole song: write it in the header, before the first section")
         self.song.draft = True
         value = value.strip()
         if not value:
             return
         m = self.DRAFT_RE.match(value)
         if not m:
-            self.warn(f"draft '{value}': expected {{draft}} or {{draft: $tmp=file.txt}}")
+            self.warn(f"{name} '{value}': expected {{{name}: file.txt}}")
             return
         file = (m.group(1) or m.group(2)).strip()
         self.song.draft_file = file
         if Path(file).suffix.lower() not in self.DRAFT_TYPES:
-            self.warn(f"draft '{file}': only .txt and .pdf files are shown")
+            self.warn(f"{name} '{file}': only .txt and .pdf files are shown")
             return
         path = (self.base_dir / file).resolve()
         if path.suffix.lower() == ".pdf":
             if path.is_file():
                 self.song.draft_pdf = str(path)
             else:
-                self.warn(f"draft '{file}': file not found")
+                self.warn(f"{name} '{file}': file not found")
             return
         if path in self.files:
             data = self.files[path]
@@ -111,7 +146,7 @@ class Parser(v1.Parser):
             self.song.draft_text = path.read_bytes().decode("utf-8", errors="replace")
             self.song.draft_source = self.song.draft_text
         except OSError:
-            self.warn(f"draft '{file}': file not found")
+            self.warn(f"{name} '{file}': file not found")
 
     VOICING_RE = v1.re.compile(r"(?<!\S)\$(\w+)=(\S*)")
 

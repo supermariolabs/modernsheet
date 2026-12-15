@@ -31,6 +31,10 @@ def page_svg(dl: DisplayList, page_index: int, metrics, scale: float = 1.0) -> s
             _, segs, fill, stroke, lw = op
             d = " ".join(f"{s[0]}{' '.join(f'{v:.2f}' for v in s[1:])}" for s in segs)
             out.append(f'<path d="{d}" {paint(fill, stroke, lw)}/>')
+        elif k == "mark":
+            _, segs, fill, alpha = op
+            d = " ".join(f"{s[0]}{' '.join(f'{v:.2f}' for v in s[1:])}" for s in segs)
+            out.append(f'<path d="{d}" fill="{fill}" fill-opacity="{alpha:.2f}" style="mix-blend-mode:multiply"/>')
         elif k == "image":
             import base64
             from . import pdf_pages

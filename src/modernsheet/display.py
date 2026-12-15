@@ -10,6 +10,8 @@ Operations (tuples, first item is the kind):
     ("circle", cx, cy, r, fill_rgb|None, stroke_rgb|None, width)
     ("path",   [("M",x,y) | ("L",x,y) | ("C",x1,y1,x2,y2,x,y) | ("Z",)],
                fill_rgb|None, stroke_rgb|None, width)
+    ("mark",   [path segments as "path"], fill_rgb, alpha)   a see-through fill multiplied with what is under it:
+                                                             a highlighter stroke over a PDF's page (SPEC §2.2d)
     ("image",  x, y, w, h, source)                         a picture filling the box, y = bottom edge; source =
                                                              (pdf path, page index): a page of a draft's PDF
     ("rtext",  cx, cy, string, font, size, fill_rgb, angle)   text centred on (cx, cy), turned `angle` degrees
@@ -117,7 +119,7 @@ def ops_bottom(ops: list[tuple]) -> float | None:
             ys.append(o[2])
         elif kind == "circle":
             ys.append(o[2] - o[3])
-        elif kind == "path":
+        elif kind in ("path", "mark"):
             ys += [g[i] for g in o[1] for i in range(2, len(g), 2)]
         elif kind == "text":
             ys.append(o[2] - 0.3 * o[5])
@@ -139,6 +141,8 @@ def moved(o: tuple, k: float = 1.0, dx: float = 0.0) -> tuple:
         return (kind, *xy(o[1:3]), o[3] * k, o[4], o[5], o[6] * k)
     if kind == "path":
         return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3], o[4] * k)
+    if kind == "mark":
+        return (kind, [(g[0], *xy(g[1:])) for g in o[1]], o[2], o[3])
     if kind == "link":
         return (kind, *xy(o[1:5]), o[5])
     if kind == "rtext":
@@ -231,6 +235,10 @@ class Surface:
     def drawString(self, x, y, text):
         s = self._state
         self._add(("text", x, y, text, s["font"], s["size"], s["fill"], 0.0))
+
+    def drawMark(self, segs, rgb, alpha):
+        """A see-through fill over what is drawn (a "mark" operation): a highlighter stroke."""
+        self._add(("mark", list(segs), rgb, alpha))
 
     def drawPdfPage(self, x, y, w, h, path, index):
         """Page `index` of a PDF file in the box (an "image" operation; the backends draw it with pdf_pages)."""

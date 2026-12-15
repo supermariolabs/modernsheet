@@ -576,23 +576,24 @@ def test_drafts_in_the_library(tmp_path):
     from modernsheet import library as L, sync
     path = L.new_draft(tmp_path, "Idea veloce.txt", b"C  G\nla la\n")
     text = path.read_text()
-    assert "{draft: $tmp=\"Idea veloce.draft.txt\"}" in text and (tmp_path / "Idea veloce.draft.txt").exists()
+    assert "{ext: Idea veloce.draft.txt}" in text and (tmp_path / "Idea veloce.draft.txt").exists()
     info = L.read_info(path)
-    assert info.draft and info.title == "Idea veloce"
+    assert info.ext == "txt" and info.title == "Idea veloce"
     song = parse(text, base_dir=tmp_path)
     assert song.draft_text == "C  G\nla la\n" and not song.warnings
     assert L.cited_files(text) == ["Idea veloce.draft.txt"]
     assert sync.is_synced("Idea veloce.draft.txt") and not sync.is_synced("notes.txt")
     assert sync.is_synced("a.draft.pdf") and not sync.is_synced("a.pdf") and L.draft_name("Foglio.PDF") == "Foglio.draft.pdf"
     pdf = L.new_draft(tmp_path, "Foglio.pdf", b"%PDF-1.4 fake")
-    assert "{draft: $tmp=Foglio.draft.pdf}" in pdf.read_text() and L.read_info(pdf).title == "Foglio"
+    assert "{ext: Foglio.draft.pdf}" in pdf.read_text() and L.read_info(pdf).title == "Foglio"
+    assert L.read_info(pdf).ext == "pdf"
     assert L.new_draft(tmp_path, "Idea veloce.txt", b"other").name == "Idea veloce 2.chs"
     assert (tmp_path / "Idea veloce-2.draft.txt").read_bytes() == b"other"
     (tmp_path / "Sub").mkdir()
     moved = L.move_song(path, tmp_path / "Sub", tmp_path)
-    assert '{draft: $tmp="../Idea veloce.draft.txt"}' in moved.path.read_text()
+    assert '{ext: ../Idea veloce.draft.txt}' in moved.path.read_text()
     renamed = L.rewrite_musicxml_refs("{draft: $tmp=a.draft.txt}\n", {"a.draft.txt": "x/a b.draft.txt"})
-    assert renamed == '{draft: $tmp="x/a b.draft.txt"}\n'
+    assert renamed == '{draft: $tmp="x/a b.draft.txt"}\n'                  # an old {draft} stays {draft}
     assert not L.read_info(tmp_path / "Idea veloce 2.chs").view and "draft" in __import__("modernsheet.blocks", fromlist=["HEADER"]).HEADER
 
 
@@ -608,3 +609,146 @@ def test_draft_of_a_chordsheet_source(tmp_path):
     assert "{artist" not in src and (tmp_path / "Chupa toda - Ignoto.draft.txt").is_file()
     song = parse(src, base_dir=tmp_path)
     assert not song.warnings and song.draft_song is not None
+
+
+
+def test_the_kind_of_an_external_file(tmp_path):
+    """The badge of a song with an external file ({ext}, or {draft} as before; SPEC §2.2c): PDF by its name, a text by
+    what it is: a chordsheet.com source, ChordPro, else TXT; a song without one has none."""
+    from modernsheet import library as L
+    CSM_SOURCE = "= Intro\n(C Am7 Dm7_G7 G7)x2\n\n= Strofa\nC % Fmaj7 %\n- piano\n"       # as test_engine's
+    files = {"a.pdf": b"%PDF", "b.txt": CSM_SOURCE.encode(), "c.txt": b"{title: X}\n{soc}\n[C]la [G]la\n{eoc}\n",
+             "d.txt": b"C   G\nla luna\n", "e.txt": b"[Am]la luna\n[G]il mare\n"}
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+    for (name, _), want, d in zip(files.items(), ["pdf", "chordsheet", "chordpro", "txt", "chordpro"],
+                                  ["ext", "draft", "ext", "ext", "ext"]):
+        song = tmp_path / f"{name}.chs"
+        song.write_text(f"{{title: S}}\n{{{d}: {'$tmp=' if d == 'draft' else ''}{name}}}\n")
+        assert L.read_info(song).ext == want, name
+    assert L.EXT_KINDS[L.read_info(tmp_path / "c.txt.chs").ext] == "ChordPro"
+    (tmp_path / "plain.chs").write_text("{title: P}\n")
+    assert L.read_info(tmp_path / "plain.chs").ext == ""
+    assert L.draft_import_kind("{soc}\n[C]la\n{eoc}\n") == "chordpro"
+
+
+def test_a_search_without_results_keeps_the_list_on_the_page(tmp_path):
+    """A search that finds nothing says so in a row of the list, never in its place: a list taken off the page and put
+    back came back empty when the search was cleared, with no way back but typing again (SPEC §8.2)."""
+    import types
+    import flet as ft
+    import main
+    from modernsheet import library
+    from modernsheet.settings import Settings
+    (tmp_path / "Uno.chs").write_text("{title: Uno}\n")
+    app = object.__new__(main.App)
+    app.page = types.SimpleNamespace(width=1000, height=700, update=lambda *a: None, floating_action_button=None)
+    app.settings, app.root = Settings.from_json(None), tmp_path
+    app.settings.show_examples = False
+    app.tree = app.cwd = library.scan(tmp_path)
+    app.cwd = tmp_path
+    app.screen, app.query, app._drawn, app._remounted, app._filling, app.lib_scroll = "library", "", None, False, False, 0.0
+    app.run = lambda coro: coro.close()
+    app.items, app.cards = ft.ListView(), ft.ListView()
+    app.lib_results, app.lib_main, app.lib_body, app.lib_index = ft.Container(), ft.Container(), ft.Container(), ft.Container()
+    app.crumbs, app.search, app.clear_btn, app.view_btn = ft.Row(), ft.TextField(), ft.IconButton(), main.ic.button(
+        "list", "", None)
+    app.fit_cards = lambda: (3, 250.0)
+    for name in ("draw_sort_menu", "place_actions", "draw_letter_index", "fill_visible"):
+        setattr(app, name, lambda *a, **k: None)
+    for views in ("cards", "list"):
+        app.settings.library_view = views
+        shown = []
+        for query in ("uno", "zzzz", ""):
+            app.query = query
+            app.draw_library()
+            shown.append(app.lib_results.content)
+        assert len(set(map(id, shown))) == 1 and shown[0] in (app.cards, app.items), views
+        assert app.lib_results.content.controls                                    # the song again, after the search
+
+
+def test_search_results_show_their_folder(tmp_path):
+    """Search results say the folder each song is in (from the main folder; the main folder's name for its own songs),
+    on cards and rows, and a click on it opens that folder (SPEC §8.2)."""
+    import types
+    import main
+    from modernsheet import library
+    (tmp_path / "Jazz" / "Ballads").mkdir(parents=True)
+    for p in (tmp_path / "Uno.chs", tmp_path / "Jazz" / "Ballads" / "Due.chs"):
+        p.write_text("{title: X}\n")
+    app = object.__new__(main.App)
+    app.root, app.tell_apart, app.query = tmp_path, {}, "x"
+    app.search = types.SimpleNamespace(value="x")
+    app.home_label = lambda: "Libreria"
+    went = []
+    app.go = went.append
+    one, two = (library.read_info(p) for p in (tmp_path / "Uno.chs", tmp_path / "Jazz" / "Ballads" / "Due.chs"))
+    assert app.song_folder(one) == "Libreria" and app.song_folder(two) == "Jazz › Ballads"
+    spans = app.song_tile(two, show_folder=True).subtitle.spans
+    assert spans[0].text == "Jazz › Ballads" and "Jazz" not in "".join(s.text for s in spans[1:])
+    spans[0].on_click(None)
+    assert went == [tmp_path / "Jazz" / "Ballads"] and app.query == "" and app.search.value == ""
+    assert app.song_tile(two).subtitle.spans[0].text != "Jazz › Ballads"          # outside a search: as before
+
+
+def test_song_cards_have_their_lines_aligned(tmp_path):
+    """Every card has the same lines in the same places, with or without tags, external file, key or dates: the
+    cards side by side (a search mixes them) are aligned (SPEC §8.2)."""
+    import main
+    from modernsheet import library
+    (tmp_path / "a.chs").write_text("{title: A}\n{key: C}\n{tags: jazz}\n{created_at: 2026-01-02}\n")
+    (tmp_path / "b.chs").write_text("{title: B}\n")
+    app = object.__new__(main.App)
+    app.root, app.tell_apart = tmp_path, {}
+    app.is_example = lambda p: False
+    app.place_label = app.home_label = lambda *a: "Libreria"
+
+    def lines(name, folder):
+        card = app.song_card(library.read_info(tmp_path / name), show_folder=folder)
+        column = card.content.content.controls[1].content
+        return [(type(c).__name__, getattr(c, "height", None)) for c in column.controls]
+    for folder in (False, True):
+        assert lines("a.chs", folder) == lines("b.chs", folder)
+
+
+def test_the_window_is_remembered(monkeypatch):
+    """Desktop: the window's size, place and maximized state saved when they change and given back at the next start
+    (SPEC §8.2); full screen and minimized never; nonsense left out."""
+    import asyncio
+    import types
+    import flet as ft
+    import main
+    from modernsheet.settings import Settings, window_box
+    assert window_box({"width": 1200.4, "height": 800, "left": 10, "top": 20}) == \
+        {"width": 1200, "height": 800, "left": 10, "top": 20}
+    assert window_box({"width": 100, "height": 80, "maximized": True}) == {"maximized": True}
+    assert window_box("x") == {} and window_box({"width": True, "height": "2"}) == {}
+    assert Settings.from_json('{"window": {"width": 900, "height": 700}}').window == {"width": 900, "height": 700}
+    win = types.SimpleNamespace(width=500.0, height=400.0, left=0, top=0, maximized=False, full_screen=False,
+                                minimized=False)
+    app = object.__new__(main.App)
+    app.page = types.SimpleNamespace(platform=ft.PagePlatform.MACOS, window=win, update=lambda *a: None)
+    app.settings, app.fullscreen = Settings.from_json('{"window": {"width": 1300, "height": 900, "left": 40, "top": 30}}'), False
+    app.restore_window()
+    assert (win.width, win.height, win.left, win.top, win.maximized) == (1300, 900, 40, 30, False)
+    saved = []
+
+    async def save():
+        saved.append(dict(app.settings.window))
+    app.save_settings = save
+    coros = []
+    app.run = coros.append
+    monkeypatch.setattr(main, "WINDOW_SAVE_PAUSE", 0)
+    win.width, win.left = 1500, 60
+    app.remember_window()
+    win.maximized = True
+    app.remember_window()
+    win.full_screen = True
+    win.width = 3000
+    app.remember_window()                                        # full screen: not remembered
+
+    async def all_():
+        for c in coros:
+            await c
+    asyncio.run(all_())
+    assert saved == [{"width": 1500, "height": 900, "left": 60, "top": 30, "maximized": True}]   # only the last

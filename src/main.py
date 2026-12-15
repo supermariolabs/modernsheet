@@ -24,6 +24,7 @@ import platform
 import re
 import subprocess
 import time
+import types
 from datetime import datetime
 from pathlib import Path
 
@@ -36,8 +37,9 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
-from look_panel import CHART_ONLY, LOOK_KEYS, LookPanel, choice as look_choice, font_options
+from look_panel import CHART_ONLY, EXT_ONLY, LOOK_KEYS, LookPanel, choice as look_choice, font_options
 from full_view import FullView
+from marker_tool import MarkerTool
 from report_dialog import ReportDialog
 from setlist_view import Setlists
 from midi_turn import MidiTurn
@@ -49,12 +51,12 @@ from modernsheet.flet_view import FLET_FONTS, page_shapes, voicing_layer
 from modernsheet.fonts import registry
 from modernsheet.pdf import pdf_bytes
 from modernsheet.i18n import LANGUAGES, set_language, tr, tr_count, tr_date, tr_datetime
-from modernsheet.settings import EDITOR_SIZE_RANGE, SIZE_KEYS, SIZE_RANGE, Settings, env
+from modernsheet.settings import EDITOR_SIZE_RANGE, SIZE_KEYS, SIZE_RANGE, Settings, env, window_box
 from modernsheet.theory import pretty_chord
 from note_editor import NoteDialog, GROUP_GAP, SELECT as NSELECT, TOOL_BORDER, TOOL_H, tool as ntool, tool_group
 from visual_editor import VisualDialog, notes_blocks
 import devlog
-from import_dialog import CHORDSHEET, IREAL, ImportDialog, XmlImportDialog
+from import_dialog import ImportDialog, XmlImportDialog
 from midi_mapping import MappingDialog
 
 HERE = Path(__file__).resolve().parent
@@ -64,7 +66,7 @@ MAX_SCALE = 2.2
 
 
 FULL_BAR_WIDTH = 660          # about the full screen bar's width on one line (below it, it wraps)
-FULL_BAR_OPACITY = 0.25         # the full screen's buttons over the music, as the report button
+FULL_BAR_OPACITY = 0.40         # the full screen's buttons over the music, as the report button
 SINGLE_MARGIN = 8              # free points around the page in single page full screen
 
 
@@ -210,10 +212,12 @@ def default_library(data: str | None = None) -> Path:
 
 
 MANY_SONGS = 60               # a longer list is filled as it is scrolled (lazy_rows)
+WINDOW_SAVE_PAUSE = 0.8         # a moved or resized window is saved once it stays still this long (seconds)
 FILL_PAUSE = 0.06             # between two fillings while scrolling (seconds)
 ACTION_H = 44                 # height of the buttons at the bottom right, the round "report a problem" one too
 LETTER_H = 42                 # A–Z header
 CARD_MAX_W = 300
+CARD_META_H, CARD_TAGS_H = 20, 22   # a card's lines of key/time/tempo and of tags: always there, aligned
 CARD_H = 236                  # fixed card height: the grid ratio follows the actual card width (draw_library)
 CARD_GAP = 10
 CARD_RIGHT = 16               # free room right of the card grid: the scrollbar, the ⋮ of the last card off the edge
@@ -226,7 +230,7 @@ CARD_TITLE_BG = pal.BLUE     # same blue as the section boxes of the sheet
 EXAMPLES_COLOR = pal.VIOLET    # the "Examples" folder (read only, part of the app): purple, with its own icon
 EXAMPLES_BG = pal.VIOLET_BG
 CARD_LYRICS_BG = pal.GREEN    # songs of words and chords ({view: lyrics}): green, with a "Lyrics" label
-DRAFT_COLOR = pal.RED       # a draft ({draft}, SPEC §2.2c): its ribbon, as on the pages (layout.Layout.DRAFT_INK)
+DRAFT_COLOR = pal.RED       # an external file ({ext}, SPEC §2.2c): its badge, as the ribbon on the pages (Layout.DRAFT_INK)
 
 
 @dataclass
@@ -342,7 +346,7 @@ def bar_width_selector(on_change) -> ft.SegmentedButton:
         on_change=lambda e: on_change(e.control.selected[0]))
 
 
-class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
+class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
     """The whole app: three screens (library, settings, editor with preview) on one Flet page.
 
     The engine does the music (parse → layout → DisplayList); this class only shows it, edits the
@@ -475,6 +479,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         # never started before (no settings saved yet); MODERNSHEET_FIRST_RUN=1 shows the welcome again, settings kept
         self.first_run = not raw or env("FIRST_RUN") == "1"
         self.settings = Settings.from_json(raw)
+        self.restore_window()
         self.set_code_size(self.settings.editor_size, save=False)
         if not self.settings.library_root:
             self.settings.library_root = await self.prefs.get(PREF_ROOT)      # older versions
@@ -1001,22 +1006,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 ft.Container(width=6),
                 self.sync_box,
                 ic.button("rotate-cw", tr("lib.refresh"), lambda e: self.rescan()),
-                ft.PopupMenuButton(
-                    icon=ic.icon("file-input"), tooltip=tr("lib.import"), menu_position=ft.PopupMenuPosition.UNDER,
-                    # the formats on a second, smaller line: on one line they made the menu too wide for its box
-                    items=[ft.PopupMenuItem(icon=ic.icon("file-text", ic.SMALL + 2),
-                                            content=ft.Column(spacing=0, tight=True, controls=[
-                                                ft.Text(tr("lib.import_file")),
-                                                ft.Text(tr("lib.import_file_types"), size=11, color=ft.Colors.ON_SURFACE_VARIANT)]),
-                                            on_click=self.pick_file),
-                           ft.PopupMenuItem(icon=ic.icon("file-music", ic.SMALL + 2), content=ft.Text(tr("mxl.menu")),
-                                            on_click=self.open_musicxml),
-                           ft.PopupMenuItem(icon=ic.icon("music", ic.SMALL + 2), content=ft.Text(tr("ireal.title")),
-                                            on_click=self.open_ireal),
-                           ft.PopupMenuItem(icon=ic.icon("list-music", ic.SMALL + 2), content=ft.Text(tr("csm.title")),
-                                            on_click=self.open_chordsheet),
-                           ft.PopupMenuItem(icon=ic.icon("square-pen", ic.SMALL + 2), content=ft.Text(tr("draft.menu")),
-                                            on_click=self.import_draft)]),
+                ic.button("file-input", tr("lib.import"), lambda e: self.run(self.open_import())),
                 ic.button("settings", tr("settings"), self.show_settings),
                 ft.Container(width=4),
             ])
@@ -1434,6 +1424,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if searching:
             # from the open folder down, through its subfolders (SPEC §8.2): never what is above it
             songs = library.sort_songs(library.search(folder, self.query), st.sort_by, st.sort_desc)
+            devlog.log("search", query=self.query, folder=str(folder.path), results=len(songs))
             where = self.place_label(EXAMPLES) if folder.path == EXAMPLES else \
                 self.home_label() if folder is self.tree else folder.name
             self.crumbs.controls = [ft.Text(tr("lib.results", n=len(songs), folder=where), color=ft.Colors.ON_SURFACE_VARIANT)]
@@ -1485,9 +1476,10 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             items.append(ft.Container(ft.Text(tr("lib.empty_folder"), color=ft.Colors.ON_SURFACE_VARIANT),
                                       padding=ft.Padding.all(16)))
         if not items:
-            view: ft.Control = ft.Container(ft.Text(tr("lib.no_songs") if searching else tr("lib.empty_folder"),
-                                                    color=ft.Colors.ON_SURFACE_VARIANT), padding=ft.Padding.all(16))
-        elif cards:
+            # a row of the list, never in its place: a list taken off the page and put back came back empty (SPEC §8.2)
+            items = [ft.Container(ft.Text(tr("lib.no_songs") if searching else tr("lib.empty_folder"),
+                                          color=ft.Colors.ON_SURFACE_VARIANT), padding=ft.Padding.all(16))]
+        if cards:
             self.cards.controls = items
             view = self.cards
         else:
@@ -1587,12 +1579,27 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 out.append(ft.TextButton(label, on_click=lambda e, p=p: self.go(p)))
         return out
 
+    def song_folder(self, s: library.SongFile) -> str:
+        """The folder a song found by a search is in: "Jazz › Ballads" from the main folder, the main folder's own
+        name for its songs (SPEC §8.2)."""
+        folder = s.path.parent
+        if self.root and folder != self.root and folder.is_relative_to(self.root) and not self.is_example(folder):
+            return " › ".join(folder.relative_to(self.root).parts)
+        return self.place_label(folder)
+
+    def open_found_folder(self, s: library.SongFile):
+        """A click on the folder of a search result: the search ends and that folder opens."""
+        self.search.value = self.query = ""
+        self.go(s.path.parent)
+
     def song_tile(self, s: library.SongFile, show_folder: bool = False, lines: int | None = None) -> ft.ListTile:
-        where = s.path.relative_to(self.root).as_posix() if show_folder and not self.is_example(s.path) else s.path.name
         mark = self.tell_apart.get(s.path)
-        parts = [(x, None) for x in (s.artist, song_meta(s)) if x] + [(where, "file")] + \
+        parts = [(x, None) for x in (s.artist, song_meta(s)) if x] + [(s.path.name, "file")] + \
                 [(text, field) for field, text in song_dates(s).items()]
         spans: list[ft.TextSpan] = []
+        if show_folder:                           # a search result: its folder first, which opens it
+            spans += [ft.TextSpan(self.song_folder(s), ft.TextStyle(color=ft.Colors.PRIMARY, weight=ft.FontWeight.W_600),
+                                  on_click=lambda e, s=s: self.open_found_folder(s)), ft.TextSpan(" · ")]
         for i, (text, field) in enumerate(parts):
             if i:
                 spans.append(ft.TextSpan(" · "))
@@ -1601,7 +1608,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         return ft.ListTile(
             leading=ic.icon("file-text", 22, CARD_LYRICS_BG, tooltip=tr("lib.lyrics_tip")) if s.view == "lyrics"
             else ic.icon("file-music", 22, ft.Colors.PRIMARY),
-            title=ft.Text(s.title), subtitle=ft.Text(spans=spans, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=lines,
+            title=ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=(
+                [self.ext_badge(s.ext)] if s.ext else []) + [ft.Text(s.title, expand=True)]),
+            subtitle=ft.Text(spans=spans, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=lines,
                                                          overflow=ft.TextOverflow.ELLIPSIS if lines else None),
             trailing=ft.Row(tight=True, spacing=4, controls=[self.tag_chip(t) for t in s.tags[:4]] + (
                 [] if self.is_example(s.path) else [self.song_menu(s.path, s.title)])),
@@ -1686,26 +1695,34 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         one_line = dict(max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         rows: list[ft.Control] = [
             ft.Text(s.artist or " ", size=13, color=ft.Colors.ON_SURFACE_VARIANT, **one_line),
-            ft.Row(spacing=12, scroll=ft.ScrollMode.HIDDEN, controls=meta),
+            ft.Container(ft.Row(spacing=12, scroll=ft.ScrollMode.HIDDEN, controls=meta), height=CARD_META_H),
+            # the tags, the kind of its external file first ({ext}, SPEC §2.2c): their line is there also without
+            # them, so the lines of all the cards side by side are aligned (SPEC §8.2)
+            ft.Container(ft.Row(spacing=4, scroll=ft.ScrollMode.HIDDEN, controls=(
+                [self.ext_badge(s.ext, chip=True)] if s.ext else []) + [self.tag_chip(t) for t in s.tags]),
+                height=CARD_TAGS_H),
         ]
-        if s.tags:
-            rows.append(ft.Row(spacing=4, scroll=ft.ScrollMode.HIDDEN, controls=[self.tag_chip(t) for t in s.tags]))
         rows.append(ft.Container(expand=True))                # file and dates at the bottom
-        # the file (what Save as and Delete act on; tells copies with the same title apart), in its folder
-        # while searching
+        if show_folder:                       # a search result: the folder it is in, which a click opens (SPEC §8.2)
+            rows.append(ft.Container(
+                ft.Row(spacing=4, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+                    ic.icon("folder", 14, ft.Colors.PRIMARY),
+                    ft.Text(self.song_folder(s), size=12, weight=ft.FontWeight.W_600, color=ft.Colors.PRIMARY,
+                            max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True)]),
+                tooltip=tr("lib.found_in_tip"), on_click=lambda e, s=s: self.open_found_folder(s)))
+        # the file (what Save as and Delete act on; tells copies with the same title apart)
         where = s.path.name
-        if show_folder:
-            where = self.place_label(s.path.parent) + " › " + where
         mark = self.tell_apart.get(s.path)
         rows.append(ft.Text(where, size=12, color=SAME_TITLE_COLOR if mark == "file" else DATE_COLOR,
                             weight=ft.FontWeight.W_600 if mark == "file" else None, **one_line))
-        for field, text in song_dates(s).items():           # one line each: created, modified
-            hit = field == mark
+        dates = song_dates(s)
+        for field in ("created", "modified"):     # one line each, empty when unknown: the lines above stay aligned
+            text, hit = dates.get(field, " "), field == mark
             rows.append(ft.Text(text, size=12, color=SAME_TITLE_COLOR if hit else DATE_COLOR,
                                 weight=ft.FontWeight.W_600 if hit else None, **one_line))
         title = ft.Container(
             bgcolor=CARD_LYRICS_BG if lyrics else CARD_TITLE_BG, height=60, alignment=ft.Alignment.CENTER_LEFT,
-            padding=ft.Padding.only(left=44 if s.draft else 14, right=2, top=8, bottom=8),   # clear of the ribbon
+            padding=ft.Padding.only(left=14, right=2, top=8, bottom=8),
             content=ft.Row(spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(s.title, size=16, weight=ft.FontWeight.W_600, color=ft.Colors.WHITE, max_lines=2,
                         overflow=ft.TextOverflow.ELLIPSIS, expand=True)] + (
@@ -1716,17 +1733,16 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 title,
                 ft.Container(expand=True, padding=ft.Padding.only(left=14, right=14, top=10, bottom=12),
                              content=ft.Column(spacing=5, controls=rows))]))
-        if s.draft:                     # a draft (SPEC §2.2c): a ribbon across the top left corner
-            body = ft.Stack(expand=True, controls=[ft.Container(body, expand=True), self.draft_ribbon()])
         return ft.Card(elevation=1, margin=0, clip_behavior=ft.ClipBehavior.ANTI_ALIAS, content=body)
 
-    def draft_ribbon(self) -> ft.Control:
-        """The "draft" ribbon of a card, across its top left corner (the card clips it); a tap goes through."""
+    def ext_badge(self, kind: str, chip: bool = False) -> ft.Control:
+        """The kind of a song's external file ({ext}, SPEC §2.2c): PDF, ChordPro, ChordSheet, TXT. On a card `chip`, the
+        first of its tags and as big as they are; on a row a small box before the title."""
         return ft.Container(
-            ft.Text(tr("draft.ribbon").upper(), size=11, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE,
-                    text_align=ft.TextAlign.CENTER),
-            width=130, height=22, alignment=ft.Alignment.CENTER, bgcolor=DRAFT_COLOR,
-            rotate=ft.Rotate(-0.785398), left=-38, top=18, ignore_interactions=True)
+            ft.Text(library.EXT_KINDS.get(kind, kind.upper()), size=12 if chip else 10, weight=ft.FontWeight.W_700,
+                    color=ft.Colors.WHITE, no_wrap=True),
+            bgcolor=DRAFT_COLOR, border_radius=10 if chip else 4, tooltip=tr("ext.badge_tip"),
+            padding=ft.Padding.symmetric(horizontal=8, vertical=2) if chip else ft.Padding.symmetric(horizontal=5, vertical=1))
 
     def folder_card(self, name: str, count: int, path: Path) -> ft.Control:
         """A folder of the library: icon, name (up to two lines) and number of songs; the ⋮ menu sits in
@@ -2329,6 +2345,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 ft.Container(width=4),
             ])
         self.build_look_panel()
+        self.build_marker()
         self.tr_label = ft.Text("0", width=34, text_align=ft.TextAlign.CENTER, weight=ft.FontWeight.W_600)
 
         # source editor: the TextField's own text is transparent, the coloured Text below shows it;
@@ -2485,8 +2502,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             ft.Container(expand=True),
             self.links_row,
             self.midi_btn,
+            self.mark_btn,
             self.look_btn])
-        self.toolbar_box = ft.Container(ft.Column(spacing=0, controls=[bar, self.look_panel]),
+        self.toolbar_box = ft.Container(ft.Column(spacing=0, controls=[bar, self.mark_box, self.look_panel]),
                                         padding=ft.Padding.only(left=12, right=12, top=4))
         # an example: read only, said where one looks, with the way to keep it
         self.example_bar = ft.Container(
@@ -2515,18 +2533,20 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                              height=40, alignment=ft.Alignment.CENTER, content=ic.button(
                                  "minimize", tr("ed.exit_fullscreen_tip"), lambda e: self.set_fullscreen(False), size=18))]))
 
-    def open_song(self, path: Path, edit: bool = False):
-        """Open a song in view mode (the sheet alone); `edit` opens the editor too (new songs)."""
-        devlog.log("song", path=str(path), edit=edit)
+    def open_song(self, path: Path, edit: bool = False, transpose: int = 0):
+        """Open a song in view mode (the sheet alone); `edit` opens the editor too (new songs); `transpose`: from a
+        setlist, the evening's semitones."""
+        devlog.log("song", path=str(path), edit=edit, transpose=transpose)
+        self.sl_entry = None                     # set again by the setlist's open_entry, after this
         try:
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as err:
             self.toast(tr("ed.open_failed", name=path.name, err=err))
             return
-        self.run(self.open_text(text, path.stem, path.parent, path, edit=edit))
+        self.run(self.open_text(text, path.stem, path.parent, path, edit=edit, transpose=transpose))
 
     async def open_text(self, text: str, name: str, base_dir: Path | None, path: Path | None,
-                        notes: list[str] | None = None, saved: bool = True, edit: bool = False):
+                        notes: list[str] | None = None, saved: bool = True, edit: bool = False, transpose: int = 0):
         if not await self.confirm_discard():
             return
         self.name, self.base_dir, self.path = name, base_dir, path
@@ -2534,7 +2554,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.doc_index = 0
         self.load_musicxml_docs()
         self.notes = list(notes or [])
-        self.transpose, self.current_page, self.dl, self.error, self.song_title = 0, 0, None, None, None
+        self.transpose, self.current_page, self.dl, self.error, self.song_title = transpose, 0, None, None, None
         self.opts = self.settings.layout_options()          # every song starts from the defaults
         self.trial, self.song_look = {}, {}                 # and without the trial of the song open before
         self._key_text, self.key_info.visible = None, False  # nor its key (worked out again for this one)
@@ -2706,6 +2726,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.undo_btn.visible = self.redo_btn.visible = self.show_editor and not self.fullscreen
         ic.set_enabled(self.undo_btn, self.docs[0].history.can_undo)
         ic.set_enabled(self.redo_btn, self.docs[0].history.can_redo)
+        self.show_marker_history(self.docs[0].history)
         ic.set_icon(self.toggle_btn, "book-open" if self.show_editor else "pencil")
         # a song never saved has no file to delete
         self.delete_item.visible = self.delete_sep.visible = self.path is not None and not example
@@ -3061,9 +3082,15 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         await asyncio.sleep(0.05)             # the text change of the same keystroke may come later
         if not self.ac_popup.visible or time.monotonic() < self._nav_until:
             return
-        if caret != self.ac_caret and not syntax.context(self.editor.value or "", caret):
+        if caret == self.ac_caret or (self.editor.value or "") != self.doc.text:
+            return                            # nothing moved, or a text change still to come: on_edit sees to it
+        if syntax.context(self.editor.value or "", caret):
+            # still in a directive's name, maybe another one (a click, ← →): the list follows the caret, so what it
+            # offers and where it writes are always where the caret is
+            self.show_completions(caret)
+        else:
             self.hide_completions()
-            self.page.update()
+        self.page.update()
 
     def complete_by_hand(self):
         """The completion list asked for with Ctrl+Space (also ⌘+Space, when macOS does not take it for Spotlight):
@@ -3719,6 +3746,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         song_look = {k: song.meta[k] for k in LOOK_KEYS if k in song.meta}     # the song's own, before the trial
         if song.draft_song is not None and not song.sections:   # only a chordsheet.com chart: always the grid style
             song_look[CHART_ONLY] = True
+        elif not song.sections and (song.draft_pdf or song.draft_text is not None):   # only an external file ({ext})
+            song_look[EXT_ONLY] = "pdf" if song.draft_pdf else "text"
         if trial:
             song.meta.update(trial)
             if "notation" in trial:                  # over the sections' own {notation} too
@@ -3788,6 +3817,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     self.scale *= self.zoom
             # the same metrics the layout measured with: page_shapes positions text by them
             metrics = registry(self.opts["theme"])
+            self.show_marker_button(any(o[0] == "image" for p in self.dl.pages for o in p))
             self.page_views = [
                 ft.Container(
                     width=pw * self.scale, height=shown_h * self.scale, bgcolor=ft.Colors.WHITE,
@@ -3799,7 +3829,9 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                         self.frame_canvas(i, pw * self.scale, ph * self.scale),
                         # chords with a piano voicing: the keyboard while the mouse is on them (SPEC §2.4c)
                         *voicing_layer(self.dl, i, metrics, self.scale,
-                                       tap=not (self.fullscreen and self.page_mode()))]))
+                                       tap=not (self.fullscreen and self.page_mode())),
+                        # the highlighter, while it is on: a drag on the PDF's page draws (SPEC §2.2d)
+                        *self.marker_layer(self.dl, i, self.scale)]))
                 for i in range(len(self.dl.pages))]
             if self.fullscreen:
                 self.pages.controls = []
@@ -3941,6 +3973,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     def set_transpose(self, d: int):
         self.transpose += d
+        self.entry_transposed(self.transpose)               # opened from a setlist: it keeps the key (SPEC §8.2d)
         self.run(self.render())
 
     # ---- saving
@@ -4200,6 +4233,44 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
 
     WINDOW_ECHO = 1.5                       # seconds: the window's full-screen events after we changed it ourselves
 
+    def restore_window(self):
+        """Desktop: the window opens with the size and place it had last time, maximized if it was (SPEC §8.2)."""
+        box = self.settings.window
+        if self.page.platform not in DESKTOP or not box:
+            return
+        w = self.page.window
+        if "width" in box:
+            w.width, w.height = box["width"], box["height"]
+        if "left" in box:
+            w.left, w.top = box["left"], box["top"]
+        if box.get("maximized"):
+            w.maximized = True
+        devlog.log("window_restored", **box)
+        self.page.update()
+
+    def remember_window(self):
+        """Desktop: a resized, moved, maximized or restored window is remembered, saved once it stays still a moment
+        (never the full screen or a minimized window; maximized keeps the size it had before)."""
+        w = self.page.window
+        if self.fullscreen or w.full_screen or w.minimized:
+            return
+        box = dict(self.settings.window)
+        if w.maximized:
+            box["maximized"] = True
+        else:
+            box = window_box({"width": w.width, "height": w.height, "left": w.left, "top": w.top}) or box
+            box.pop("maximized", None)
+        if box != self.settings.window:
+            self.settings.window = box
+            self._window_ticket = getattr(self, "_window_ticket", 0) + 1
+            self.run(self.save_window(self._window_ticket))
+
+    async def save_window(self, ticket: int):
+        await asyncio.sleep(WINDOW_SAVE_PAUSE)
+        if ticket == self._window_ticket:
+            devlog.log("window_saved", **self.settings.window)
+            await self.save_settings()
+
     async def on_window_event(self, e):
         """Desktop: the window's close button is intercepted (prevent_close) to ask about unsaved
         changes first; the window is destroyed only once that is settled. The window's full screen and the app's
@@ -4215,6 +4286,10 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 self.page.window.full_screen = False       # a toggle that came after ours: undone
                 self.page.update()
             return
+        if e.type in (ft.WindowEventType.RESIZED, ft.WindowEventType.MOVED, ft.WindowEventType.MAXIMIZE,
+                      ft.WindowEventType.UNMAXIMIZE):
+            self.remember_window()
+            return
         if e.type == ft.WindowEventType.CLOSE:
             if await self.confirm_discard():
                 self._closing = True
@@ -4223,42 +4298,48 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                 await self.page.window.destroy()
 
     # ---- opening and importing single files
-    async def pick_file(self, e):
-        """Import a .chs file into the library (the open folder; the main one during a search), with the
-        MusicXML files it cites, never overwriting (library.import_song); then open the copy."""
+    async def open_import(self):
+        """Import (SPEC §9): one window for a file or a link (ImportDialog), then the import its kind takes, into the
+        open folder (the main one during a search); with External file the file copied as it is, cited by {ext}."""
         if not self.root:
             return
-        files = await self.picker.pick_files(dialog_title=tr("ed.open_song"), allowed_extensions=["chs", "zip", *chordpro.EXTENSIONS, "txt", *musicxml_in.EXTENSIONS],
-                                             with_data=True)
-        if not files:
+        picked = await ImportDialog(self.page, self.picker).run()
+        if not picked:
             return
-        f = files[0]
-        src = Path(f.path) if f.path and Path(f.path).exists() else None
-        if f.name.lower().endswith(tuple("." + x for x in musicxml_in.EXTENSIONS)):
-            await self.import_musicxml(f, src)
-            return
-        if f.name.lower().endswith(".zip"):
-            await self.import_zip_file(f, src)
-            return
+        devlog.log("import", what=picked.kind, name=picked.name, external=picked.external)
+        f = types.SimpleNamespace(name=picked.name, bytes=picked.data, path=str(picked.src) if picked.src else None)
+        dest = self.target_folder()
+        if picked.external:
+            await self.import_external(picked.name, picked.data, picked.src)
+        elif picked.kind == "musicxml":
+            await self.import_musicxml(f, picked.src)
+        elif picked.kind == "zip":
+            await self.import_zip_file(f, picked.src)
+        elif picked.kind == "ireal":
+            await self.import_ireal(picked.text)
+        elif picked.kind == "chordsheet":
+            await self.import_chordsheet(picked.text, picked.name)
+        elif picked.kind == "chordpro":
+            await self.import_chordpro(dest, picked.text, Path(picked.name).stem)
+        elif picked.kind == "chords":                  # chords written over the words (SPEC §9e)
+            text, stem = picked.text, Path(picked.name).stem
+            await self.import_chordpro(dest, chords_over.to_chordpro(
+                text, title=chords_over.heading_title(text) or stem[:1].upper() + stem[1:]), stem)
+        elif picked.kind == "chs":
+            await self.import_chs_file(picked.name, picked.data, picked.src)
+
+    async def import_chs_file(self, name: str, data: bytes, src: Path | None):
+        """A .chs file into the library (the open folder; the main one during a search), with the MusicXML files it
+        cites, never overwriting (library.import_song); then open the copy."""
         try:
-            data = src.read_bytes() if src else f.bytes or b""
-            old = f.name.lower().endswith(tuple("." + x for x in (*chordpro.EXTENSIONS, "txt")))
-            text = chordpro.decode(data) if old else data.decode("utf-8")
-        except (OSError, UnicodeDecodeError) as err:
-            self.toast(tr("ed.open_failed", name=f.name, err=err))
+            text = data.decode("utf-8")
+        except UnicodeDecodeError as err:
+            self.toast(tr("ed.open_failed", name=name, err=err))
             return
         dest = self.target_folder()
-        if f.name.lower().endswith(".txt"):           # chords written over the words (SPEC §9e)
-            if not chords_over.looks_like(text):
-                self.toast(tr("lib.txt_unknown"))
-                return
-            text = chords_over.to_chordpro(text, title=chords_over.heading_title(text) or Path(f.name).stem[:1].upper() + Path(f.name).stem[1:])
-        if f.name.lower().endswith(tuple("." + x for x in (*chordpro.EXTENSIONS, "txt"))):
-            await self.import_chordpro(dest, text, Path(f.name).stem)
-            return
         try:
             # on a phone or the web the file comes without its folder: its MusicXML cannot be copied
-            result = library.import_song(dest, f.name, text, src.parent if src else None)
+            result = library.import_song(dest, name, text, src.parent if src else None)
         except OSError as err:
             self.toast(tr("lib.import_chs_failed", err=err))
             return
@@ -4289,16 +4370,6 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                     else tr("lib.zip_imported", n=len(songs), folder=self.place_label(dest))) +
                    (tr("ireal.to_check", n=to_check) if to_check else ""))
         self.run(self.sync_now())
-
-    async def open_musicxml(self, e=None):
-        """Import a lead sheet from a MusicXML file (.musicxml, .xml, .mxl; SPEC §9g)."""
-        if not self.root:
-            return
-        files = await self.picker.pick_files(dialog_title=tr("mxl.choose"), with_data=True,
-                                             allowed_extensions=list(musicxml_in.EXTENSIONS))
-        if files:
-            f = files[0]
-            await self.import_musicxml(f, Path(f.path) if f.path and Path(f.path).exists() else None)
 
     async def import_musicxml(self, f, src: Path | None):
         """The parts of the file in a window (PartsDialog): the chords from the part that has them, the notes from the
@@ -4398,18 +4469,12 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             self.toast(tr("ed.open_failed", name=f.name, err=err))
             return None
 
-    async def import_draft(self, e=None):
-        """Import › Draft (SPEC §2.2c): a new song that is only a draft, its text file copied next to it; opened in
-        the editor, to write its header and then the song."""
-        if not self.root:
-            return
-        picked = await self.pick_draft()
-        if not picked:
-            return
-        f, data, src = picked
+    async def import_external(self, name: str, data: bytes, src: Path | None):
+        """Import with External file (SPEC §2.2c): a new song that is only the file, copied as it is next to it and
+        cited by {ext}; opened in the editor, to write its header and then the song."""
         dest = self.target_folder()
         try:
-            path = await asyncio.to_thread(library.new_draft, dest, f.name, data, src)
+            path = await asyncio.to_thread(library.new_draft, dest, name, data, src)
         except OSError as err:
             self.toast(tr("lib.import_chs_failed", err=err))
             return
@@ -4419,7 +4484,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.run(self.sync_now())
 
     async def insert_draft(self):
-        """Insert › Draft (SPEC §2.2c): a text file, copied next to the song, cited by {draft: $tmp=…} in the header
+        """Insert › Draft (SPEC §2.2c): a text file, copied next to the song, cited by {ext: …} in the header
         (replacing the one there). One undo step."""
         if not self.base_dir:
             self.toast(tr("draft.save_first"))
@@ -4436,7 +4501,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
             return
         text = self.text
         new, start, end = blocks.insert(text, self.insert_caret(), blocks.DRAFT_BLOCK,
-                                        {"draft": library.draft_ref(name)[len("{draft: "):-1]})
+                                        {"ext": name, "draft": ""})
         self.docs[0].history.record(text, new, time.monotonic(), group=False)
         self.text = new
         self.show_doc()
@@ -4444,22 +4509,6 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         self.update_chrome()
         self.page.update()
         await self.render()
-
-    async def open_ireal(self, e=None):
-        """Import from iReal Pro: its exported HTML page or a pasted link, in one window (import_dialog.py)."""
-        if not self.root:
-            return
-        picked = await ImportDialog(self.page, self.picker, IREAL).run()
-        if picked:
-            await self.import_ireal(picked.text)
-
-    async def open_chordsheet(self, e=None):
-        """Import one song from chordsheet.com: its source text (.txt) or its public link, in the same window."""
-        if not self.root:
-            return
-        picked = await ImportDialog(self.page, self.picker, CHORDSHEET).run()
-        if picked:
-            await self.import_chordsheet(picked.text, picked.file_name)
 
     async def import_this_draft(self):
         """The open draft's text as a new song (SPEC §2.2c), next to the draft (in the open folder for an example):
@@ -4483,8 +4532,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
                        (tr("ireal.to_check", n=1) if problems else ""))
             self.run(self.sync_now())
             return
-        text = chords_over.transpose_text(text, self.transpose)
-        pro = chords_over.to_chordpro(text, title=title or chords_over.heading_title(text), artist=artist)
+        if kind == "chordpro":                           # ChordPro already: its chords inside the words, not moved
+            pro = text
+        else:
+            text = chords_over.transpose_text(text, self.transpose)
+            pro = chords_over.to_chordpro(text, title=title or chords_over.heading_title(text), artist=artist)
         await self.import_chordpro(dest, pro, title or "Song")
 
     async def import_chordsheet(self, text: str, file_name: str | None):
@@ -4644,6 +4696,8 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if e.key.upper() == "S" and (e.meta or e.ctrl):
             await self.save()
             return
+        if self.pen_edit:
+            return                         # a note being written on the PDF (SPEC §2.2d): its keys are its own
         if (e.meta or e.ctrl) and (e.key.upper() == "Z" or (e.key.upper() == "Y" and e.ctrl)):
             if self.show_editor and self.doc.kind == "chs":
                 action = "redo" if e.shift or e.key.upper() == "Y" else "undo"
@@ -4665,7 +4719,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
     async def export_pdf(self, e):
         if not self.dl:
             return
-        data = await asyncio.to_thread(pdf_bytes, self.dl)
+        data = await asyncio.to_thread(pdf_bytes, self.dl, self.pdf_source())
         name = self.export_name(".pdf")
         folder = self.settings.pdf_dir if not self.store and self.settings.pdf_dir and Path(self.settings.pdf_dir).is_dir() \
             else None
@@ -4676,6 +4730,11 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         if path:
             self.toast(tr("ed.pdf_saved", name=Path(path).name))
 
+    def pdf_source(self) -> tuple[str, str] | None:
+        """The song's .chs (as in the editor) and its name, attached to its PDF if it stands by itself (SPEC §7)."""
+        doc = self.docs[0] if self.docs else None
+        return (doc.text, self.export_name(".chs")) if doc is not None and doc.kind == "chs" else None
+
     def export_name(self, ext: str) -> str:
         """File name for an exported song: the title (transposition added for a PDF)."""
         tr_part = f"_{self.transpose:+d}" if self.transpose and ext in (".pdf", ".musicxml") else ""
@@ -4685,7 +4744,7 @@ class App(FileOps, FullView, LookPanel, Setlists, MidiTurn):
         """The sheet as PDF through the system share sheet (as shown: transposition and options included)."""
         if not self.dl:
             return
-        data = await asyncio.to_thread(pdf_bytes, self.dl)
+        data = await asyncio.to_thread(pdf_bytes, self.dl, self.pdf_source())
         await self.share_file(ft.ShareFile.from_bytes(data, mime_type="application/pdf", name=self.export_name(".pdf")))
 
     async def export_chs(self, e=None):

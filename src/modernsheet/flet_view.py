@@ -13,6 +13,22 @@ from .screen import screen_ops
 FLET_FONTS = {name: f"fonts/{file}" for name, file in FONT_FILES.items()}   # relative to the app's assets dir
 
 
+def path_elements(segs) -> list:
+    """Screen path segments (screen_ops) as Flet canvas path elements."""
+    import flet.canvas as cv
+    els = []
+    for s in segs:
+        if s[0] == "M":
+            els.append(cv.Path.MoveTo(s[1], s[2]))
+        elif s[0] == "L":
+            els.append(cv.Path.LineTo(s[1], s[2]))
+        elif s[0] == "C":
+            els.append(cv.Path.CubicTo(*s[1:]))
+        else:
+            els.append(cv.Path.Close())
+    return els
+
+
 def page_shapes(dl: DisplayList, page_index: int, metrics, scale: float = 1.0) -> list:
     """Canvas shapes for one page at `scale` pixels per point (screen_ops does the conversion).
     Filled and stroked shapes are two shapes, as Flet paints have one style each; flet is imported
@@ -63,6 +79,10 @@ def page_shapes(dl: DisplayList, page_index: int, metrics, scale: float = 1.0) -
                 shapes.append(cv.Path(elements=els, paint=fill_paint(fill)))
             if stroke:
                 shapes.append(cv.Path(elements=list(els), paint=stroke_paint(stroke, lw)))
+        elif k == "mark":                         # a highlighter stroke: see-through, multiplied with the page
+            shapes.append(cv.Path(elements=path_elements(op[1]), paint=ft.Paint(
+                color=ft.Colors.with_opacity(op[3], op[2]), style=ft.PaintingStyle.FILL, anti_alias=True,
+                blend_mode=ft.BlendMode.MULTIPLY)))
         elif k == "image":                        # a draft's PDF page, as a picture (pdf_pages, SPEC §2.2c)
             from . import pdf_pages
             _, x, y, w, h, (path, index) = op

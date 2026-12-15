@@ -15,6 +15,7 @@ import flet as ft
 import palette as pal
 import flet.canvas as cv
 
+import devlog
 from modernsheet import keyfind, library, parse, report, setlist
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
@@ -260,6 +261,7 @@ class Setlists:
             icon=ic.icon("share" if self.page.platform == ft.PagePlatform.IOS else "share-2"), tooltip=tr("sl.share"),
             menu_position=ft.PopupMenuPosition.UNDER,
             items=[item("file-down", "sl.share_pdf", self.share_setlist_pdf),
+                   item("book-open", "sl.share_full", self.share_setlist_full),
                    item("archive", "sl.share_zip", self.share_setlist_zip)]))
 
     def sl_rows_for_print(self) -> list[setlist.PrintRow]:
@@ -286,6 +288,30 @@ class Setlists:
             self.sl, rows, str(self.opts.get("paper", "A4")), tr("sl.from_key", own="{own}"), tr("sl.not_found"))))
         await self.send_file(data, library.safe_filename(self.sl.name) + ".pdf", "pdf", "application/pdf", tr("sl.share_pdf"))
 
+    async def share_setlist_full(self):
+        """The running order and then every song there is, in its order, as the setlist shows it: in the evening's key,
+        with its note over the title (lay_out). A song that cannot be drawn is left out and said."""
+        from modernsheet.pdf import pdf_bytes_joined
+        rows = self.sl_rows_for_print()
+        entries = [e for e in self.sl.entries if setlist.song_path(self.root, e)]
+
+        def make():
+            dls, failed = [setlist.running_order(self.sl, rows, str(self.opts.get("paper", "A4")),
+                                                 tr("sl.from_key", own="{own}"), tr("sl.not_found"))], []
+            for e in entries:
+                try:
+                    *_, built = self.lay_out(e)
+                    dls.append(built[0])
+                except Exception as err:                 # noqa: BLE001 — one song must not stop the others
+                    report.remember(err)
+                    failed.append(Path(e.song).stem)
+            return pdf_bytes_joined(dls, self.sl.name), failed
+        data, failed = await asyncio.to_thread(make)
+        await self.send_file(data, f"{library.safe_filename(self.sl.name)} - {tr('sl.full_suffix')}.pdf", "pdf",
+                             "application/pdf", tr("sl.share_full"))
+        if failed:
+            self.toast(tr("sl.full_failed", names=", ".join(failed)))
+
     async def share_setlist_zip(self):
         data = await asyncio.to_thread(setlist.share_zip, self.root, self.sl)
         await self.send_file(data, library.safe_filename(self.sl.name) + ".zip", "zip", "application/zip", tr("sl.share_zip"))
@@ -304,9 +330,19 @@ class Setlists:
             self.toast(tr("sl.failed", err=err))
             self.leave_setlist()
             return
-        self.screen, self.sl_at = "setlist", at
+        self.screen, self.sl_at, self.sl_entry = "setlist", at, None
         self.report_btn.visible = self.report_on
         self.tree = self.read_tree(self.root)
+        self.sl_songs = {x.path: x for x in self.tree.walk()}
+        # a key reached ("Bb", before 0.106) becomes the semitones it is from the song's {key} now (SPEC §8.2d)
+        changed = setlist.as_semitones(self.sl, lambda e: (self.sl_song(e).key if self.sl_song(e) else ""))
+        if changed:
+            for e, old in changed:
+                devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old, after=e.key or "0", via="semitones")
+            try:
+                setlist.save(self.sl)
+            except OSError as err:
+                self.toast(tr("sl.failed", err=err))
         self.page.appbar, self.page.floating_action_button = self.sl_appbar, None
         self.page.controls = [ft.SafeArea(expand=True, content=self.sl_body)]
         self.draw_setlist()
@@ -492,8 +528,20 @@ class Setlists:
     def step_entry(self, i: int, d: int):
         e = self.sl.entries[i]
         song = self.sl_song(e)
+        old = e.key
         e.key, self.sl_at = setlist.step(song.key if song else "", e.key, d), i
+        devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "0", after=e.key or "0", via="row")
         self.save_setlist()
+
+    def entry_transposed(self, semis: int):
+        """The song opened from the setlist was transposed in the editor (− 0 +): the setlist keeps it (SPEC §8.2d)."""
+        e = getattr(self, "sl_entry", None)
+        if not self.sl or e is None or e not in self.sl.entries or setlist.song_path(self.root, e) != self.path:
+            return
+        old, e.key = e.key, setlist.key_for(semis)
+        if e.key != old:
+            devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "0", after=e.key or "0", via="editor")
+            self.save_setlist(preview=False)
 
     async def remove_entry(self, i: int):
         del self.sl.entries[i]
@@ -501,10 +549,15 @@ class Setlists:
         self.save_setlist()
 
     async def open_entry(self, i: int):
-        path = setlist.song_path(self.root, self.sl.entries[i])
+        """The song in the evening's key; − and + over it change the setlist's key (entry_transposed). "Back" returns
+        to the setlist."""
+        e = self.sl.entries[i]
+        path = setlist.song_path(self.root, e)
         self.sl_at = i
         if path:
-            self.open_song(path)                             # "back" returns to the setlist
+            song = self.sl_song(e)
+            self.open_song(path, transpose=setlist.semitones(song.key if song else "", e.key))
+            self.sl_entry = e
 
     async def note_entry(self, i: int):
         e = self.sl.entries[i]

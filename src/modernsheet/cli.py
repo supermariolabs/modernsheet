@@ -73,7 +73,8 @@ def main(argv=None):
         return formats(args)
     for f in args.files:
         src = Path(f)
-        song = parse(src.read_text(encoding="utf-8"), transpose=args.transpose, base_dir=src.parent)
+        text = src.read_text(encoding="utf-8")
+        song = parse(text, transpose=args.transpose, base_dir=src.parent)
         if args.check:
             print(f"{src}: {len(song.sections)} sections, {len(song.bars)} bars")
         elif args.musicxml:
@@ -83,7 +84,7 @@ def main(argv=None):
             print(f"{src} -> {out}")
         else:
             out = output_path(args, src, ".pdf")
-            render_pdf(song, str(out), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
+            render_pdf(song, str(out), source=(text, src.name), bars_per_line=args.bars_per_line, bar_width=args.bar_width, row_spacing=args.row_spacing, notation=args.notation,
                        staff_size=args.staff_size, chord_size=args.chord_size, lyric_size=args.lyric_size,
                        note_size=args.note_size, page_fit=args.page_fit, view=args.view, columns=args.columns,
                        orientation=args.orientation, chords=args.chords, font=args.font, voicings=args.voicings,

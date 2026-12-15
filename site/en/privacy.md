@@ -19,7 +19,7 @@ The app does not ask for access to the camera, microphone, location, contacts or
 
 ## Files you share or export
 
-When you use *Share*, *Export PDF*, *Save as* or *Export the library*, the file goes **only where you choose** (another app, a folder, a message), through the operating system's dialogs. When you import a file, the app reads only the one you picked.
+When you use *Share*, *Export PDF*, *Save as* or *Export the library*, the file goes **only where you choose** (another app, a folder, a message), through the operating system's dialogs. When you import a file, the app reads only the one you picked. A song's PDF also holds its `.chs` source as an attachment, with the comments and notes you wrote in it: whoever gets the PDF can read them.
 
 ## Google Drive (optional)
 

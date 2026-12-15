@@ -46,10 +46,10 @@ def test_keys():
     assert S.played_key("G", "") == "G" and S.played_key("G", "Bb") == "Bb" and S.played_key("", "+2") == "+2"
     assert S.played_key("G", "+2") == "A"
     key = ""
-    for want in ("Ab", "A", "Bb"):
+    for want in ("+1", "+2", "+3"):                     # the semitones are kept, not the key reached (0.106)
         key = S.step("G", key, 1)
         assert key == want
-    assert S.step("G", "Ab", -1) == "" and S.step("", "", -1) == "-1" and S.step("", "-1", 1) == ""
+    assert S.step("G", "Ab", -1) == "" and S.step("G", "Bb", 1) == "+4" and S.step("", "", -1) == "-1" and S.step("", "-1", 1) == ""
     key = ""
     for _ in range(12):
         key = S.step("Em", key, 1)
@@ -60,7 +60,7 @@ def test_keys():
         key = S.step("C", key, -1)
         seen.append(S.semitones("C", key))
     assert seen == list(range(-1, -12, -1)) and key == "-11" and S.effective_key("C", key) == "Db"
-    assert S.step("C", key, -1) == "" and S.step("C", "-6", 1) == "G" and S.step("C", "F#", 1) == "+7"
+    assert S.step("C", key, -1) == "" and S.step("C", "-6", 1) == "-5" and S.step("C", "F#", 1) == "+7"
 
 
 def test_create_duplicate_rename(root):
@@ -414,3 +414,67 @@ def test_after_a_break_the_running_order_goes_on_in_the_next_column():
     assert [len(c) for c in S.column_split(song[:12] + [brk] + song[:14], 2)] == [13, 14]
     assert [len(c) for c in S.column_split(song[:20] + [brk] + song[:9], 2)] == [15, 15]       # no room: as before
     assert [len(c) for c in S.column_split(song[:5] + [brk] + song[:5], 1)] == [11]            # one column: as before
+
+
+def test_the_full_pdf_is_the_running_order_and_then_every_song(root):
+    """Share › Full PDF: the running order, then each song there is in the setlist's order, in its key (SPEC §8.2d);
+    breaks and missing songs only in the running order."""
+    import re
+    import main
+    from modernsheet.pdf import pdf_bytes_joined
+    from modernsheet.settings import Settings
+    app = object.__new__(main.App)
+    app.root, app.settings, app.opts, app.tree = root, Settings.from_json(None), {}, L.scan(root)
+    app.sl_songs = {x.path: x for x in app.tree.walk()}
+    app.sl = S.Setlist("Gig", entries=[S.Entry("Jazz/Autumn.chs", key="Am"), S.Entry("", brk=True),
+                                       S.Entry("Jazz/gone.chs"), S.Entry("Pop/Luna.chs", note="voce")])
+    app.found_key = lambda song: ""
+    sent = []
+
+    async def send_file(data, name, ext, mime, title):
+        sent.append((data, name))
+    app.send_file, app.toast = send_file, lambda text: sent.append(text)
+    asyncio.run(app.share_setlist_full())
+    (data, name), = sent
+    assert name == f"Gig - {main.tr('sl.full_suffix')}.pdf"
+    assert len(re.findall(rb"/Type /Page\b", data)) == 3                    # running order + Autumn + Luna
+    one = S.running_order(S.Setlist("x"), [])
+    wide = S.running_order(S.Setlist("y"), [])
+    wide.page_size = (842, 595)
+    two = pdf_bytes_joined([one, wide])
+    assert b"/MediaBox [ 0 0 842 595 ]" in two and b"/MediaBox [ 0 0 595.2756 841.8898 ]" in two
+
+
+
+def test_a_setlist_keeps_semitones_so_a_changed_song_key_does_not_move_it(root):
+    """Old setlists keep the key reached ("Bb"): read as semitones from the song's {key} now and rewritten (SPEC §8.2d,
+    0.106); then a {key} changed in the song leaves the transposition as it was."""
+    s = S.Setlist("Gig", entries=[S.Entry("a.chs", key="Bb"), S.Entry("b.chs", key="-2"), S.Entry("", brk=True),
+                                  S.Entry("c.chs", key="G"), S.Entry("d.chs", key="Bb")])
+    own = {"a.chs": "C", "b.chs": "C", "c.chs": "G", "d.chs": ""}
+    changed = S.as_semitones(s, lambda e: own[e.song])
+    assert [(e.song, old) for e, old in changed] == [("a.chs", "Bb"), ("c.chs", "G")]
+    assert [e.key for e in s.entries] == ["-2", "-2", "", "", "Bb"]        # d: song key unknown, left as it was
+    assert S.played_key("D", "-2") == "C" and S.key_for(14) == "+2" and S.key_for(-12) == ""
+
+
+def test_a_song_opened_from_a_setlist_is_in_its_key_and_its_transposition_goes_back(root):
+    """Apri il brano from a setlist: in the evening's key; − and + in the editor change the setlist (SPEC §8.2d)."""
+    import main
+    from setlist_view import Setlists
+    app = object.__new__(main.App)
+    app.root = root
+    app.sl = S.Setlist("Gig", path=root / "Setlist" / "Gig.setlist", entries=[S.Entry("Pop/Luna.chs", key="+3")])
+    app.sl_songs = {x.path: x for x in L.scan(root).walk()}
+    opened, saved = [], []
+    app.open_song = lambda path, transpose=0: opened.append((path, transpose))
+    app.save_setlist = lambda preview=True: saved.append(app.sl.entries[0].key)
+    asyncio.run(Setlists.open_entry(app, 0))
+    assert opened == [(root / "Pop" / "Luna.chs", 3)]
+    app.path = root / "Pop" / "Luna.chs"
+    app.entry_transposed(1)
+    assert saved == ["+1"]
+    app.entry_transposed(1)                                     # unchanged: not written again
+    app.path = root / "Jazz" / "Autumn.chs"                    # another song open: the setlist is left alone
+    app.entry_transposed(5)
+    assert saved == ["+1"]

@@ -9,6 +9,9 @@ import os
 import re
 from dataclasses import asdict, dataclass, field, fields
 
+from .marks import COLORS, INK_SIZES, PEN_COLORS, PEN_PT, PEN_PT_RANGE, SIZES
+
+
 def env(name: str) -> str | None:
     """Environment variable MODERNSHEET_<name>, or the pre-0.19 name CHORDSHEET_<name>."""
     return os.environ.get(f"MODERNSHEET_{name}") or os.environ.get(f"CHORDSHEET_{name}")
@@ -35,7 +38,33 @@ CHOICES = {
     "language": ("it", "en"),
     "appearance": ("system", "light", "dark"),
     "sync_mode": ("none", "folder", "gdrive"),
+    "marker_color": tuple(COLORS),
+    "marker_size": tuple(SIZES),
+    "pen_color": tuple(PEN_COLORS),
+    "ink_color": tuple(PEN_COLORS),
+    "ink_size": tuple(INK_SIZES),
+    "eraser_size": ("s", "m", "l"),
+    "eraser_kind": ("eraser", "whiteout"),
 }
+
+
+WINDOW_MIN = (480, 360)             # a remembered window smaller than this is not restored (width, height)
+
+
+def window_box(v) -> dict:
+    """The remembered window (SPEC §8.2): width and height (at least WINDOW_MIN), left and top, maximized; what is
+    missing or wrong left out, so the system's own place and size stay."""
+    if not isinstance(v, dict):
+        return {}
+    num = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 100000      # noqa: E731
+    out = {}
+    if num(v.get("width")) and num(v.get("height")) and v["width"] >= WINDOW_MIN[0] and v["height"] >= WINDOW_MIN[1]:
+        out.update(width=round(v["width"]), height=round(v["height"]))
+    if num(v.get("left")) and num(v.get("top")):
+        out.update(left=round(v["left"]), top=round(v["top"]))
+    if v.get("maximized") is True:
+        out["maximized"] = True
+    return out
 
 
 @dataclass
@@ -77,6 +106,15 @@ class Settings:
     midi_mapping: str | None = None     # the mapping in use in the note editor (chosen in its window)
     turn_input: str | None = None       # MIDI device whose pedal / pads turn the pages (Settings › MIDI, midi_turn.py)
     turn_events: dict = field(default_factory=dict)     # "back" / "on" → MIDI event (midi_in.Event.key)
+    window: dict = field(default_factory=dict)          # desktop: the window's last width, height, left, top, maximized
+    marker_color: str = "yellow"        # the highlighter over an external PDF (SPEC §2.2d): its ink, marks.COLORS
+    marker_size: str = "m"              # and its tip, marks.SIZES
+    pen_color: str = "blue"             # the pen's notes over an external PDF: its ink, marks.PEN_COLORS
+    ink_color: str = "blue"             # writing by hand over an external PDF ({ink}): the pen's ink, marks.PEN_COLORS
+    eraser_size: str = "m"              # the eraser's size over an external PDF (marker_tool.ERASER_SIZES)
+    eraser_kind: str = "eraser"         # the eraser takes the notes away; "whiteout" covers the page too ({whiteout})
+    ink_size: str = "s"                 # and its nib's width, marks.INK_SIZES
+    pen_pt: int = PEN_PT                # and the size of its text, points on an A4 page (marks.PEN_PT_RANGE)
 
     def layout_options(self) -> dict:
         """Keyword arguments for `layout()`."""
@@ -115,12 +153,14 @@ class Settings:
                         if isinstance(key, str) and valid_key(key) and key not in seen:
                             s.turn_events[action] = key
                             seen.add(key)
+            elif f.name == "window":
+                s.window = window_box(v)
             elif f.name == "midi_aliases":
                 if isinstance(v, dict):
                     s.midi_aliases = {k.strip(): p for k, p in v.items()
                                       if isinstance(k, str) and k.strip() and isinstance(p, str)}
-            elif f.name in SIZE_KEYS or f.name == "editor_size":
-                lo, hi = EDITOR_SIZE_RANGE if f.name == "editor_size" else SIZE_RANGE
+            elif f.name in SIZE_KEYS or f.name in ("editor_size", "pen_pt"):
+                lo, hi = {"editor_size": EDITOR_SIZE_RANGE, "pen_pt": PEN_PT_RANGE}.get(f.name, SIZE_RANGE)
                 if isinstance(v, int) and not isinstance(v, bool):
                     setattr(s, f.name, max(lo, min(hi, v)))
             elif f.type in (bool, "bool"):

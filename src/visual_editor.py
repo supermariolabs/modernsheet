@@ -154,7 +154,9 @@ class VisualDialog:
                              ft.Container(ic.icon("circle-help", 18, ft.Colors.OUTLINE,
                                                   tooltip=tr("ved.fields_help")),
                                           padding=ft.Padding.only(top=8))]
+        # centred under the sheet, every row of it (SPEC §8.2)
         self.bottom = ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
+                             alignment=ft.MainAxisAlignment.CENTER,
                              controls=[*self.chord_groups, *self.note_groups, *self.field_groups])
         self.show_palettes()
         self.typing = False
@@ -873,7 +875,8 @@ class VisualDialog:
                     # the status line: the hint, or what there is to say (a bar not full, the chord of a note…)
                     ft.Row([self.status, self.notes.legend, self.pager.row],
                            vertical_alignment=ft.CrossAxisAlignment.CENTER),
-                    self.bottom])))
+                    # a wrapping row is only as wide as its buttons: centred by its box, as wide as the dialog
+                    ft.Container(self.bottom, alignment=ft.Alignment.TOP_CENTER)])))
         dialog = ft.AlertDialog(
             modal=True, inset_padding=ft.Padding.all(DIALOG_INSET),
             title=ft.Row(spacing=10, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[

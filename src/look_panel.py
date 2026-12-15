@@ -29,6 +29,10 @@ LOOK_KEYS = tuple(k for keys in TAB_KEYS.values() for k in keys)
 DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show", "voicings": "hide"}     # not preferences: what a song is without them
 ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
 CHART_ONLY = "_chart_only"      # in song_look: the song is only a chordsheet.com draft, drawn in the grid style
+EXT_ONLY = "_ext_only"          # in song_look: the song is only an external text ("text") or PDF ("pdf"), {ext}
+# what still acts on a song that is only an external file (SPEC §2.2c): a text's header is in the style and font
+# chosen, on the page chosen; a PDF's pages only take the page's orientation
+EXT_KEYS = {"text": ("theme", "font", "orientation"), "pdf": ("orientation",)}
 OFF_OPACITY = 0.38              # an option that does nothing on the sheet shown: there, but greyed and not active
 SIZE_STEP = 10
 EDGE_COLOR = ft.Colors.OUTLINE_VARIANT
@@ -127,9 +131,11 @@ class LookPanel:
                                  opt("orientation"))
         self.width_row = option(tr("ed.look.bars"), self.width_seg)
         self.view_row, self.theme_row = option(tr("ed.look.view"), self.view_seg), option(tr("ed.look.style"), self.theme_seg)
-        page = [self.view_row, self.theme_row,
-                option(tr("ed.look.font"), self.font_seg), self.width_row, option(tr("ed.look.columns"), self.columns_seg),
-                option(tr("ed.look.orientation"), self.orient_seg)]
+        self.look_rows: dict[str, ft.Container] = {     # every option's row, by its key: greyed where it does nothing
+            "view": self.view_row, "theme": self.theme_row, "font": option(tr("ed.look.font"), self.font_seg),
+            "bar_width": self.width_row, "columns": option(tr("ed.look.columns"), self.columns_seg),
+            "orientation": option(tr("ed.look.orientation"), self.orient_seg)}
+        page = [self.look_rows[k] for k in TAB_KEYS["page"]]
 
         # chords and notes
         self.notation_seg = choice([(v, tr(f"opt.notation.{v}"), tr(f"opt.notation.{v}_tip")) for v in ("staff", "both", "tab")],
@@ -147,9 +153,10 @@ class LookPanel:
         # piano voicings on the sheet (SPEC §2.4c): none, the written ones, every chord the first time
         self.voicings_seg = choice([(v, tr(f"ed.voicings.{v}"), tr(f"ed.voicings_tip.{v}")) for v in ("hide", "show", "all")],
                                    opt("voicings"))
-        chords = [self.hide_row, option(tr("ed.look.symbols"), self.jazz_seg), option(tr("ed.look.names"), self.names_seg),
-                  self.colors_row, self.notation_row,
-                  option(tr("ed.look.voicings"), self.voicings_seg)]
+        self.look_rows.update({"chords": self.hide_row, "chord_symbols": option(tr("ed.look.symbols"), self.jazz_seg),
+                               "note_names": option(tr("ed.look.names"), self.names_seg), "label_colors": self.colors_row,
+                               "notation": self.notation_row, "voicings": option(tr("ed.look.voicings"), self.voicings_seg)})
+        chords = [self.look_rows[k] for k in TAB_KEYS["chords"]]
 
         # sizes (− 100 % +): a trial on this view, over the song's own sizes and the preferences; "Save in the song"
         # writes them into its header
@@ -165,8 +172,10 @@ class LookPanel:
                                            vertical_alignment=ft.CrossAxisAlignment.CENTER))
         self.staff_stepper = stepper("staff_size", "ed.size_staff")
         self.lyric_stepper = stepper("lyric_size", "ed.size_lyrics")
-        sizes = [self.staff_stepper, stepper("chord_size", "ed.size_chords"), self.lyric_stepper,
-                 stepper("note_size", "ed.size_notes"), stepper("row_spacing", "ed.size_rows")]
+        self.look_rows.update({"staff_size": self.staff_stepper, "chord_size": stepper("chord_size", "ed.size_chords"),
+                               "lyric_size": self.lyric_stepper, "note_size": stepper("note_size", "ed.size_notes"),
+                               "row_spacing": stepper("row_spacing", "ed.size_rows")})
+        sizes = [self.look_rows[k] for k in TAB_KEYS["sizes"]]
         def rows(controls):
             return ft.Row(wrap=True, spacing=10, run_spacing=10, vertical_alignment=ft.CrossAxisAlignment.START,
                           controls=controls)
@@ -213,7 +222,8 @@ class LookPanel:
         is only there (columns and orientation are in all views); the chords view has no notes, so no notation.
         On a grid of chords (the grid style, or a song that is only a chordsheet.com draft, always in that style) the
         options that change nothing there stay, greyed and not active: staff, lyrics, notation; and
-        for such a draft also view and style."""
+        for such a draft also view and style. A song that is only an external text or PDF ({ext}, no sections): every
+        option but those in EXT_KEYS greyed."""
         self.width_row.visible = self.staff_stepper.visible = view != "lyrics"
         self.notation_row.visible = view == "lead"
         self.hide_row.visible = view == "lyrics"
@@ -223,6 +233,12 @@ class LookPanel:
                         (self.notation_row, not grid), (self.staff_stepper, not grid), (self.lyric_stepper, not grid)):
             row.disabled = not on
             row.opacity = 1 if on else OFF_OPACITY
+        ext = self.song_look.get(EXT_ONLY)
+        if ext:                                      # only an external file: what does nothing on it, greyed too
+            for key, row in self.look_rows.items():
+                on = key in EXT_KEYS[ext]
+                row.disabled = not on
+                row.opacity = 1 if on else OFF_OPACITY
 
     def look_theme(self) -> str:
         """The style the sheet is drawn in: a song that is only a chordsheet.com draft is always the grid."""

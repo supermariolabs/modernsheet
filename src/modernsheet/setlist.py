@@ -236,20 +236,34 @@ def effective_key(song_key: str, key: str, found: str = "") -> str:
         return ""
 
 
+def key_for(semis: int) -> str:
+    """What an entry keeps for a transposition (SPEC §8.2d, from 0.106): the semitones with their sign ("-2", "+7"),
+    so that a {key} changed in the song later does not move it; "" as written (an octave away is the same)."""
+    semis = (abs(semis) % 12) * (1 if semis > 0 else -1)
+    return f"{semis:+d}" if semis else ""
+
+
 def step(song_key: str, key: str, d: int) -> str:
-    """The key after a press of − or +, going on the same way as the song's own transposition (−5, −6, −7…): the key
-    reached while it is the nearer way to it (−5…+6), else the semitones with their sign ("-7"), which semitones() reads
-    as they are; an octave away, or the song's own key again, is "" (SPEC §8.2d)."""
-    semis = semitones(song_key, key) + d
-    semis = (abs(semis) % 12) * (1 if semis > 0 else -1)      # an octave away is the song's own key again
-    if not semis:
-        return ""
-    if -5 <= semis <= 6:
+    """The key after a press of − or +, going on the same way as the song's own transposition (−5, −6, −7…)."""
+    return key_for(semitones(song_key, key) + d)
+
+
+def as_semitones(s: Setlist, song_key) -> list[tuple[Entry, str]]:
+    """Entries kept as a key reached ("Bb", before 0.106) rewritten as the semitones they are now from their song's
+    {key} (`song_key(entry)`: "" if unknown, then the entry stays). Returns (entry, the key it had) of the changed."""
+    changed = []
+    for e in s.entries:
+        if e.brk or not e.key or re.fullmatch(r"[+-]\d+", e.key):
+            continue
+        own = song_key(e)
         try:
-            return transpose_key(song_key, semis)
+            parse_key(own)
+            parse_key(e.key)
         except ValueError:
-            pass
-    return f"{semis:+d}"
+            continue
+        old, e.key = e.key, key_for(semitones(own, e.key))
+        changed.append((e, old))
+    return changed
 
 
 # ---- sharing (SPEC §8.2d): the setlist with its songs for another Modern Sheet user, and its running order as a PDF

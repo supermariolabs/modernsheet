@@ -12,6 +12,38 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.117.2 — December 15, 2026 {#v0.117.2}
+
+[GitHub release]({{repo}}/releases/tag/v0.117.2) · apps for macOS, Windows, Linux and Android
+
+- **Notes over an external PDF**: the **Notes** button over the sheet opens a palette to mark up the PDF's pages.
+  Every mark becomes a line of the song, and can be undone and redone.
+  - **Scroll** (the hand, chosen when it opens): the page scrolls. With the other tools the page stays still, so the
+    stylus or your finger does not move it.
+  - **Highlighter** (`{highlight}`): colours and tip 1 to 4; going over the same words again adds up the ink.
+  - **Text** (`{pen}`): the **pen** writes the note right on the page, in handwriting, in blue, black, red or pencil
+    grey, its size in points; **Move** drags a note, a double click opens it again.
+  - **By hand** (`{ink}`): write and draw with a stylus, a finger or the mouse, in three line widths.
+  - **Erase**: the **eraser** takes away strokes, lines and notes; the **whiteout** (`{whiteout}`) is a white marker
+    that also covers the sheet under it.
+  - Colours in a drop-down, sizes with − and +.
+- **The song inside the PDF**: a song's PDF carries its `.chs`, attached. Importing it, Modern Sheet opens it again as
+  a song to edit, tagged `pdf`; as an external file the song gets its title, artist, key and tags, with the rest of
+  the source commented out. Not for songs with external files or MusicXML, nor for setlists and books.
+- **Import**: one window for files and links, with the **External file** box that copies the file as it is instead of
+  converting it.
+- **External file**: the `{draft}` directive is now `{ext}` (the old one still reads); in the library a label says the
+  file's kind (PDF, ChordPro, ChordSheet, TXT); the *Draft* ribbon only on the sections written afterwards; in
+  *Appearance* the options that do nothing are greyed out.
+- **Setlists**: *Share › Full PDF*, the running order and all the songs in the night's keys; transposition in
+  semitones; *Open* takes the song to the night's key.
+- **Search**: each result shows its folder, which a click opens.
+- **Desktop**: the window reopens with last time's size and position.
+- **Editor**: completion writes only the opening or closing tag; the visual editors' palette is centred under the
+  sheet.
+- **Fixes**: clearing a search with no results left the library empty; the cards' lines always in the same place; in
+  full screen the buttons are easier to see.
+
 ## 0.104.4 — December 13, 2026 {#v0.104.4}
 
 [GitHub release]({{repo}}/releases/tag/v0.104.4) · apps for macOS, Windows, Linux and Android

@@ -6,8 +6,9 @@ import io
 from .display import DisplayList
 
 
-def write_pdf(dl: DisplayList, target) -> None:
-    """target: file path or binary file-like object."""
+def write_pdf(dl: DisplayList, target, source: tuple[str, str] | None = None) -> None:
+    """target: file path or binary file-like object. source: (the song's .chs text, its file name), attached to the
+    PDF when the song stands by itself (pdf_source, SPEC §7): only for the PDF of a single song."""
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
     from reportlab.pdfgen import canvas
@@ -23,12 +24,43 @@ def write_pdf(dl: DisplayList, target) -> None:
             c.showPage()
         for op in page:
             _replay(c, op)
+    if source is not None:
+        from . import pdf_source
+        if pdf_source.standalone(source[0]):
+            pdf_source.attach(c, *source)
     c.save()
 
 
-def pdf_bytes(dl: DisplayList) -> bytes:
+def pdf_bytes(dl: DisplayList, source: tuple[str, str] | None = None) -> bytes:
     buf = io.BytesIO()
-    write_pdf(dl, buf)
+    write_pdf(dl, buf, source)
+    return buf.getvalue()
+
+
+def pdf_bytes_joined(dls: list[DisplayList], title: str = "") -> bytes:
+    """Several drawings one after the other in one PDF, each page at its own drawing's size (a setlist's running order
+    and then its songs, SPEC §8.2d)."""
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.pdfgen import canvas
+
+    for dl in dls:
+        for name, path in dl.fonts.items():
+            if name not in pdfmetrics.getRegisteredFontNames():
+                pdfmetrics.registerFont(TTFont(name, path))
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=dls[0].page_size if dls else (595.28, 841.89))
+    c.setTitle(title)
+    first = True
+    for dl in dls:
+        for page in dl.pages:
+            if not first:
+                c.showPage()
+            first = False
+            c.setPageSize(dl.page_size)
+            for op in page:
+                _replay(c, op)
+    c.save()
     return buf.getvalue()
 
 
@@ -71,6 +103,24 @@ def _replay(c, op):
             else:
                 p.close()
         c.drawPath(p, stroke=int(stroke is not None), fill=int(fill is not None))
+    elif kind == "mark":                       # a highlighter stroke: see-through, multiplied with the page
+        _, segs, rgb, alpha = op
+        c.saveState()
+        c.setFillColorRGB(*rgb)
+        c.setFillAlpha(alpha)
+        c.setBlendMode("Multiply")
+        p = c.beginPath()
+        for s in segs:
+            if s[0] == "M":
+                p.moveTo(s[1], s[2])
+            elif s[0] == "L":
+                p.lineTo(s[1], s[2])
+            elif s[0] == "C":
+                p.curveTo(*s[1:])
+            else:
+                p.close()
+        c.drawPath(p, stroke=0, fill=1)
+        c.restoreState()
     elif kind == "image":                      # a draft's PDF page, as a picture (pdf_pages, SPEC §2.2c)
         import io
         from reportlab.lib.utils import ImageReader

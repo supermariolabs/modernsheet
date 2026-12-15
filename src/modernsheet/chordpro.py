@@ -68,6 +68,24 @@ def directive(line: str) -> tuple[str, str] | None:
     return ("x_" + name if m.group(2) else SHORT.get(name, name)), m.group(3)     # {title-guitar}: not for everybody
 
 
+INLINE = re.compile(r"\[[A-G][^\]\s]{0,12}\]\s*[^\s\[]")         # a chord inside the words: [Am]word
+
+
+def looks_like(text: str) -> bool:
+    """Whether a text file is ChordPro (an external file's kind, SPEC §2.2c): a section of ChordPro's ({soc},
+    {start_of_verse}, {chorus}…), or chords written inside the words ([Am]word) on two lines at least. A {title: …}
+    alone is not enough: other texts have it too."""
+    inline = 0
+    for line in text.splitlines():
+        d = directive(line)
+        if d and (d[0].startswith(("start_of_", "end_of_")) or d[0] == "chorus"):
+            return True
+        inline += bool(INLINE.search(line))
+        if inline >= 2:
+            return True
+    return False
+
+
 def value_of(text: str) -> str:
     """A value safe inside a .chs directive."""
     return text.replace("\\", "\\\\").replace("{", "\\{").replace("}", "\\}")

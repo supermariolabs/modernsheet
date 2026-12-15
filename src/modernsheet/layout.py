@@ -584,15 +584,18 @@ class Layout:
         self.c.line(L, line_y, R, line_y)
         self.y = line_y - (10 if th.compact_header else 14)
 
-    # -- a draft (SPEC §2.2c): the text of the file it is in, before the song ----------------------------------
+    # -- an external file (SPEC §2.2c): the text or pages of the file the song is in, before the .chs being written ----
     DRAFT_SIZE = 10.5                   # the draft's text, at most: smaller (down to DRAFT_MIN) so its lines fit
     DRAFT_MIN = 7.0
     DRAFT_INK = (0.957, 0.357, 0.412)   # the ribbon: the app's red (#F45B69, src/palette.py), as its report button
 
+    native_from = 0                     # the first page of sections written after an external file: these have the ribbon
+
     def start(self):
-        """The header; then, for a draft with a text file ({draft: $tmp=file.txt}), its text on pages of its own,
-        each with the ribbon, and the song's sections from the page after the last of them. A PDF file
-        ({draft: $tmp=file.pdf}) instead: its pages, each filling one of ours, without the header."""
+        """The header; then, for an external text file ({ext: file.txt}), its text on pages of its own, and the
+        song's sections from the page after the last of them, each page of these with the "draft" ribbon (the .chs
+        being written, from 0.107; the file's pages have none). A PDF file ({ext: file.pdf}) instead: its
+        pages, each filling one of ours, without the header."""
         if self.song.draft_pdf:
             self.draft_pdf_pages()
             return
@@ -603,7 +606,6 @@ class Layout:
         text = self.song.draft_text
         if text is None:
             return
-        self.ribbon()
         lines = text.expandtabs(8).replace("\r\n", "\n").replace("\r", "\n").rstrip("\n").split("\n")
         L, R = self.st.margin, self.page_w - self.st.margin
         per_char = self.text_width("M", "Mono", 1000) / 1000           # monospaced: one width for every character
@@ -620,20 +622,25 @@ class Layout:
                     self.c.showPage()
                     self.page += 1
                     self.y = self.page_h - self.st.margin
-                    self.ribbon()
                 self.y -= lead
                 if part:
                     self.text(L, self.y + lead * 0.25, part, "Mono", size, self.th.ink)
+        self.go_native()
+
+    def go_native(self):
+        """After an external file's pages: the sections, if any, from the next page, with the ribbon."""
         if self.song.sections:
             self.footer()
+            self.bare = False
             self.c.showPage()
             self.page += 1
             self.y = self.page_h - self.st.margin
+            self.native_from = self.page
 
     bare = False                        # drawing a draft's PDF pages: no footer
 
     def draft_pdf_pages(self):
-        """The pages of a draft's PDF (pdf_pages), each scaled to fit one of ours, on top, with the ribbon; where PDFs
+        """The pages of an external PDF (pdf_pages), each scaled to fit one of ours, on top; where PDFs
         cannot be drawn (or this one cannot be read), a page with the header saying so. Then the sections, from the
         page after."""
         from . import pdf_pages
@@ -650,7 +657,6 @@ class Layout:
             self.c.setFillColorRGB(*self.th.grey)
             self.c.setFont(self.th.text, 12)
             self.c.drawCentredString(W / 2, (self.y + self.st.margin) / 2, problem)
-            self.ribbon()
             sizes = [None]
         self.bare = not problem
         for i, size in enumerate(sizes):
@@ -662,21 +668,51 @@ class Layout:
                 k = min(W / size[0], H / size[1])
                 w, h = size[0] * k, size[1] * k
                 self.c.drawPdfPage((W - w) / 2, H - h, w, h, path, i)
-                self.ribbon()
+                self.draft_marks_on((W - w) / 2, H, w, i)
         self.y = self.st.margin                             # the page is full
-        if self.song.sections:
-            self.footer()
-            self.bare = False
-            self.c.showPage()
-            self.page += 1
-            self.y = self.page_h - self.st.margin
+        self.go_native()
+
+    def draft_marks_on(self, left, top, width, index):
+        """The white marker's strokes, the highlighter strokes, the lines written by hand and the pen's notes of the PDF's page `index` (SPEC §2.2d) over it: their points
+        are thousandths of the page's width from its top left corner."""
+        from . import marks
+        u = width / 1000
+        self.c.setLineCap(1)
+        for m in self.song.draft_marks:                  # the white marker: over the page, under everything written
+            if m.page == index + 1 and m.points and isinstance(m, marks.Whiteout):
+                self.c.setStrokeColorRGB(1, 1, 1)
+                self.c.setLineWidth(m.size * u)
+                for x1, y1, x2, y2 in marks.ink_lines([(left + x * u, top - y * u) for x, y in m.points], m.size * u):
+                    self.c.line(x1, y1, x2, y2)
+        self.c.setLineCap(0)
+        for m in self.song.draft_marks:
+            if m.page == index + 1 and m.points and not isinstance(m, (marks.Ink, marks.Whiteout)):
+                pts = [(left + x * u, top - y * u) for x, y in m.points]
+                for segs in marks.strokes(pts, m.size * u, zlib.crc32(marks.directive(m).encode())):
+                    self.c.drawMark(segs, m.rgb, marks.ALPHA)
+        for m in self.song.draft_marks:                  # written by hand: over the highlighter's ink
+            if m.page == index + 1 and m.points and isinstance(m, marks.Ink):
+                width = m.size * u
+                self.c.setStrokeColorRGB(*m.rgb)
+                self.c.setLineWidth(width)
+                self.c.setLineCap(1)
+                for x1, y1, x2, y2 in marks.ink_lines([(left + x * u, top - y * u) for x, y in m.points], width):
+                    self.c.line(x1, y1, x2, y2)
+                self.c.setLineCap(0)
+        for n in self.song.draft_notes:                  # the pen's notes, over the ink, in the handwritten font
+            if n.page == index + 1:
+                size = n.size * u
+                base = top - n.y * u - 0.35 * size      # the point is the middle of the first line
+                for i, line in enumerate(n.text.split("\n")):
+                    if line:
+                        self._text(left + n.x * u, base - i * size * marks.PEN_LINE, line, marks.PEN_FONT, size, n.rgb, False)
 
     draft_fonts: dict = {}              # the faces a draft's chart draws with (draft_grid_pages)
     bar_options = True                  # bar widths apply here (not in the lyrics view, which hides them)
 
     def draft_grid_pages(self):
-        """A draft that is a chordsheet.com source: its chart in the grid style (a chord chart like the site's), each
-        page with the ribbon and the chart's own header and footer; then the sections, from the page after."""
+        """An external file that is a chordsheet.com source: its chart in the grid style (a chord chart like the site's),
+        each page with the chart's own header and footer; then the sections, from the page after."""
         # the options in force for the song that make sense on a chord chart (the app's Appearance panel greys the
         # others): sizes of chords and annotations, row spacing, bar widths, symbols and names, voicings, the font
         k = self.size_factors
@@ -696,17 +732,11 @@ class Layout:
                 self.c.showPage()
                 self.page += 1
             self.c.dl.pages[-1].extend(ops)
-            self.ribbon()
         self.y = self.st.margin                          # the page is full
-        if self.song.sections:
-            self.footer()
-            self.bare = False
-            self.c.showPage()
-            self.page += 1
-            self.y = self.page_h - self.st.margin
+        self.go_native()
 
     def ribbon(self):
-        """The "draft" ribbon across the page's top right corner."""
+        """The "draft" ribbon across the page's top right corner: the .chs written after an external file."""
         from .i18n import tr
         W, H = self.page_w, self.page_h
         a, b = 84.0, 54.0                                # where the band meets the edges, from the corner
@@ -727,7 +757,9 @@ class Layout:
         bottom = ops_bottom(self.c.dl.pages[-1])       # what the page holds, before the footer (DisplayList.bottoms)
         if bottom is not None:
             self.c.dl.bottoms[len(self.c.dl.pages) - 1] = bottom
-        if self.bare:                                  # a page of a draft's PDF: its own, nothing over it
+        if self.native_from and self.page >= self.native_from:
+            self.ribbon()                              # the .chs being written after an external file
+        if self.bare:                                  # a page of an external PDF: its own, nothing over it
             return
         txt = f"{self.song.meta.get('title', '')} - p. {self.page}"
         self.text((self.page_w - self.text_width(txt, self.th.text, 8.5)) / 2, self.st.margin - 20,
@@ -2053,7 +2085,8 @@ class Layout:
 
     def used_fonts(self) -> dict:
         """The faces the pages draw with, by name → file (for the PDF)."""
-        names = fonts.fonts_for_theme(self.theme_name, self.font) | ({"Mono"} if self.song.draft_text is not None else set())
+        names = fonts.fonts_for_theme(self.theme_name, self.font) | ({"Mono"} if self.song.draft_text is not None else set()) \
+            | ({"HandScript"} if self.song.draft_notes else set())
         return {**self.draft_fonts, **{n: p for n, p in self.metrics.paths().items() if n in names}}
 
     def custom_section_colors(self) -> dict:

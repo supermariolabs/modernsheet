@@ -29,7 +29,7 @@ from .theory import KEY_RE, PITCH
 
 EXT = ".chs"
 LINE_RE = re.compile(r"^line (\d+):")
-INDEX_VERSION = 6                   # bump when the index layout or what is read from the songs changes
+INDEX_VERSION = 7                   # bump when the index layout or what is read from the songs changes
 SORT_KEYS = ("title", "artist", "key", "tempo", "modified", "created")
 
 
@@ -48,7 +48,7 @@ class SongFile:
     created: str = ""               # {created: YYYY-MM-DD HH:MM}, written by the app
     modified: str = ""              # {modified: …}, written by the app at every save
     view: str = ""                  # "lyrics" for a song of words and chords ({view: lyrics})
-    draft: bool = False             # {draft}: a draft, still to be written (SPEC §2.2c)
+    ext: str = ""                   # {ext: file} (or {draft}): the kind of its external file, EXT_KINDS (SPEC §2.2c)
 
     @property
     def modified_at(self) -> datetime | None:
@@ -132,8 +132,9 @@ def read_info(path: Path) -> SongFile:
             continue
         if name == "tags":
             add_tags(info.tags, unescape(value))
-        elif name == "draft":
-            info.draft = True
+        elif name in EXT_DIRECTIVES:
+            file = draft_file(value)
+            info.ext = ext_kind(Path(file) if Path(file).is_absolute() else path.parent / file) if file else ""
         elif name == "view":
             info.view = value.strip().lower() if value.strip().lower() == "lyrics" else ""
         elif name == "composer" and not composer:
@@ -736,7 +737,7 @@ def import_song(dest: Path, name: str, text: str, src_dir: Path | None = None) -
 
 
 def rewrite_musicxml_refs(text: str, mapping: dict[str, str]) -> str:
-    """The source with its {musicxml: …} references (bar ranges kept) and its {draft: $tmp=…} file renamed as in
+    """The source with its {musicxml: …} references (bar ranges kept) and its {ext: …} file renamed as in
     `mapping`."""
     if not mapping:
         return text
@@ -746,10 +747,11 @@ def rewrite_musicxml_refs(text: str, mapping: dict[str, str]) -> str:
         if not m:
             continue
         d_name, value = split_directive(m.group(1))
-        if d_name == "draft" and draft_file(value) in mapping and mapping[draft_file(value)] != draft_file(value):
+        if d_name in EXT_DIRECTIVES and draft_file(value) in mapping and mapping[draft_file(value)] != draft_file(value):
             indent = line[:len(line) - len(line.lstrip())]
             new = mapping[draft_file(value)]
-            lines[i] = f'{indent}{{draft: $tmp={chr(34) + new + chr(34) if " " in new else new}}}'
+            lines[i] = f"{indent}{{ext: {new}}}" if d_name == "ext" else \
+                f'{indent}{{draft: $tmp={chr(34) + new + chr(34) if " " in new else new}}}'      # an old one as it was
             continue
         file, bar, opts = value.partition("|")
         if d_name == "musicxml" and file.strip() in mapping and mapping[file.strip()] != file.strip():
@@ -990,42 +992,79 @@ def draft_suffix(name: str) -> str:
 
 
 def draft_name(name: str) -> str:
-    """The name a draft's file is copied under: "Song.txt" → "Song.draft.txt", "Song.pdf" → "Song.draft.pdf"."""
-    return name if draft_suffix(name) else Path(name).stem + ".draft" + Path(name).suffix.lower()
+    """The name an external file is copied under: "Song.txt" → "Song.draft.txt", "Song.pdf" → "Song.draft.pdf"; a
+    ChordPro file is a text: "Song.cho" → "Song.draft.txt"."""
+    suffix = Path(name).suffix.lower()
+    return name if draft_suffix(name) else Path(name).stem + ".draft" + (".pdf" if suffix == ".pdf" else ".txt")
 
 
 def draft_ref(name: str) -> str:
-    """The {draft} line citing a file."""
-    return f'{{draft: $tmp={chr(34) + name + chr(34) if " " in name else name}}}'
+    """The {ext} line citing an external file (from 0.107; {draft} before)."""
+    return f"{{ext: {name}}}"
+
+
+EXT_DIRECTIVES = ("ext", "draft")      # {ext: file} from 0.107; {draft: …} as before, read the same (SPEC §2.2c)
+EXT_KINDS = {"pdf": "PDF", "chordpro": "ChordPro", "chordsheet": "ChordSheet", "txt": "TXT"}   # kind → its badge
+
+
+def ext_kind(path: Path) -> str:
+    """The kind of an external file (a key of EXT_KINDS), for the badge of its song in the library: by its name for a
+    PDF, else by what its text is (a missing text file is "txt")."""
+    if path.suffix.lower() == ".pdf":
+        return "pdf"
+    try:
+        text = path.read_bytes()[:200_000].decode("utf-8", errors="replace")
+    except OSError:
+        return "txt"
+    return text_kind(text)
+
+
+def text_kind(text: str) -> str:
+    """"chordsheet" (a chordsheet.com source), "chordpro" (ChordPro) or "txt" (anything else)."""
+    from . import chordpro, chordsheet_com
+    if text.strip() and chordsheet_com.is_source(text):     # first: a source may carry ChordPro's {title: …} too
+        return "chordsheet"
+    return "chordpro" if chordpro.looks_like(text) else "txt"
 
 
 def draft_import_kind(text: str | None) -> str | None:
-    """How a draft's text can become a song of its own (SPEC §2.2c): "chordsheet" (a chordsheet.com source,
-    chordsheet_com.import_text), "chords" (chords written over the words, chords_over → ChordPro), else None."""
-    from . import chords_over, chordsheet_com
+    """How an external file's text can become a song of its own (SPEC §2.2c): "chordsheet" (a chordsheet.com source,
+    chordsheet_com.import_text), "chordpro" (ChordPro, chordpro.convert), "chords" (chords written over the words,
+    chords_over → ChordPro), else None."""
+    from . import chords_over
     if not text or not text.strip():
         return None
-    if chordsheet_com.is_source(text):
-        return "chordsheet"
+    kind = text_kind(text)
+    if kind != "txt":
+        return kind
     return "chords" if chords_over.looks_like(text) else None
 
 
 def new_draft(folder: Path, name: str, data: bytes, src: Path | None = None, now: datetime | None = None) -> Path:
     """Import › Draft (SPEC §2.2c): a new song in `folder` that is only a draft, its file copied next to it
     (place_file); the title from the heading on top of the text, else the file's name. A chordsheet.com source: its
-    properties written as comments ("# Title: …", "# Key: …") make the header. Never overwrites."""
-    from . import chords_over, chordsheet_com
-    text = data.decode("utf-8", errors="replace") if Path(name).suffix.lower() == ".txt" else ""
+    properties written as comments ("# Title: …", "# Key: …") make the header; a Modern Sheet PDF, its song's (the .chs
+    attached, pdf_source.header). Never overwrites."""
+    from . import chords_over, chordsheet_com, pdf_source
+    text = data.decode("utf-8", errors="replace") if Path(name).suffix.lower() != ".pdf" else ""
     stem = Path(name).stem.replace("_", " ").strip()
     if stem.lower().endswith(".draft"):
         stem = stem[:-6].strip()
+    rest_of_song: list[str] = []   # a Modern Sheet PDF: the rest of its song, commented out
     header = []                    # a chordsheet.com source: its properties (title, artist, key…) are the song's header
     if text and chordsheet_com.is_source(text):
         chs = chordsheet_com.convert(text).chs
         header = [ln for ln in chs.split("\n") if re.match(r"\{(subtitle|artist|key|tempo|time|tags): ", ln)]
         own = re.search(r"^\{title: (.*)\}$", chs, re.M)
         header.insert(0, own.group(0) if own else "")
-    m = re.match(r"\{title: (.*)\}$", header[0]) if header else None
+    elif Path(name).suffix.lower() == ".pdf" and (chs := pdf_source.attached(data)) is not None:
+        header = pdf_source.header(chs)        # a Modern Sheet PDF: the header of the song in it, the rest commented
+        rest_of_song = pdf_source.commented_rest(chs)
+        if rest_of_song:
+            rest_of_song = ["", f"# {tr('draft.pdf_rest')}", *rest_of_song]
+        if not header or not re.match(r"\{\s*title\s*:", header[0]):
+            header.insert(0, "")
+    m = re.match(r"\{\s*title\s*:\s*(.*?)\s*\}$", header[0]) if header else None
     title = m.group(1) if m else (chords_over.heading_title(text) if text and chords_over.looks_like(text) else "") \
         or stem[:1].upper() + stem[1:]
     title = re.sub(r"[{}]", "", title).strip() or tr("new_song")
@@ -1033,8 +1072,9 @@ def new_draft(folder: Path, name: str, data: bytes, src: Path | None = None, now
     when = format_stamp(now or datetime.now())
     path = new_song_path(folder, title)
     rest = "".join(f"{ln}\n" for ln in header[1:])
+    tail = "".join(f"{ln}\n" for ln in rest_of_song)
     path.write_text(f"{{format: v{CURRENT}}}\n{{title: {title}}}\n{rest}{draft_ref(file)}\n"
-                    f"{{created: {when}}}\n{{modified: {when}}}\n", encoding="utf-8")
+                    f"{{created: {when}}}\n{{modified: {when}}}\n{tail}", encoding="utf-8")
     return path
 
 
@@ -1059,22 +1099,22 @@ def line_offset(text: str, line: int) -> int:
 
 def cited_files(text: str) -> list[str]:
     """Every file a .chs source cites, which goes with it (copied, moved, deleted, zipped): its MusicXML files and its
-    draft's file ({draft: $tmp=file}, SPEC §2.2c)."""
+    external file ({ext: file}, SPEC §2.2c)."""
     out = musicxml_refs(text)
     for line in text.splitlines():
         m = DIRECTIVE_LINE_RE.match(line.strip())
         if not m:
             continue
         name, value = split_directive(m.group(1))
-        file = draft_file(value) if name == "draft" else ""
+        file = draft_file(value) if name in EXT_DIRECTIVES else ""
         if file and file not in out:
             out.append(file)
     return out
 
 
 def draft_file(value: str) -> str:
-    """The file of a {draft: $tmp=file} directive's value ("" if none)."""
-    m = re.fullmatch(r'\s*\$tmp\s*=\s*(?:"([^"]+)"|(.+?))\s*', value)
+    """The file of an {ext: file} directive's value (also "$tmp=file", "\"name\"", as {draft} had it; "" if none)."""
+    m = re.fullmatch(r'\s*(?:\$tmp\s*=\s*)?(?:"([^"]+)"|(.+?))\s*', value)
     return (m.group(1) or m.group(2)).strip() if m else ""
 
 

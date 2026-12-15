@@ -151,13 +151,16 @@ class Song:
     midi: list = field(default_factory=list)        # {start_of_midi} … : midi.Step list, sent when the song opens
     key_written: bool = False  # the song's key comes from a {key} before the music (meta["key"] is C otherwise)
     links: list[Link] = field(default_factory=list)   # {link: …} lines, in order
-    # {draft} / {draft: $tmp=file.txt} (SPEC §2.2c): a song still to be written, and the file it is in meanwhile
+    # {ext: file.txt} (or {draft: …}, SPEC §2.2c): the external file the song is in until it is written in .chs
     draft: bool = False
     draft_file: str = ""       # as written, relative to the song's folder
     draft_text: str | None = None   # the file's text, when it could be read (.txt)
     draft_pdf: str = ""        # the file's full path, a .pdf that is there (its pages drawn by pdf_pages)
     draft_source: str | None = None  # the draft's text as written (not transposed): for importing it as a song
     draft_song: "Song | None" = None   # a .txt that is a chordsheet.com source: converted, drawn as a grid of chords
+    # {highlight: …} lines (SPEC §2.2d): highlighter strokes over the external PDF's pages, marks.Mark, in order
+    draft_marks: list = field(default_factory=list)
+    draft_notes: list = field(default_factory=list)   # {pen: …} lines: notes written with a pen there, marks.PenNote
 
     @property
     def bars(self) -> list[Bar]:

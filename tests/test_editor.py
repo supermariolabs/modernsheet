@@ -65,8 +65,7 @@ def test_completion_apply():
     assert syntax.apply("x {ti", 5, by["title"]) == ("x {title: }", 10, 10)
     assert syntax.apply("{", 1, by["time"]) == ("{time: 4/4}", 7, 10)          # placeholder selected
     text, a, b = syntax.apply("{st", 3, by["start_of_verse"])
-    assert text.startswith("{start_of_verse: Strofa}\n# ▼") and text.endswith("{end_of_verse}\n")
-    assert text[a:b] == "Strofa"
+    assert text == "{start_of_verse: Strofa}" and text[a:b] == "Strofa"          # only the tag, never a block
     assert syntax.apply("{ti: X}", 3, by["title"]) == ("{title: X}", 6, 6)     # only the name is completed
     text = "{start_of_verse}\n{"
     end = syntax.suggestions(text, len(text))[0]
@@ -1011,6 +1010,28 @@ def test_appearance_on_a_grid_of_chords():
     assert "font" not in chart.trial                                 # the grid's own font: no change
 
 
+
+def test_appearance_on_a_song_that_is_only_an_external_file(tmp_path):
+    """A song that is only an external file ({ext}, no sections; SPEC §2.2c, §8.2): every option that does nothing on it
+    greyed and not active; a text keeps style, font and orientation (its header and page), a PDF only orientation.
+    With sections written after it, all as usual."""
+    import look_panel
+    import main
+    (tmp_path / "a.txt").write_text("C  G\nla la\n")
+    (tmp_path / "b.pdf").write_bytes(b"%PDF-1.4")
+    head = "{format: v2}\n{title: X}\n"
+
+    def look(src):
+        return main.App.build(head + src, 0, {}, tmp_path)[3][1]
+    assert look("{ext: a.txt}\n")[look_panel.EXT_ONLY] == "text"
+    assert look("{draft: $tmp=b.pdf}\n")[look_panel.EXT_ONLY] == "pdf"
+    assert look_panel.EXT_ONLY not in look("{ext: a.txt}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n")
+    for kind, on in (("text", {"theme", "font", "orientation"}), ("pdf", {"orientation"})):
+        p = _panel({look_panel.EXT_ONLY: kind})
+        assert {k for k, row in p.look_rows.items() if not row.disabled} == on, kind
+        assert all(row.opacity == look_panel.OFF_OPACITY for k, row in p.look_rows.items() if k not in on)
+    assert set(_panel().look_rows) == set(look_panel.LOOK_KEYS)
+
 def DEFAULT_SHOW(p):
     p.set_look("chords", "show")
     return "chords" not in p.trial                                             # showing them is what a song does
@@ -1137,36 +1158,19 @@ def test_appearance_fonts_follow_the_style():
     assert q.header_values() == {"font": ""}                                   # the style's own: no directive
 
 
-def test_completion_writes_the_blocks_of_the_insert_menu():
-    """{start_of_…} from the popup = the Insert menu's block with its defaults: example content between the two
-    comments, in the song's key, in the same place; the label of a section selected, else the first line."""
-    from modernsheet import blocks
-    from modernsheet.i18n import tr
+def test_completion_writes_only_the_tag():
+    """A {start_of_…} from the popup writes its opening tag alone, an {end_of_…} its closing tag alone, where they are
+    typed: never a whole block (SPEC §8.2, from 0.106.2)."""
     by = {c.name: c for c in syntax.directives()}
-
-    def done(text, name):
-        frag = text[text.rfind("{"):]
-        return syntax.apply(text, len(text), by[name]) if "\n" not in frag else None
     head = "{title: X}\n{key: G}\n\n"
-    for kind in syntax.SECTIONS:
-        new, a, b = done(head + "{st", f"start_of_{kind}")
-        values = {**blocks.SECTION_BLOCK.defaults(blocks.context(head, len(head))), "kind": kind}
-        assert blocks.SECTION_BLOCK.build(values, blocks.context(head, len(head))) in new
-        assert new[a:b] == tr(f"section.{kind}") and "| [G] | [Em]" in new          # chords in the key
-        assert not parse(new).warnings
-    new, a, b = done(head + "{start_of_n", "start_of_notes")                       # outside a section: in a verse
-    assert "{start_of_verse: " in new and "{start_of_notes}" in new and new[a:b].startswith("| [G]")
-    assert not parse(new).warnings
-    new, a, b = done(head + "{start_of_m", "start_of_midi")
-    assert new[a:b] == "channel 1" and "{end_of_midi}" in new and not parse(new).warnings
-    # inside a section: the new section after its end, nothing left where it was typed
+    for name in ("start_of_chorus", "start_of_notes", "start_of_midi"):
+        text = head + "{start_of_"
+        new, a, b = syntax.apply(text, len(text), by[name])
+        assert new.count("\n") == text.count("\n") and "end_of" not in new, name
+    assert syntax.apply(head + "{start_of_n", len(head) + 10, by["start_of_notes"])[0] == head + "{start_of_notes}"
     src = head + "{start_of_verse: A}\n| [C] |\n{sta\n| [D] |\n{end_of_verse}\n"
     new, a, b = syntax.apply(src, src.index("{sta\n") + 4, by["start_of_chorus"])
-    assert "{sta\n" not in new and new.index("{start_of_chorus") > new.index("{end_of_verse}")
-    assert new[a:b] == tr("section.chorus") and not parse(new).warnings
-    # a fragment after other text on its line: no spaces left behind
-    new, _, _ = done(head + "{start_of_verse: A}\n| [C] | {start_of_n", "start_of_notes")
-    assert "| [C] |\n" in new
+    assert new == src.replace("{sta\n", "{start_of_chorus: Ritornello}\n") and new[a:b] == "Ritornello"
 
 
 def test_visual_editor_switches_between_chords_and_notes():
@@ -2166,3 +2170,195 @@ def test_the_highlight_marks_are_grey_in_the_editor():
     from modernsheet import syntax
     toks = syntax.tokens("| [C]==canta | [G]piano== |\n")
     assert ("brace", "==") in toks and "".join(s for _, s in toks) == "| [C]==canta | [G]piano== |\n"
+
+
+def test_the_completion_popup_follows_the_caret():
+    """The caret moved while the list is open (a click, ← →, SPEC §8.2): in a directive's name the list is worked out
+    again there, so a choice writes where the caret is; elsewhere it closes; while a text change is still to come,
+    nothing (on_edit sees to it)."""
+    import asyncio
+    import types
+    import flet as ft
+    import main
+    app = object.__new__(main.App)
+    text = "{title: X}\n{ti\n| [C] |\n{ke"
+    app.editor = types.SimpleNamespace(value=text)
+    app.docs, app.doc_index = [types.SimpleNamespace(kind="other", text=text)], 0
+    app.ac_popup = types.SimpleNamespace(visible=True)
+    app.ac_caret, app._nav_until = text.index("{ti") + 3, 0.0
+    app.page = types.SimpleNamespace(update=lambda: None)
+    app.paint_numbers = lambda row: False
+    shown = []
+    app.show_completions = lambda caret: shown.append(caret)
+    app.hide_completions = lambda: shown.append("hidden")
+
+    def move(caret):
+        e = types.SimpleNamespace(selection=ft.TextSelection(base_offset=caret, extent_offset=caret), cause="tap")
+        asyncio.run(app.on_caret(e))
+    move(len(text))                                   # into another directive's name: the list moves there
+    assert shown == [len(text)]
+    move(text.index("[C]") + 1)                       # out of any name: closed
+    assert shown[-1] == "hidden"
+    app.editor.value = text + "y"                     # the text changed and on_edit has not heard yet: left to it
+    shown.clear()
+    move(len(text) + 1)
+    assert shown == []
+
+
+def test_a_pen_note_written_on_the_pdf_is_kept(monkeypatch):
+    """The note written on the page (SPEC §2.2d): a new one added, a corrected one rewritten (also when only its ink
+    or size changed), an emptied one taken away; nothing when nothing changed."""
+    import asyncio
+    import types
+    import flet as ft
+    import main
+    from modernsheet import edits, marks
+    app = object.__new__(main.App)
+    text = '{title: T}\n{ext: a.pdf}\n{pen: 1 blue 24 10,20 "uno"}\n'
+    app.docs = [types.SimpleNamespace(text=text, history=edits.History())]
+    app.show_doc = app.update_chrome = lambda: None
+
+    async def nothing():
+        return None
+    app.render = nothing
+    layer = types.SimpleNamespace(controls=[], update=lambda: None)
+
+    def finish(value, line, note, was=None):
+        field = ft.TextField(value=value)
+        layer.controls.append(field)
+        app.pen_edit = {"field": field, "layer": layer, "line": line, "note": note, "text": "uno",
+                        "was": was or (note.color, note.size)}
+        asyncio.run(app.finish_note())
+        assert field not in layer.controls and app.pen_edit is None
+        return app.docs[0].text.splitlines()
+    old = marks.PenNote(1, "blue", 24, 10, 20, "uno")
+    assert finish("uno", 2, old)[2] == '{pen: 1 blue 24 10,20 "uno"}'                     # untouched
+    red = marks.PenNote(1, "red", 32, 10, 20, "uno")
+    assert finish("uno", 2, red, ("blue", 24))[2] == '{pen: 1 red 32 10,20 "uno"}'        # ink and size changed
+    assert finish("uno due", 2, red)[2] == '{pen: 1 red 32 10,20 "uno due"}'
+    assert finish("nuova", None, marks.PenNote(1, "black", 18, 50, 60, ""))[3] == '{pen: 1 black 18 50,60 "nuova"}'
+    assert len(finish("  ", 2, red)) == 3                                                   # emptied: taken away
+
+
+def test_the_pen_starts_blue_and_small_and_a_corrected_note_leaves_it_so():
+    """SPEC §2.2d: the pen's default is blue, small; correcting a note shows its ink and size, then the pen's are back."""
+    import asyncio
+    import types
+    import flet as ft
+    import main
+    from modernsheet import edits, marks, settings
+    st = settings.Settings()
+    assert (st.pen_color, st.pen_pt) == ("blue", 11) and (st.ink_color, st.ink_size) == ("blue", "s")
+    assert marks.pen_size_of(11) == 18 and marks.pen_pt(32) == 19 and marks.pen_size_of(marks.pen_pt(24)) == 24
+    assert settings.Settings.from_json('{"pen_pt": 99, "pen_size": "l"}').pen_pt == 30
+    app = object.__new__(main.App)
+    app.settings = st
+    text = '{title: T}\n{ext: a.pdf}\n{pen: 1 red 32 10,20 "uno"}\n'
+    app.docs = [types.SimpleNamespace(text=text, history=edits.History())]
+    app.show_doc = app.update_chrome = app.show_marker_choice = lambda: None
+    app.mark_box = types.SimpleNamespace(update=lambda: None)
+    app.pen_edit = None
+
+    async def nothing():
+        return None
+    app.render = nothing
+    layer = types.SimpleNamespace(controls=[], update=lambda: None)
+    app.edit_note(layer, 0, (0, 0, 1000, 1400, 0), 2, marks.PenNote(1, "red", 32, 10, 20, "uno"))
+    assert (st.pen_color, st.pen_pt) == ("red", 19)
+    asyncio.run(app.finish_note())
+    assert (st.pen_color, st.pen_pt) == ("blue", 11)
+
+
+def test_each_tool_size_moves_with_minus_and_plus():
+    """SPEC §2.2d: the highlighter 1–4, writing by hand and the eraser 1–3, the pen's writing in points; − and + stop
+    at the ends and choose the tool."""
+    import types
+    import main
+    from modernsheet import settings
+    app = object.__new__(main.App)
+    app.settings = st = settings.Settings()
+    picked = []
+    app.pick_marker = lambda size=None: (picked.append("highlight"), setattr(st, "marker_size", size))
+    app.pick_ink = lambda size=None: (picked.append("ink"), setattr(st, "ink_size", size))
+    app.pick_eraser = lambda size=None: (picked.append("erase"), setattr(st, "eraser_size", size))
+    app.pick_pen = lambda size=None: (picked.append("text"), setattr(st, "pen_pt", size))
+    for _ in range(5):
+        app.step_size("marker", 1)
+    assert st.marker_size == "xl" and picked[-1] == "highlight"
+    app.step_size("ink", -1)
+    assert st.ink_size == "s"
+    app.step_size("eraser", 1)
+    assert st.eraser_size == "l"
+    app.step_size("pen", 1)
+    app.step_size("pen", 1)
+    assert st.pen_pt == 13 and picked[-1] == "text"
+    st.pen_pt = 8
+    app.step_size("pen", -1)
+    assert st.pen_pt == 8
+
+
+def test_inks_are_a_drop_down_with_the_pencil_grey():
+    """SPEC §2.2d: each tool's inks in a drop-down showing the one in use; the pen and writing by hand have grey."""
+    import marker_tool
+    from modernsheet import marks
+    picked = []
+    menu = marker_tool.color_menu(marks.PEN_COLORS, "mk.pen", picked.append)
+    assert len(menu.items) == 4
+    menu.items[3].on_click(None)
+    assert picked == ["grey"]
+    marker_tool.show_color(menu, marks.PEN_COLORS, "grey")
+    assert menu.content.content.controls[0].bgcolor == marker_tool.hex_rgb(marks.PEN_COLORS["grey"])
+
+
+def test_the_eraser_is_a_drop_down_of_eraser_and_whiteout():
+    """SPEC §2.2d: the Gomma's drop-down, the eraser (notes only) by default, then the whiteout (the PDF too)."""
+    import marker_tool
+    from modernsheet import settings
+    assert settings.Settings().eraser_kind == "eraser"
+    assert settings.Settings.from_json('{"eraser_kind": "whiteout"}').eraser_kind == "whiteout"
+    assert settings.Settings.from_json('{"eraser_kind": "pen"}').eraser_kind == "eraser"
+    picked = []
+    menu = marker_tool.kind_menu(picked.append)
+    for item in menu.items:
+        item.on_click(None)
+    assert picked == ["eraser", "whiteout"]
+
+
+def test_notes_open_with_the_hand_and_the_page_scrolls():
+    """SPEC §2.2d: Notes opens with the hand (no tool: nothing over the page, it scrolls), whatever tool was last used."""
+    import types
+    import main
+    from modernsheet import settings
+    app = object.__new__(main.App)
+    app.settings = settings.Settings()
+    app.pen_edit, app.ink_pending, app.marking, app.mark_mode = None, [], False, "ink"
+    app.mark_box = types.SimpleNamespace(visible=False)
+    app.mark_chevron = types.SimpleNamespace(src="")
+    app.show_marker_choice = app.draw = lambda: None
+    app.toggle_marker()
+    assert app.marking and app.mark_box.visible and app.mark_mode == "scroll"
+    app.mark_layers = {}
+    dl = types.SimpleNamespace(page_size=(600, 800), pages=[[("image", 0, 0, 600, 800, ("a.pdf", 0))]])
+    assert app.marker_layer(dl, 0, 1.0) == []
+
+
+def test_lines_written_by_hand_go_into_the_song_together():
+    """SPEC §2.2d: the lines written by hand wait while the hand writes, then are {ink} lines of the song, one undo
+    step for them all."""
+    import asyncio
+    import types
+    import main
+    from modernsheet import edits, marks
+    app = object.__new__(main.App)
+    text = "{title: T}\n{ext: a.pdf}\n"
+    app.docs = [types.SimpleNamespace(text=text, history=edits.History())]
+    app.show_doc = app.update_chrome = lambda: None
+
+    async def nothing():
+        return None
+    app.render = nothing
+    app.ink_pending = [(marks.Ink(1, "red", 3, [(1, 2), (3, 4)]), None), (marks.Ink(1, "red", 3, [(5, 6)]), None)]
+    asyncio.run(app.commit_ink())
+    assert app.docs[0].text.splitlines()[2:4] == ["{ink: 1 red 3 1,2 3,4}", "{ink: 1 red 3 5,6}"]
+    assert app.ink_pending == []
+    assert app.docs[0].history.undo()[0] == text                    # one step for both

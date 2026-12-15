@@ -6,10 +6,10 @@ import urllib.parse as _up
 
 import pytest
 
-from modernsheet import layout
+from modernsheet import layout, parse
 from modernsheet.pdf import pdf_bytes
 
-from helpers import csm_song
+from helpers import EX, csm_song
 
 
 # ---- import from Chord Sheet Maker (chordsheet.com)
@@ -457,14 +457,15 @@ def test_ireal_import_into_the_library(tmp_path):
     assert ireal.import_text(tmp_path, "no link here").songs == []
 
 
-def test_ireal_dialog_takes_one_source():
-    """The import window: a file or a link; filling one disables the other, and Import needs songs to import."""
-    from import_dialog import IREAL, ImportDialog
+def test_the_import_window_takes_one_source():
+    """The one import window (SPEC §9): a file or a link; filling one disables the other, and Import needs something to
+    import. It says what it found."""
+    from import_dialog import ImportDialog
 
     class Page:
         def update(self, *a):
             pass
-    d = ImportDialog(Page(), None, IREAL)
+    d = ImportDialog(Page(), None)
     music = "[*AT44C6   |F7   |D-7   |G7   Z "
 
     def state():
@@ -476,13 +477,126 @@ def test_ireal_dialog_takes_one_source():
     assert state() == (True, False, True) and d.status.value
     d.link.value = _ireal_link(music, playlist="")
     d.refresh()
-    assert state() == (True, False, False) and "Lunedì in Do" in d.status.value and d.picked.text == d.link.value and d.picked.file_name is None
+    assert state() == (True, False, False) and "Lunedì in Do" in d.status.value
+    assert d.picked.kind == "ireal" and d.picked.text == d.link.value and d.picked.name is None
     d.clear_link()
     assert state() == (False, False, True)
     d.set_file("Prove.html", '<a href="' + _ireal_link(music, "C", "Prove", _ireal_song(music, title="Martedì")) + '">')
     assert state() == (False, True, False) and "2" in d.status.value and "Prove" in d.status.value
     d.clear_file()
-    assert state() == (False, False, True) and d.file_text is None
+    assert state() == (False, False, True) and d.file is None
+    d.link.value = "https://www.chordsheet.com/public/ABCDEF"
+    d.refresh()
+    assert not d.ok.disabled and d.picked.kind == "chordsheet" and "ABCDEF" in d.status.value
+    d.link.value = "https://www.chordsheet.com/song/12/x"
+    d.refresh()
+    assert d.ok.disabled
+
+
+def test_the_import_window_and_external_files():
+    """External file (SPEC §9, §2.2c): a text file can be converted or, with the box ticked, copied as it is with an
+    {ext} song; a PDF, or a text with no chords recognised, only as an external file (the box ticked and fixed); other
+    kinds (a .chs, a .zip, MusicXML, a link) never."""
+    from import_dialog import ImportDialog, what_is
+
+    class Page:
+        def update(self, *a):
+            pass
+    d = ImportDialog(Page(), None)
+
+    def box():
+        return d.external.value, d.external.disabled, d.ok.disabled, d.picked.kind
+    d.set_file("x.txt", "= A\nC F G")                      # a chordsheet.com source
+    assert box() == (False, False, False, "chordsheet") and "3" in d.status.value and not d.picked.external
+    d.external.value = True
+    d.refresh()
+    assert box() == (True, False, False, "chordsheet") and d.picked.external and d.picked.data == b"= A\nC F G"
+    d.set_file("foglio.pdf", b"%PDF-1.4")
+    assert box() == (True, True, False, "pdf") and d.picked.external
+    d.set_file("song.chs", "{title: X}\n")
+    assert box() == (False, True, False, "chs") and not d.picked.external
+    d.set_file("appunti.txt", "solo parole, niente accordi")
+    assert box() == (True, True, False, "text")
+    d.set_file("vuoto.txt", "")
+    assert d.ok.disabled
+    assert [what_is(n, b).kind for n, b in [("a.cho", b"{t: X}\n[C]la"), ("b.txt", b"{soc}\n[C]la [G]la\n{eoc}"),
+                                             ("c.txt", (EX / "026_file_esterno.draft.txt").read_bytes()), ("d.zip", b"PK"), ("e.mxl", b"PK")]] == \
+        ["chordpro", "chordpro", "chords", "zip", "musicxml"]
+    assert what_is("a.cho", b"[C]la").external and not what_is("d.zip", b"PK").external
+
+
+def test_a_modern_sheet_pdf_comes_back_as_its_song():
+    """SPEC §7, §8.2g: a PDF with its .chs attached is imported as that song, tagged pdf; with External file ticked one
+    more window asks whether to import it as an editable song (the suggested answer), else the PDF as it is."""
+    import asyncio
+    from import_dialog import ImportDialog
+    from modernsheet import pdf_source
+    from modernsheet.pdf import pdf_bytes
+    text = "{format: v2}\n{title: Prova}\n{tags: jazz}\n{key: C}\n{time: 4/4}\n[C] [G]\n"
+    data = pdf_bytes(layout(parse(text)), (text, "Prova.chs"))
+
+    class Page:
+        def __init__(self):
+            self.dialogs, self.tasks = [], []
+
+        def update(self, *a):
+            pass
+
+        def show_dialog(self, d):
+            self.dialogs.append(d)
+
+        def pop_dialog(self):
+            pass
+
+        def run_task(self, fn):
+            self.tasks.append(fn)
+    page = Page()
+    d = ImportDialog(page, None)
+    d.set_file("Prova.pdf", data)
+    assert d.found.kind == "pdf_chs" and not d.external.value and not d.external.disabled and not d.ok.disabled
+    p = d.picked
+    assert (p.kind, p.name, p.external) == ("chs", "Prova.chs", False)
+    assert p.data.decode() == text.replace("{tags: jazz}", "{tags: jazz, pdf}")
+
+    async def answer(yes: bool):
+        d.fut = asyncio.get_running_loop().create_future()
+        d.external.value = True
+        d.done(True)
+        task = asyncio.ensure_future(page.tasks.pop()())
+        await asyncio.sleep(0)
+        ask = page.dialogs[-1]
+        assert "(Suggerito)" in ask.content.value or "(Suggested)" in ask.content.value
+        no, yes_btn = ask.actions
+        assert yes_btn.autofocus                       # the suggested answer
+        (yes_btn if yes else no).on_click(None)
+        await task
+        return d.fut.result()
+    song = asyncio.run(answer(True))
+    assert song.kind == "chs" and not song.external
+    pdf = asyncio.run(answer(False))
+    assert pdf.kind == "pdf_chs" and pdf.external and pdf.data == data
+
+
+def test_a_modern_sheet_pdf_as_an_external_file_keeps_its_header(tmp_path):
+    """SPEC §8.2g: a Modern Sheet PDF imported as an external file gives its song's header (title, artist, key, time,
+    tempo, tags, links: the first of each) to the new song citing it."""
+    from modernsheet import library, pdf_source
+    from modernsheet.pdf import pdf_bytes
+    text = ("{format: v2}\n{artist: Io}\n{title: Prova}\n{tags: jazz}\n{key: C}\n{time: 4/4}\n{tempo: 96}\n"
+            "{link: https://example.com | video}\n{theme: clean}\n{start_of_verse}\n[C] [G]\n{key: D}\n[D]\n")
+    data = pdf_bytes(layout(parse(text)), (text, "Prova.chs"))
+    assert pdf_source.header(text) == ["{title: Prova}", "{artist: Io}", "{tags: jazz}", "{key: C}", "{time: 4/4}",
+                                       "{tempo: 96}", "{link: https://example.com | video}"]
+    song = library.new_draft(tmp_path, "Prova.pdf", data).read_text(encoding="utf-8").splitlines()
+    assert song[1:8] == ["{title: Prova}", "{artist: Io}", "{tags: jazz}", "{key: C}", "{time: 4/4}", "{tempo: 96}",
+                         "{link: https://example.com | video}"]
+    assert song[8].startswith("{ext: ") and song[8].endswith(".pdf}") and (tmp_path / song[8][6:-1]).is_file()
+    rest = song[song.index("") + 2:]                  # after the empty line and the comment that says what it is
+    assert song[song.index("") + 1].startswith("# ")
+    assert rest == ["# {theme: clean}", "# {start_of_verse}", "# [C] [G]", "# {key: D}", "# [D]"]
+    assert pdf_source.commented_rest("{title: T}\n\n[C]\n\n") == ["# [C]"]
+    plain = library.new_draft(tmp_path, "foglio.pdf", b"%PDF-1.4").read_text(encoding="utf-8").splitlines()
+    assert plain[1] == "{title: Foglio}" and plain[2].startswith("{ext: ")
 
 
 def test_chordsheet_public_link_and_text_into_the_library(tmp_path):
@@ -523,26 +637,6 @@ def test_chordsheet_public_link_and_text_into_the_library(tmp_path):
     assert C.import_text(tmp_path, text, title)[0].name == "Prova 2.chs"
     assert C.import_text(tmp_path, "Title: Mio\nC F", "nome file")[0].name == "Mio.chs"         # its own title wins
     assert C.bar_count("= A\nC F G") == 3 and C.bar_count("") == 0 == C.bar_count("hello world, this is not one")
-
-
-def test_chordsheet_dialog():
-    from import_dialog import CHORDSHEET, ImportDialog
-
-    class Page:
-        def update(self, *a):
-            pass
-    d = ImportDialog(Page(), None, CHORDSHEET)
-    d.link.value = "https://www.chordsheet.com/public/ABCDEF"
-    d.refresh()
-    assert (d.choose.disabled, d.ok.disabled) == (True, False) and "ABCDEF" in d.status.value
-    d.link.value = "https://www.chordsheet.com/song/12/x"
-    d.refresh()
-    assert d.ok.disabled
-    d.clear_link()
-    d.set_file("x.txt", "= A\nC F G")
-    assert (d.link.disabled, d.ok.disabled) == (True, False) and "3" in d.status.value
-    d.set_file("x.txt", "")
-    assert d.ok.disabled
 
 
 # ---- import from standard ChordPro (SPEC §9d)
@@ -858,7 +952,7 @@ def test_csm_properties_as_comments(tmp_path):
 def test_a_draft_is_imported_in_the_key_it_is_shown_in(tmp_path):
     """Import as a song (SPEC §2.2c) takes the preview's transposition: chords and {key} moved, spelled for the new key."""
     from modernsheet import chordsheet_com
-    src = (Path(__file__).parent.parent / "src/examples/027_bozza_da_chordsheet.draft.txt").read_text(encoding="utf-8")
+    src = (Path(__file__).parent.parent / "src/examples/027_esterno_da_chordsheet.draft.txt").read_text(encoding="utf-8")
     path, _ = chordsheet_com.import_text(tmp_path, src, "Giro", transpose=3)
     chs = path.read_text(encoding="utf-8")
     assert "{key: Eb}" in chs and "[Abmaj7]" in chs and "[Fm7] [Bb7]" in chs and "[C]" not in chs
@@ -866,3 +960,42 @@ def test_a_draft_is_imported_in_the_key_it_is_shown_in(tmp_path):
     assert "{key: C}" in plain.read_text(encoding="utf-8")
     assert chordsheet_com.transpose_chs('| [C:2 "uno"] [G/B] |\n# [C] resta\n{key: C}', 2) == \
         '| [D:2 "uno"] [A/C#] |\n# [C] resta\n{key: D}'
+
+
+
+def test_import_an_external_pdf_into_the_library(tmp_path, monkeypatch):
+    """Import with External file (SPEC §8.2g): the PDF copied into the open folder with a {ext} song, opened in the
+    editor; the development log on (it once stopped the import: a field named like its own argument)."""
+    import asyncio
+    import io
+    import devlog
+    import main
+    from import_dialog import Picked
+    from modernsheet import library
+    monkeypatch.setattr(devlog, "_file", io.StringIO())
+    monkeypatch.setattr(devlog, "_start", 0.0)
+
+    class Dialog:
+        def __init__(self, *a):
+            pass
+
+        async def run(self):
+            return Picked("pdf", "Foglio.pdf", b"%PDF-1.4 fake", None, external=True)
+    monkeypatch.setattr(main, "ImportDialog", Dialog)
+    app = object.__new__(main.App)
+    app.root, app.page, app.picker = tmp_path, None, None
+    opened, toasts = [], []
+    app.target_folder = lambda: tmp_path
+    app.rescan, app.toast = lambda: None, toasts.append
+    app.open_song = lambda path, edit=False: opened.append((path, edit))
+    app.place_label = lambda p: p.name
+
+    async def nothing():
+        return None
+    app.sync_now = nothing
+    app.run = lambda coro: coro.close()
+    asyncio.run(app.open_import())
+    (song, edit), = opened
+    assert edit and "{ext: Foglio.draft.pdf}" in song.read_text()
+    assert (tmp_path / "Foglio.draft.pdf").read_bytes() == b"%PDF-1.4 fake" and library.read_info(song).ext == "pdf"
+    assert '"import"' in devlog._file.getvalue()

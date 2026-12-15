@@ -343,9 +343,10 @@ def palette_grid(width: float, piano: ft.Control, right: list[ft.Control], left_
     if width < GRID_W:
         return ft.Column(spacing=GROUP_GAP, tight=True, controls=[piano, *right, left_bottom, right_bottom])
     return ft.Column(spacing=GROUP_GAP, tight=True, controls=[
-        ft.Row(spacing=GROUP_GAP, vertical_alignment=ft.CrossAxisAlignment.START,
+        ft.Row(spacing=GROUP_GAP, tight=True, vertical_alignment=ft.CrossAxisAlignment.START,       # as wide as
                controls=[piano, ft.Column(spacing=GROUP_GAP, tight=True, controls=right)]),
-        ft.Row(spacing=GROUP_GAP, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[left_bottom, right_bottom])])
+        ft.Row(spacing=GROUP_GAP, tight=True, vertical_alignment=ft.CrossAxisAlignment.CENTER,       # its groups: centred
+               controls=[left_bottom, right_bottom])])
 
 
 def piano_column(*buttons: ft.Control, width: float | None = None) -> ft.Control:
