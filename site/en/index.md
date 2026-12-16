@@ -3,18 +3,18 @@ title: Modern Sheet
 slug:
 nav: 1
 other:
-description: Write chords in a plain text file, get a Fake Book style lead sheet. Library, editor with live preview, PDF, Google Drive sync.
+description: Write your songs as Fake Book style lead sheets, keep all your music in one place, PDFs, ChordPro and chords-over-lyrics files included, mark it up and play it live from setlists.
 ---
 
 <div class="hero" markdown="1">
 
-# Write your chords in a text file, play them from a real sheet
+# From the first chord to the stage, all your music in one app
 
-<p class="lead">Modern Sheet lays out your songs like a Fake Book: staff, chord symbols, repeats, endings, signs and lyrics. On screen, on the music stand and as PDF.</p>
+<p class="lead">Modern Sheet writes your songs like a Fake Book, gathers the PDFs, ChordPro files and chords-over-lyrics texts you already have, and goes on stage with you with setlists, handwritten notes and a pedal.</p>
 
 <div class="cta">
 <a class="btn primary" href="/en/download/">Download</a>
-<a class="btn" href="/en/format/">How to write a song</a>
+<a class="btn" href="/en/guide/">App guide</a>
 </div>
 <p class="tag">Free and open source (GPL-3.0). For macOS, Windows, Linux and Android; on iPad and iPhone in beta.</p>
 
@@ -44,44 +44,85 @@ description: Write chords in a plain text file, get a Fake Book style lead sheet
 
 </div>
 
-## What it does
+<div class="part" markdown="1">
+<div markdown="1">
+<span class="box">Write</span>
 
-<div class="features" markdown="1">
-<div markdown="1">
-### A text file that reads on its own
-Chords in square brackets, bar lines, sections and lyrics. Write it with any editor; it stays yours, no closed formats.
+## A real sheet from a text file
+
+Chords in square brackets, bar lines, sections and lyrics: Modern Sheet turns them into a lead sheet with staff, repeats, endings, Segno and Coda. You see it update as you type, or you build it bar by bar in the visual editor, from a MIDI keyboard too.
+
+- Notes and tablature where you need them: intros, riffs and themes on the same page as the chords
+- Transpose with a tap, standard or jazz chord symbols, letters or Do Re Mi
+- Lyrics view for singers, in one or two columns
 </div>
-<div markdown="1">
-### The whole chart
-Repeats, endings, Segno and Coda, D.C. and D.S., references to sections already written. Or just the **words with the chords above**, from ChordPro files too. Transpose with one tap, standard or jazz chord symbols, note names in letters or in Do Re Mi.
-</div>
-<div markdown="1">
-### Notes and tablature where needed
-Intros, riffs and heads written in the song, on the same page as the chord symbols; for guitar also as tablature, worked out by the app. Notes can also be entered on the staff or from a MIDI keyboard.
-</div>
-<div markdown="1">
-### Ready for the stage
-**Setlists** with the order of the songs and the key of the gig: in full screen you always see the next song. Pages turned with a tap or a Bluetooth pedal. A song can set up the sounds of keyboards and sound modules when you open it.
-</div>
-<div markdown="1">
-### Your songs stay yours
-The library lives on your device and works offline; it syncs with Google Drive or a folder (iCloud, Dropbox…). PDFs to print, a `.zip` with the MusicXML files, a backup of the whole library.
-</div>
+<figure markdown="1">
+<img class="shot" src="/assets/img/app-editor-en.jpg" alt="The Modern Sheet editor: the song on the left, the sheet updating on the right">
+</figure>
 </div>
 
-## The app
+<div class="part flip" markdown="1">
+<div markdown="1">
+<span class="box">Collect</span>
+
+## All your songs, even the ones you did not write here
+
+The library keeps Modern Sheet songs and the files you already have together. A PDF, a ChordPro file or a text with chords over the lyrics comes in as it is, with a label saying what it is; when you have time, you turn it into a song you can edit.
+
+<p class="badges"><span>PDF</span><span>ChordPro</span><span>Chords over lyrics</span><span>iReal Pro</span><span>chordsheet.com</span><span>MusicXML</span></p>
+
+- Search by title, artist, tag, key; cards or list, folders and an index
+- Import from a file or a link, and with plugins from the sites you like
+- A song's PDF carries its source: whoever gets it gets the song back
+- Sync with Google Drive or a folder; it works offline too
+</div>
+<figure markdown="1">
+<img class="shot" src="/assets/img/app-library-en.jpg" alt="The Modern Sheet library: song cards labelled PDF, TXT and ChordPro">
+</figure>
+</div>
+
+<div class="part" markdown="1">
+<div markdown="1">
+<span class="box">Mark up</span>
+
+## Write on the page, as on paper
+
+Over a PDF's pages you highlight passages, write a note in pen, draw with a stylus or your finger, cover what you do not need with the whiteout. Every mark stays in the song, can be undone, and can be hidden when you do not need it.
+
+- Highlighter in six colours, pen in blue, black, red and pencil grey
+- Handwriting with an Apple Pencil, a finger or the mouse
+- A Modern Sheet PDF transposes too: you get the song back in the new key
+</div>
+<figure markdown="1">
+<img class="shot" src="/assets/img/app-annotate-en.jpg" alt="A marked-up PDF in Modern Sheet: highlighted title, a chord circled in red and a pen note">
+</figure>
+</div>
+
+<div class="part flip" markdown="1">
+<div markdown="1">
+<span class="box">Play</span>
+
+## Setlists ready for the gig
+
+Line up the songs of the concert, each in the key of the night, with breaks and a note for each. The song itself does not change: the same tune can sit in several setlists, in different keys.
+
+- Live in full screen, with the next song always in sight
+- Pages turned with a tap or a Bluetooth pedal
+- The song sets up the sounds of keyboards and expanders when it opens
+- A PDF of the whole night, with the running order, to print or share
+</div>
+<figure markdown="1">
+<img class="shot" src="/assets/img/app-setlist-en.jpg" alt="A Modern Sheet setlist: the songs in order with their keys and the sheet of the first one">
+</figure>
+</div>
+
+## On the music stand
 
 <figure markdown="1">
-<img class="shot" src="/assets/img/app-editor-en.jpg" alt="The Modern Sheet editor: source on the left, preview on the right">
-<figcaption>The editor: the song on the left, the sheet updated as you type on the right, with the lines at the cursor framed.</figcaption>
+<img class="shot" src="/assets/img/app-live-en.jpg" alt="Modern Sheet live: the blues as wide as the screen and, at the top, the song that comes next">
+<figcaption>Live: the sheet as wide as the screen, the setlist note over the title and, at the top, the song that comes next.</figcaption>
 </figure>
-
-<figure markdown="1">
-<img class="shot" src="/assets/img/app-library-en.jpg" alt="The Modern Sheet library with song cards grouped by letter">
-<figcaption>The library: song cards grouped by letter, search and sorting.</figcaption>
-</figure>
-
 
 ## Project status
 
-Modern Sheet is under active development: what is new in each version is in the [changelog](/en/changelog/). The code is on [GitHub]({{repo}}) under the GPL-3.0 license; reports and ideas are welcome in the *Issues*.
+Modern Sheet is in active development: what is new in each version is in the [changelog](/en/changelog/). The code is on [GitHub]({{repo}}) under the GPL-3.0 license; reports and ideas are welcome in the *Issues*.

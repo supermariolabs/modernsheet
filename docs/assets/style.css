@@ -212,3 +212,23 @@ figcaption { color: var(--muted); font-size: 15px; margin-top: 10px; }
 .consent-buttons button { font: inherit; font-weight: 700; padding: 8px 18px; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--blue); background: var(--blue); color: #fff; }
 @media (prefers-color-scheme: dark) { .consent-buttons button { color: #0f131b; } }
+
+/* home: the app's three uses as the sections of a song, each opened by a section box like the app's (Intro, Strofa…) */
+.part { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px 44px; align-items: center;
+        margin: 72px 0; }
+.part.flip > :first-child { order: 2; }
+.part h2 { margin: .4em 0 .45em; }
+.part ul { padding-left: 1.1em; margin: 1em 0 0; color: var(--muted); font-size: 15.5px; }
+.part li { margin: .25em 0; }
+.part figure { margin: 0; }
+.box { display: inline-block; background: var(--blue); color: #fff; font: 1.45rem/1 var(--hand); padding: 7px 13px 5px;
+       border-radius: 7px; }
+@media (prefers-color-scheme: dark) { .box { color: #0f131b; } }
+/* the formats the library takes in, as the app labels an external file */
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin: 1.1em 0 0; }
+.badges span { background: #f45b69; color: #fff; font-weight: 700; font-size: 13.5px; line-height: 1; padding: 6px 11px;
+               border-radius: 999px; }
+@media (max-width: 860px) {
+  .part, .part.flip { grid-template-columns: minmax(0, 1fr); margin: 52px 0; }
+  .part.flip > :first-child { order: 0; }
+}
