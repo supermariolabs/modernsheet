@@ -12,6 +12,23 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.121.3 — December 16, 2026 {#v0.121.3}
+
+[GitHub release]({{repo}}/releases/tag/v0.121.3) · apps for macOS, Windows, Linux and Android
+
+- **Import plugins**: *Settings › Plugins* installs, turns on, turns off and removes plugins, small files with the rules
+  to read songs from a site's pages (no code). *Import*, when you paste a link, tries the installed plugins, besides
+  iReal Pro and chordsheet.com. The format is in the guide; `tools/make_plugin.py` makes the `.zip` from its JSON.
+- **A Modern Sheet PDF as an external file**: − and + transpose it, and in place of the fixed pages you see the song
+  the PDF carries, in the new key. Back at 0 the pages come back.
+- **Notes on the PDF**: shown or hidden in *Appearance › Page* (`{pdf_notes}`); with the PDF transposed they are hidden
+  by default, but can be shown. The *Notes* palette is more compact and fits one row on an iPad.
+- **Lyrics view**: Clean style in the Legible font by default, if the song does not ask for others.
+- **Library**: the cards always show artist, key, time and BPM, with a dimmed placeholder when missing.
+- **Opening songs**: every song opens with the sheet alone, editor, *Notes* and *Appearance* closed.
+- **Fixes**: in the editor ↑/↓ in the suggestions no longer move the cursor; a song imported from a PDF is named after
+  its title; the *External file* box starts unticked for every file.
+
 ## 0.117.2 — December 15, 2026 {#v0.117.2}
 
 [GitHub release]({{repo}}/releases/tag/v0.117.2) · apps for macOS, Windows, Linux and Android

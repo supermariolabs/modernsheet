@@ -269,7 +269,7 @@
 <tr>
 <td><code>view</code></td>
 <td><code>{view: lyrics}</code></td>
-<td>How the song opens: <code>lyrics</code>, words with the chords above (lines of words alone are allowed), <code>chords</code>, only the grid of chords (no notes, no words), or <code>lead</code>, the lead sheet</td>
+<td>How the song opens: <code>lyrics</code>, words with the chords above (lines of words alone are allowed), <code>chords</code>, only the grid of chords (no notes, no words), or <code>lead</code>, the lead sheet. In the lyrics view the default style is Clean in the Legible font, unless the song sets its own <code>{theme}</code> or <code>{font}</code></td>
 </tr>
 <tr>
 <td><code>chords</code></td>
@@ -285,6 +285,11 @@
 <td><code>orientation</code></td>
 <td><code>{orientation: landscape}</code></td>
 <td>The page sideways (<code>landscape</code>) or upright (<code>portrait</code>, the default), in both views</td>
+</tr>
+<tr>
+<td><code>pdf_notes</code></td>
+<td><code>{pdf_notes: hide}</code></td>
+<td>The notes written over an external PDF (highlighter, text, handwriting, whiteout) shown (<code>show</code>, the default) or hidden (<code>hide</code>); in the app <em>Appearance › Page › Notes on the PDF</em></td>
 </tr>
 <tr>
 <td><code>key_check</code></td>

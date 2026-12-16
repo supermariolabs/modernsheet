@@ -33,6 +33,7 @@ citato non esiste più, o se la mappa di `main.py` (§5.2) non corrisponde alle 
 | **setlist** e modalità dal vivo | `setlist.py`, `src/setlist_view.py`, SPEC §8.2d |
 | **evidenziatore** sulle pagine di un PDF esterno | `marks.py`, `src/marker_tool.py`, SPEC §2.2d |
 | **importazioni** | `chordpro.py`, `chords_over.py`, `chordsheet_com.py`, `ireal.py`, `musicxml_in.py`, `src/import_dialog.py` (`ImportDialog`, `XmlImportDialog`), SPEC §9–9e, §9g |
+| **import da link, plugin** | `link_import.py` (l'elenco degli importatori dei link), `plugins.py` (plugin dichiarativi: formato, installazione, estrazione dalla pagina), `main.App` *link import plugins*, SPEC §9h |
 | **esportazione in MusicXML** | `musicxml_out.py` (`to_musicxml`), `App.export_musicxml` in `main.py`, `--musicxml` in `cli.py`, SPEC §9f |
 | **MIDI** | `midi.py` (blocco nel brano), `midi_out.py`, `midi_in.py`, `midi_map.py`, `src/midi_mapping.py`, `src/midi_turn.py` (cambio pagina) |
 | testi dell'**interfaccia** | `i18n.py` (sempre it + en, usati con `tr()`) |
@@ -139,7 +140,7 @@ Note sul parser:
 
 | Modulo | Cosa fa | Simboli chiave |
 |---|---|---|
-| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni, pagine del file esterno `{ext}` (`Layout.start`, `Layout.draft_pdf_pages`, `Layout.draft_grid_pages` per i sorgenti di chordsheet.com) e nastro «Bozza» sulle sezioni scritte dopo (`Layout.go_native`, `Layout.ribbon`, SPEC §2.2c); stile Griglia senza pentagramma (`THEMES["grid"]`, `Theme.staff`, SPEC §4.0) | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up`, `ChordsLayout(Layout)` e `chord_grid` (vista Accordi, SPEC §4.9b) |
+| `layout.py` | tutto lo spartito: temi, righe, battute, sigle, notazione, tablatura, volte, segni, intestazioni, pagine del file esterno `{ext}` (`Layout.start`, `Layout.draft_pdf_pages`, `Layout.draft_grid_pages` per i sorgenti di chordsheet.com, `Layout.draft_song_pages` per un PDF di Modern Sheet trasposto: il suo `.chs` ridisegnato, `Song.draft_pdf_song`, con lo stile di `modernsheet.pdf_song_look`) e nastro «Bozza» sulle sezioni scritte dopo (`Layout.go_native`, `Layout.ribbon`, SPEC §2.2c); stile Griglia senza pentagramma (`THEMES["grid"]`, `Theme.staff`, SPEC §4.0) | `Theme`, `THEMES`, `theme_with_font`, `Style`, `Layout` (`plan`, `build_rows`, `run`, `draw_row`, `draw_bar`, `section_header`, `header`, `footer`, `ensure`, `carry_on`, `draw_notation`, `draw_tab`…), `FragmentLayout` (pezzo di brano per gli editor visuali), `layout_class`, `layout_fitted`, `layout_one_page`, `layout_two_up`, `ChordsLayout(Layout)` e `chord_grid` (vista Accordi, SPEC §4.9b) |
 | `lyrics_view.py` | vista Testo: parole con gli accordi sopra, una o due colonne, senza accordi | `LyricsLayout(Layout)`, `atoms`, `Atom` |
 | `fonts.py` | font e misure del testo | `FONT_FILES`, `THEME_FONTS`, `FACES`, `font_choice`, `fonts_for_theme`, `registry`, `FontRegistry.stringWidth` |
 | `display.py` | il formato di uscita (operazioni `rtext`, testo centrato e ruotato, per il nastro della bozza, e `image`, una pagina del PDF della bozza; con `DisplayList.bottoms` / `used_height`: fin dove arriva il contenuto, per la *Pagina intera* dello schermo intero) | `DisplayList`, `Surface`, `moved`, `ops_bottom` |
@@ -161,7 +162,7 @@ Note sul layout:
 | Modulo | Cosa fa |
 |---|---|
 | `pdf.py` | `write_pdf`, `pdf_bytes`: la DisplayList su un canvas reportlab, font incorporati; con `source` il `.chs` allegato (`pdf_source`) |
-| `pdf_source.py` | il `.chs` dentro il PDF di un solo brano (SPEC §7): `standalone` (non cita altri file), `attach` (file allegato del PDF), `attached` (ritrovato all'importazione), `tagged` (tag `pdf`), `header` e `commented_rest` (i dati e il resto commentato per il brano che cita il PDF come file esterno) |
+| `pdf_source.py` | il `.chs` dentro il PDF di un solo brano (SPEC §7): `standalone` (non cita altri file, `library.cited_files`), `song_name` (nome dal titolo), `attach` (file allegato del PDF), `attached` (ritrovato all'importazione), `tagged` (tag `pdf`), `header` e `commented_rest` (i dati e il resto commentato per il brano che cita il PDF come file esterno) |
 | `pdf_pages.py` | pagine di un PDF come immagini (la bozza in PDF, SPEC §2.2c): un'interfaccia (`PdfRenderer`: `sizes`, `render` in JPEG) e un'implementazione per piattaforma con il lettore PDF del sistema (`renderer_class`): `QuartzRenderer` (CoreGraphics + ImageIO via ctypes: macOS, iPadOS, iOS), `WindowsRenderer` (Windows.Data.Pdf via ctypes e shcore.dll), `PopplerRenderer` (poppler-glib + cairo via ctypes: Linux), `AndroidRenderer` (PdfRenderer via pyjnius); dove non si carica `renderer()` è None e l'impaginazione mostra una pagina che lo dice; i backend disegnano l'operazione `image` con `render` (cache) |
 | `screen.py` | `screen_ops`: operazioni in coordinate schermo (y verso il basso, scala); `screen_hits` |
 | `flet_view.py` | `page_shapes`: forme `flet.canvas` di una pagina (usato dall'app) |
@@ -201,6 +202,8 @@ Note sul layout:
 | `chords_over.py` | testo con gli accordi sopra le parole (.txt) | `to_chordpro` (poi `chordpro`), `looks_like`, nomi italiani (Do Re Mi) e convenzioni (7+, 7/9…); `transpose_text` (il testo di una bozza trasposto, chiamato dal parser v2, SPEC §2.2c) |
 | `chordsheet_com.py` | Chord Sheet Maker / chordsheet.com (testo o link pubblico) | `convert`, `fetch_public`, `import_text`, `is_source` (una bozza `.txt` che è un sorgente, SPEC §2.2c); il login all'account è solo in `tools/chordsheet_import` (mai nell'app) |
 | `ireal.py` | link `irealb://` e playlist | `read`, `to_chs` (ricostruisce ritornelli e richiami; `literal`), `import_text` |
+| `link_import.py` | un link incollato in *Importa* (SPEC §9h) | un solo elenco di importatori con le stesse funzioni (`LinkImporter`: `says`, `fetch` → `plugins.Fetched`): `IrealImporter`, `ChordsheetImporter` (interni), `PluginImporter`; `link_importers` (interni, poi i plugin attivi), `for_link` (il primo che prende il link) |
+| `plugins.py` | pagine web di un sito, con un plugin installato (SPEC §9h) | plugin **dichiarativi**, mai codice: `parse_manifest` (verifica `plugin.json`, `site_pattern`), `read_package` (`.zip` o `plugin.json`), `install` / `installed` / `set_enabled` / `remove` (cartella `plugins/` nei dati dell'app), `extract` (la parte della pagina di una `Rule`), `fetch_page`, `run` → `Fetched` (tipo d'importazione, testo, titolo, artista) |
 
 ---
 
@@ -243,6 +246,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | *the examples* | `examples`, `is_example` (gli esempi sono dell'app, mai copiati nella libreria) |
 | *long lists* | `lazy_rows`, `fill_visible` (liste lunghe riempite quando si avvicinano allo schermo) |
 | impostazioni | `build_settings`, `show_settings`, `draw_settings`, MIDI (`draw_midi_ports`, mapping), `set_default` |
+| *link import plugins* | `draw_plugins` (la sezione *Plugin* delle impostazioni), `install_plugin`, `switch_plugin`, `remove_plugin` |
 | apertura | `build_editor` (costruisce una volta tutti i controlli dell'editor), `open_song`, `open_text`, `show_editor_screen`, `dirty` |
 | *tabs* | `load_musicxml_docs`, `draw_tabs`, `show_doc`, `switch_tab`, `convert_xml`, `update_chrome`, `toggle_editor`, `back`, schermo intero a pagina singola (`single_mode`, `turn_page`) |
 | *source editor* | `paint_source` (colori + sfondo delle modifiche), `paint_numbers`, `on_edit` (ogni modifica del testo), `on_caret`, completamento (`show_completions`, `accept_completion`) |
@@ -254,7 +258,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | *the block at the caret* | `caret_block`, `update_frames` (cornice nell'anteprima), `draw_warnings`, `goto_line`, `reveal_line` |
 | *options* | `set_transpose` (il resto è in `look_panel.py`) |
 | *saving* | `save`, `save_as`, `stamp`, `upgrade_format`, `delete_song`, `confirm_discard`, `on_window_event` |
-| *opening and importing single files* | `open_import` (la finestra unica *Importa*, poi l'import del tipo trovato), `import_chs_file`, `import_external` (File esterno, `{ext}`), `import_chordpro`, `import_ireal`, `import_chordsheet`, `import_zip_file`, `export_song_zip`, `export_folder_zip` (⋮ della cartella), `export_library_zip` |
+| *opening and importing single files* | `open_import` (la finestra unica *Importa*, poi l'import del tipo trovato), `import_chs_file`, `import_external` (File esterno, `{ext}`), `import_chordpro`, `import_ireal`, `import_chordsheet`, `import_link` (un link incollato: il suo importatore, poi l'import del tipo che dà), `plugins_dir`, `import_zip_file`, `export_song_zip`, `export_folder_zip` (⋮ della cartella), `export_library_zip` |
 | *keyboard* | `on_key` (scorciatoie, pedaliera, ⌘S…) |
 | *PDF export* | `export_pdf`, `share_pdf`, `share_chs` |
 | *error reports* | `open_report` (finestra in `report_dialog.py`) |
@@ -314,6 +318,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | stato della sincronizzazione | `<dati dell'app>/sync/<id del remoto>/` con `library/` (copia locale), manifest e cestino (`sync.state_dir`) |
 | setlist | `Setlist/<nome>.setlist` dentro la libreria (sincronizzate come i brani) |
 | esempi | `src/examples/`, letti dall'app così come sono (mai copiati) |
+| plugin d'importazione | `<dati dell'app>/plugins/<id>/plugin.json` (più `disabled` se spento): fuori dalla libreria, non sincronizzati (`App.plugins_dir`, SPEC §9h) |
 | dati dell'app | `FLET_APP_STORAGE_DATA` (impostata da Flet) |
 
 Variabili d'ambiente: `MODERNSHEET_FIRST_RUN=1` (mostra di nuovo la finestra di benvenuto del primo avvio, `App.choose_appearance`, senza toccare le impostazioni), `MODERNSHEET_LIBRARY`, `MODERNSHEET_GOOGLE_CLIENT_ID`, `MODERNSHEET_GOOGLE_CLIENT_SECRET` (il
@@ -374,6 +379,8 @@ Chiave in `i18n.py` con `it` e `en`, usata con `tr()`. Mai stringhe fisse nell'a
 Modulo in `src/modernsheet/` (solo libreria standard) che produce il testo `.chs`; `import_text(dest, …)` che salva senza
 sovrascrivere (`library.new_song_path`); se la fonte non dà la tonalità, `keyfind.add_key`; la voce in
 `import_dialog.py` e in `main.App` (*opening and importing*); SPEC §9…; test in `test_importers.py`.
+Un sito che dà il brano in una sua pagina: di solito basta un **plugin** (`plugins.py`, SPEC §9h), senza toccare l'app;
+un link che richiede codice vero: un `LinkImporter` interno in `link_import.py` (aggiunto a `BUILTIN`).
 
 ### 8.5 Una nuova versione
 `pyproject.toml`, `src/modernsheet/__init__.py` (`__version__`) e la riga *Versione* in testa a `SPEC.md`.
@@ -387,6 +394,7 @@ sovrascrivere (`library.new_song_path`); se la fonte non dà la tonalità, `keyf
 | `tools/build_site.py` | `site/` → `docs/`: markdown in HTML, frammenti `.chs` del formato disegnati dal motore (SVG), font per il web |
 | `tools/make_fonts.py` | font OTF/CFF → TTF rinominati (OFL) |
 | `tools/make_icons.py` | icone dell'app da `MS icon.jpeg` |
+| `tools/make_plugin.py` | un plugin d'importazione (SPEC §9h) dal suo JSON al `.zip` da installare nell'app (`<id>-<versione>.zip`), verificato come lo verifica l'app (`plugins.read_package`); `--check` solo verifica |
 | `tools/make_msix.py`, `tools/msstore_submit.sh` | pacchetto e invio al Microsoft Store |
 | `tools/doctor.sh` | verifica in sola lettura della macchina di sviluppo |
 | `tools/publish_github.sh` | pubblica `main` come **un** commit sul ramo `github` (senza `private/`), con l'etichetta `v<versione>`; `--no-release` per sito e strumenti |

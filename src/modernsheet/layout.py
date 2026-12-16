@@ -596,6 +596,9 @@ class Layout:
         song's sections from the page after the last of them, each page of these with the "draft" ribbon (the .chs
         being written, from 0.107; the file's pages have none). A PDF file ({ext: file.pdf}) instead: its
         pages, each filling one of ours, without the header."""
+        if self.song.draft_pdf_song is not None:      # a Modern Sheet PDF seen transposed: its song, not its pages
+            self.draft_song_pages()
+            return
         if self.song.draft_pdf:
             self.draft_pdf_pages()
             return
@@ -676,6 +679,8 @@ class Layout:
         """The white marker's strokes, the highlighter strokes, the lines written by hand and the pen's notes of the PDF's page `index` (SPEC §2.2d) over it: their points
         are thousandths of the page's width from its top left corner."""
         from . import marks
+        if self.song.meta.get("pdf_notes") == "hide":     # {pdf_notes: hide}: the pages as they are (SPEC §2.2d)
+            return
         u = width / 1000
         self.c.setLineCap(1)
         for m in self.song.draft_marks:                  # the white marker: over the page, under everything written
@@ -708,6 +713,37 @@ class Layout:
                         self._text(left + n.x * u, base - i * size * marks.PEN_LINE, line, marks.PEN_FONT, size, n.rgb, False)
 
     draft_fonts: dict = {}              # the faces a draft's chart draws with (draft_grid_pages)
+
+    def draft_song_pages(self):
+        """A Modern Sheet PDF seen transposed (SPEC §2.2c): the song attached to it (Song.draft_pdf_song, already
+        transposed), laid out as itself (its view, style and font, the lyrics view's own style, as `layout` does) with
+        the sizes and symbols in force, in place of the PDF's fixed pages, which cannot move. Its notes belong to those
+        pages: hidden by default, drawn where they were only when asked ({pdf_notes: show}, Appearance). Then the
+        sections, from the page after."""
+        from . import pdf_song_look
+        sub = self.song.draft_pdf_song
+        k = self.size_factors
+        opts = dict(theme=self.theme_name, font=self.font_asked, chord_symbols=self.chord_symbols,
+                    note_names=self.note_names, label_colors=self.label_colors, chord_size=k["chord"] * 100,
+                    note_size=k["note"] * 100)
+        # its own look, under what the song with the PDF says (its directives, the Appearance trial)
+        opts.update({k: v for k, v in pdf_song_look(sub).items() if k not in self.song.meta})
+        if "theme" in self.song.meta and "font" not in self.song.meta and opts["font"] not in fonts.THEME_FONTS.get(
+                opts["theme"], (opts["font"],)):
+            opts["font"] = ""                            # a font of the other style: that style's own
+        done = layout_class(sub, "auto")(sub, page=(self.page_w, self.page_h), **opts).run()
+        self.draft_fonts = done.fonts
+        self.bare = True                                 # its pages have their footer already
+        for i, ops in enumerate(done.pages):
+            if i:
+                self.footer()
+                self.c.showPage()
+                self.page += 1
+            self.c.dl.pages[-1].extend(ops)
+            if self.song.meta.get("pdf_notes") == "show":    # asked for: where they were on the PDF's page
+                self.draft_marks_on(0, self.page_h, self.page_w, i)
+        self.y = self.st.margin                          # the page is full
+        self.go_native()
     bar_options = True                  # bar widths apply here (not in the lyrics view, which hides them)
 
     def draft_grid_pages(self):

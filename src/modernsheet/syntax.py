@@ -196,6 +196,7 @@ _PLAIN = [
     ("chord_symbols", "chord_symbols: ‹jazz›}"),
     ("note_names", "note_names: ‹italian›}"),
     ("orientation", "orientation: ‹landscape›}"),
+    ("pdf_notes", "pdf_notes: ‹hide›}"),
     ("chords", "chords: ‹hide›}"),
     ("voicings", "voicings: ‹show›}"),
     ("font", "font: ‹brush›}"),

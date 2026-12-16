@@ -158,6 +158,9 @@ class Song:
     draft_pdf: str = ""        # the file's full path, a .pdf that is there (its pages drawn by pdf_pages)
     draft_source: str | None = None  # the draft's text as written (not transposed): for importing it as a song
     draft_song: "Song | None" = None   # a .txt that is a chordsheet.com source: converted, drawn as a grid of chords
+    # a Modern Sheet PDF ({ext: file.pdf} with its .chs attached, SPEC §2.2c) seen transposed: that song, transposed,
+    # drawn in place of the PDF's fixed pages (None at the written key: the pages themselves)
+    draft_pdf_song: "Song | None" = None
     # {highlight: …} lines (SPEC §2.2d): highlighter strokes over the external PDF's pages, marks.Mark, in order
     draft_marks: list = field(default_factory=list)
     draft_notes: list = field(default_factory=list)   # {pen: …} lines: notes written with a pen there, marks.PenNote

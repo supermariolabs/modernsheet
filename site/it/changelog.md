@@ -12,6 +12,24 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.121.3 — 16 dicembre 2026 {#v0.121.3}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.121.3) · app per macOS, Windows, Linux e Android
+
+- **Plugin d'importazione**: *Impostazioni › Plugin* installa, accende, spegne e rimuove dei plugin, piccoli file con le
+  regole per leggere i brani dalle pagine di un sito (nessun codice). *Importa*, incollando un link, prova i plugin
+  installati, oltre a iReal Pro e chordsheet.com. Il formato è nella guida; `tools/make_plugin.py` crea il `.zip` dal
+  suo JSON.
+- **PDF di Modern Sheet come file esterno**: con − e + si traspone, e al posto delle pagine fisse compare il brano che
+  il PDF porta con sé, nella nuova tonalità. Tornando a 0 tornano le pagine.
+- **Note sul PDF**: in *Aspetto › Pagina* si mostrano o si nascondono (`{pdf_notes}`); con il PDF trasposto sono
+  nascoste di base, ma si possono mostrare. La palette *Note* è più compatta e su iPad sta su una riga.
+- **Vista Testo**: di base stile Clean con il font Legible, se il brano non ne indica altri.
+- **Libreria**: nelle schede artista, tonalità, metro e BPM ci sono sempre, con un segnaposto attenuato se mancano.
+- **Apertura dei brani**: ogni brano si apre con lo spartito da solo, editor, *Note* e *Aspetto* chiusi.
+- **Correzioni**: nell'editor ↑/↓ nei suggerimenti non spostano più il cursore; il brano importato da un PDF prende il
+  nome dal titolo; la casella *File esterno* riparte non spuntata a ogni file.
+
 ## 0.117.2 — 15 dicembre 2026 {#v0.117.2}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.117.2) · app per macOS, Windows, Linux e Android

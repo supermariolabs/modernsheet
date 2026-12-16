@@ -13,7 +13,7 @@ import flet as ft
 
 import palette as pal
 
-from modernsheet import chordpro, chords_over, chordsheet_com, ireal, library, musicxml_in, pdf_source
+from modernsheet import chordpro, chords_over, chordsheet_com, ireal, library, link_import, musicxml_in, pdf_source
 from modernsheet import ui_icons as ic
 from modernsheet.i18n import tr
 
@@ -30,22 +30,20 @@ class Found:
     says: str               # what the window says about it
     convert: bool = True    # it can be converted into a .chs
     external: bool = False  # it can be imported as an external file instead (copied as it is, {ext})
+    importer: link_import.LinkImporter | None = None     # a link: the importer that takes it (kind "link")
 
 
-def what_is(name: str | None, data: bytes | str) -> Found:
+def what_is(name: str | None, data: bytes | str, link_importers: list | None = None) -> Found:
     """What the file `name` with `data`, or (name None) the pasted link `data`, is. A text file (.txt or ChordPro) can
-    always be imported as an external file too; a PDF, or a text that is none of the known ones, only so."""
+    always be imported as an external file too; a PDF, or a text that is none of the known ones, only so. A link is
+    taken by the first of `link_importers` that knows it (link_import.for_link; default: the built-in ones)."""
     if name is None:
         link = data.strip() if isinstance(data, str) else ""
         if not link:
             return Found("", "", convert=False)
-        tunes = ireal.read(link)
-        if tunes:
-            return Found("ireal", tr("ireal.found_one", title=tunes[0].title) if len(tunes) == 1 else
-                         tr("ireal.found", n=len(tunes), name=tunes[0].playlist or "iReal Pro"))
-        code = chordsheet_com.public_code(link)
-        if code:
-            return Found("chordsheet", tr("csm.link_ok", code=code))
+        found = link_import.for_link(link, link_import.link_importers() if link_importers is None else link_importers)
+        if found:
+            return Found("link", found[1], importer=found[0])
         return Found("", tr("imp.link_bad"), convert=False)
     ext = Path(name).suffix.lower().lstrip(".")
     raw = data.encode() if isinstance(data, str) else data
@@ -85,6 +83,7 @@ class Picked:
     data: bytes                                  # the file's bytes, or the link
     src: Path | None = None                      # the file on disk, if the picker gave it (its folder: MusicXML…)
     external: bool = False                       # import it as an external file ({ext}), not converted
+    importer: link_import.LinkImporter | None = None   # a link: the importer that takes it
 
     @property
     def text(self) -> str:
@@ -99,8 +98,9 @@ class ImportDialog:
     known kind is imported only so. Import is enabled only when there is something to import.
     `await run()` returns the Picked, or None if cancelled."""
 
-    def __init__(self, page: ft.Page, picker: ft.FilePicker):
+    def __init__(self, page: ft.Page, picker: ft.FilePicker, link_importers: list | None = None):
         self.page, self.picker = page, picker
+        self.link_importers = link_import.link_importers() if link_importers is None else link_importers
         self.file: tuple[str, bytes, Path | None] | None = None
         self.found = Found("", "", convert=False)
         self.fut: asyncio.Future | None = None
@@ -108,7 +108,7 @@ class ImportDialog:
                                         icon=ic.icon("file-text", ic.SMALL + 2, ft.Colors.PRIMARY))
         self.file_name = ft.Text("", size=13, expand=True, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         self.file_clear = ic.button("x", tr("import.clear"), self.clear_file, size=ic.SMALL + 2, visible=False)
-        self.link = ft.TextField(label=tr("import.link"), hint_text="irealb://…  ·  https://www.chordsheet.com/public/…",
+        self.link = ft.TextField(label=tr("import.link"), hint_text="irealb://…  ·  https://…",
                                  multiline=True, min_lines=2, max_lines=5, autocorrect=False, enable_suggestions=False,
                                  on_change=lambda e: self.refresh())
         self.link_clear = ic.button("x", tr("import.clear"), self.clear_link, size=ic.SMALL + 2, visible=False)
@@ -133,9 +133,9 @@ class ImportDialog:
             name, data, src = self.file
             if self.found.kind == "pdf_chs" and not self.external.value:     # the song in it, tagged "pdf"
                 chs = pdf_source.tagged(pdf_source.attached(data) or "")
-                return Picked("chs", f"{Path(name).stem}.chs", chs.encode("utf-8"))
+                return Picked("chs", pdf_source.song_name(chs, Path(name).stem), chs.encode("utf-8"))
             return Picked(self.found.kind, name, data, src, external=bool(self.external.value))
-        return Picked(self.found.kind, None, (self.link.value or "").strip().encode())
+        return Picked(self.found.kind, None, (self.link.value or "").strip().encode(), importer=self.found.importer)
 
     def refresh(self):
         by_file, by_link = self.file is not None, bool((self.link.value or "").strip())
@@ -146,7 +146,7 @@ class ImportDialog:
         if by_file:
             self.found = what_is(self.file[0], self.file[1])
         elif by_link:
-            self.found = what_is(None, self.link.value or "")
+            self.found = what_is(None, self.link.value or "", self.link_importers)
         else:
             self.found = Found("", "", convert=False)
         f = self.found
@@ -177,6 +177,7 @@ class ImportDialog:
     def set_file(self, name: str, data: bytes | str, src: Path | None = None):
         self.file = (name, data.encode() if isinstance(data, str) else data, src)
         self.file_name.value = name
+        self.external.value = False                  # each file starts unticked (a PDF ticks it again, refresh)
         self.refresh()
 
     def clear_file(self, e=None):

@@ -992,7 +992,7 @@ def test_section_split_by_a_page_carries_its_box(theme):
 def test_lyrics_section_split_carries_its_box():
     """In the lyrics view too, to the next page and to the second column; a verse with no name has no box."""
     lines = "\n".join(f"riga [C]numero {i} del [G]testo" for i in range(60))
-    text = f"{{title: X}}\n{{view: lyrics}}\n{{start_of_verse: Strofa}}\n{lines}\n{{end_of_verse}}\n"
+    text = f"{{title: X}}\n{{view: lyrics}}\n{{theme: realbook}}\n{{start_of_verse: Strofa}}\n{lines}\n{{end_of_verse}}\n"
     one = layout(parse(text))
     assert len(one.pages) >= 2 and section_boxes(one, 1, "Strofa") == ["<- Strofa"]
     two = layout(parse(text), columns="2")
@@ -1717,6 +1717,7 @@ def test_a_song_pdf_carries_its_chs(tmp_path):
     assert pdf_source.attached(pdf_bytes(layout(parse(text)), ("{ext: x.pdf}\n" + text, "x.chs"))) is None
     assert pdf_source.attached(pdf_bytes_joined([layout(parse(text))] * 2, "set")) is None
     assert pdf_source.attached(b"%PDF-1.4 nothing") is None
+    assert pdf_source.attached(pdf_bytes(layout(parse("")), (" \n", "vuoto.chs"))) is None    # an empty song: nothing
     assert pdf_source.tagged("{title: T}\n[C]") == "{title: T}\n{tags: pdf}\n[C]"
     assert pdf_source.tagged("{tags: a,  B}\n") == "{tags: a, b, pdf}\n"
     assert pdf_source.tagged("{tags: pdf, x}") == "{tags: pdf, x}"
@@ -1768,3 +1769,55 @@ def test_the_eraser_finds_and_takes_away_strokes():
                                                                "{ink: bad}"]
     assert marks.remove_lines(text, {1, 4}).splitlines() == ["{ext: a.pdf}", '{pen: 1 blue 18 5,5 "x"}',
                                                             "{ink: 1 red 2 0,50 100,50}", "{ink: bad}"]
+
+
+def test_the_lyrics_view_is_clean_and_legible_by_default():
+    """{view: lyrics} without a {theme} or {font} of its own (SPEC §4.9): the Clean style in the Legible font, whatever
+    the options say; the song's {theme} or {font} wins; the lead sheet keeps the options."""
+    from modernsheet import lyrics_look
+
+    def faces(text, **opts):
+        return {o[4] for p in layout(parse(text), **opts).pages for o in p if o[0] == "text"}
+    body = "{title: X}\n{start_of_verse: A}\nla [C]luna [G]va\n{end_of_verse}\n"
+    lyrics = body.replace("{title: X}\n", "{title: X}\n{view: lyrics}\n")
+    assert all(f.startswith("Legible") for f in faces(lyrics, theme="realbook", font="hand"))
+    assert not any(f.startswith("Legible") for f in faces(body, theme="realbook"))
+    assert any(f.startswith("Legible") for f in faces(body, view="lyrics"))         # the view asked by the options too
+    own = lyrics.replace("{view: lyrics}\n", "{view: lyrics}\n{theme: realbook}\n")
+    assert not any(f.startswith("Legible") for f in faces(own))
+    sans = lyrics.replace("{view: lyrics}\n", "{view: lyrics}\n{font: sans}\n")
+    assert not any(f.startswith("Legible") for f in faces(sans))
+    assert lyrics_look({}) == {"theme": "clean", "font": "legible"} and lyrics_look({"theme": "realbook"}) == {}
+    assert lyrics_look({"font": "engraved"}) == {"theme": "clean"}
+
+
+def test_a_modern_sheet_pdf_as_an_external_file_moves_with_the_transposition(tmp_path):
+    """{ext: file.pdf} of a Modern Sheet PDF (its .chs attached, SPEC §2.2c): at the written key its pages, with their
+    marks; transposed, the song attached to it, transposed and drawn as itself (the lyrics view's own style too), the
+    marks not drawn (they belong to the pages); another PDF stays its pages."""
+    from modernsheet.pdf import pdf_bytes
+    lead = "{format: v2}\n{title: Prova}\n{key: C}\n{start_of_verse: A}\n| [C] | [F] | [G7] | [C] |\n{end_of_verse}\n"
+    (tmp_path / "ms.pdf").write_bytes(pdf_bytes(layout(parse(lead)), (lead, "Prova.chs")))
+    (tmp_path / "other.pdf").write_bytes(pdf_bytes(layout(parse(lead))))      # no .chs in it
+    song = "{format: v2}\n{title: Prova}\n{ext: ms.pdf}\n{highlight: 1 yellow 20 100,100 300,100}\n"
+
+    def drawn(text, semis):
+        s = parse(text, transpose=semis, base_dir=tmp_path)
+        dl = layout(s)
+        return s, {o[0] for p in dl.pages for o in p}, [o[3] for p in dl.pages for o in p if o[0] == "text"]
+    s, kinds, _ = drawn(song, 0)
+    assert s.draft_pdf_song is None and "image" in kinds
+    s, kinds, texts = drawn(song, 2)
+    assert s.draft_pdf_song is not None and "image" not in kinds and {"D", "G", "A"} <= set(texts)
+    assert not s.warnings
+
+    def strokes(text):                                  # the highlighter's marks: the only paths of this sheet
+        return sum(o[0] == "mark" for p in layout(parse(text, transpose=2, base_dir=tmp_path)).pages for o in p)
+    shown = song.replace("{ext:", "{pdf_notes: show}\n{ext:")
+    assert strokes(song) == 0 and strokes(shown) > 0      # hidden by default, drawn where they were when shown
+    _, kinds, _ = drawn(song.replace("ms.pdf", "other.pdf"), 2)
+    assert "image" in kinds                                                  # a PDF of no song cannot move
+    words = "{format: v2}\n{view: lyrics}\n{title: Parole}\n{key: C}\nla [C]luna [G]va\n"
+    (tmp_path / "words.pdf").write_bytes(pdf_bytes(layout(parse(words)), (words, "Parole.chs")))
+    dl = layout(parse(song.replace("ms.pdf", "words.pdf"), transpose=2, base_dir=tmp_path), theme="realbook")
+    assert any(o[0] == "text" and o[4].startswith("Legible") for p in dl.pages for o in p)

@@ -18,7 +18,31 @@ from .layout import THEMES, Layout, layout_class, layout_fitted, layout_sheets
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.117.2"
+__version__ = "0.121.3"
+
+
+LYRICS_LOOK = {"theme": "clean", "font": "legible"}   # the lyrics view's style when the song does not say one
+
+
+def pdf_song_look(sub) -> dict:
+    """The look a Modern Sheet PDF's attached song brings when it is drawn transposed (SPEC §2.2c): its own {theme},
+    {font}, {chord_symbols}, {note_names}, and the lyrics view's style for what it does not say. What the song with
+    the PDF says itself (its directives, the Appearance trial) still wins over these."""
+    out = {k: sub.meta[k] for k in ("theme", "font", "chord_symbols", "note_names") if k in sub.meta}
+    if sub.meta.get("view") == "lyrics":
+        out.update(lyrics_look(sub.meta))
+    return out
+
+
+def lyrics_look(meta: dict) -> dict:
+    """The style of a song in the lyrics view (SPEC §4.9): Clean in the Legible font, for what the song does not say
+    itself ({theme}, {font}); the font only with the Clean style (a song's {theme: realbook} keeps that style's font)."""
+    out = {}
+    if "theme" not in meta:
+        out["theme"] = LYRICS_LOOK["theme"]
+    if "font" not in meta and meta.get("theme", LYRICS_LOOK["theme"]) == LYRICS_LOOK["theme"]:
+        out["font"] = LYRICS_LOOK["font"]
+    return out
 
 
 def layout(song: Song, *, page_fit: str = "none", view: str = "auto", columns: str = "auto",
@@ -30,6 +54,8 @@ def layout(song: Song, *, page_fit: str = "none", view: str = "auto", columns: s
     columns (auto|1|2) and orientation (auto|portrait|landscape): the page (SPEC §4.2); auto: what the song says
     ({columns}, {orientation}), else 1 and portrait. page_fit (none|one|two), from before 0.68.1 and still read: one,
     shrink everything so that the whole song is on one page; two, the same as two columns in landscape."""
+    if (song.meta.get("view", "lead") if view in ("auto", None, "") else view) == "lyrics":
+        opts.update(lyrics_look(song.meta))                         # the lyrics view's own style (SPEC §4.9)
     for k in ("theme", "font", "chord_symbols", "note_names"):      # the song's own {theme} … over the options (SPEC §2.2)
         if k in song.meta:
             opts[k] = song.meta[k]

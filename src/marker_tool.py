@@ -13,10 +13,9 @@ import flet as ft
 import flet.canvas as cv
 
 from modernsheet import marks, ui_icons as ic
-from note_editor import tool_group
 from modernsheet.i18n import tr
 
-SWATCH = 22                   # an ink's round button
+SWATCH = 20                   # an ink's round button
 LIVE_ALPHA = 0.45             # the stroke being drawn
 
 
@@ -39,7 +38,7 @@ class MarkerTool:
         # the hand: no tool, the page scrolls again
         self.hand_btn = choice_box(tr("mk.hand_tip"), lambda e: self.pick_hand(),
                                    ic.icon("hand", ic.SMALL + 4, ft.Colors.PRIMARY))
-        self.hand_group = tool_group(tr("mk.scroll"), [self.hand_btn])
+        self.hand_group = mark_group(tr("mk.scroll"), [self.hand_btn])
         # each tool's ink: a drop-down showing the one in use (color_menu)
         self.color_menus = {
             "marker": color_menu(marks.COLORS, "mk.color", lambda n: self.pick_marker(color=n)),
@@ -49,32 +48,35 @@ class MarkerTool:
         self.size_steps = {kind: stepper(kind, lambda e, k=kind: self.step_size(k, -1),
                                          lambda e, k=kind: self.step_size(k, 1))
                            for kind in ("marker", "pen", "ink", "eraser")}
-        self.highlight_group = tool_group(tr("mk.highlighter"), [
+        self.highlight_group = mark_group(tr("mk.highlighter"), [
             self.color_menus["marker"], self.size_steps["marker"]])
         # the text's sub-palette: the pen (a tap on the page writes there), its inks and sizes
         self.pen_btn = choice_box(tr("mk.pen_tip"), lambda e: self.pick_pen(), ic.icon("type", ic.SMALL + 4, ft.Colors.PRIMARY))
         self.move_btn = choice_box(tr("mk.move_tip"), lambda e: self.pick_move(), ic.icon("move", ic.SMALL + 4, ft.Colors.PRIMARY))
-        self.text_group = tool_group(tr("mk.text"), [
+        self.text_group = mark_group(tr("mk.text"), [
             self.pen_btn, self.move_btn, self.color_menus["pen"],
             self.size_steps["pen"]])
         # writing by hand's sub-palette: the pen (a drag on the page writes), its inks and nibs
         self.ink_btn = choice_box(tr("mk.ink_tip"), lambda e: self.pick_ink(), ic.icon("pen-line", ic.SMALL + 4, ft.Colors.PRIMARY))
-        self.ink_group = tool_group(tr("mk.hand"), [
+        self.ink_group = mark_group(tr("mk.hand"), [
             self.ink_btn, self.color_menus["ink"],
             self.size_steps["ink"]])
         self.ink_pending: list = []                  # lines written by hand not yet in the song (commit_ink)
         self.ink_gen = 0
         # the eraser's sub-palette: the eraser or the whiteout (a drop-down showing the one in use), its size
         self.eraser_kind = kind_menu(lambda k: self.pick_eraser(kind=k))
-        self.eraser_group = tool_group(tr("mk.eraser"), [self.eraser_kind, self.size_steps["eraser"]])
-        self.mark_undo = ic.button("undo-2", tr("mk.undo"), lambda e: self.run(self.mark_history("undo")))
-        self.mark_redo = ic.button("redo-2", tr("mk.redo"), lambda e: self.run(self.mark_history("redo")))
+        self.eraser_group = mark_group(tr("mk.eraser"), [self.eraser_kind, self.size_steps["eraser"]])
+        self.mark_undo = ic.button("undo-2", tr("mk.undo"), lambda e: self.run(self.mark_history("undo")),
+                                   width=UNDO_SIZE, height=UNDO_SIZE, padding=0)
+        self.mark_redo = ic.button("redo-2", tr("mk.redo"), lambda e: self.run(self.mark_history("redo")),
+                                   width=UNDO_SIZE, height=UNDO_SIZE, padding=0)
+        # compact, to stay on one row on an iPad (about 740 points wide, SPEC §2.2d)
         self.mark_box = ft.Container(
             visible=False, padding=ft.Padding.only(top=4, bottom=6),
-            content=ft.Row(wrap=True, spacing=8, run_spacing=8, vertical_alignment=ft.CrossAxisAlignment.END,
+            content=ft.Row(wrap=True, spacing=6, run_spacing=6, vertical_alignment=ft.CrossAxisAlignment.END,
                            controls=[self.hand_group, self.highlight_group, self.text_group, self.ink_group, self.eraser_group,
                                      ft.Container(
-                               # lined up with the groups' buttons (32 high, 10 above the groups' bottom edge)
+                               # lined up with the groups' buttons (32 high, 8 above the groups' bottom edge)
                                padding=ft.Padding.only(bottom=UNDO_LIFT), content=ft.Row(
                                    tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                    controls=[self.mark_undo, self.mark_redo]))]))
@@ -686,7 +688,8 @@ KIND_ICONS = {"eraser": "eraser", "whiteout": "paintbrush"}
 SIZE_LEVELS = {"marker": marks.SIZES, "ink": marks.INK_SIZES, "eraser": ERASER_SIZES}   # shown 1, 2, … by − +
 SIZE_SETTING = {"marker": "marker_size", "ink": "ink_size", "eraser": "eraser_size"}
 INK_PAUSE = 1.2                               # s without writing: what was written by hand goes into the song
-UNDO_LIFT = 6                                 # undo and redo (40 high) raised to the middle of the groups' buttons
+UNDO_SIZE = 34                                # undo and redo, a little larger than the groups' buttons (32)
+UNDO_LIFT = 7                                 # raised to the middle of the groups' buttons
 
 
 def dot(rgb) -> ft.Container:
@@ -713,7 +716,7 @@ def kind_menu(pick) -> ft.PopupMenuButton:
     their icons and names (picking one is picking the eraser)."""
     return ft.PopupMenuButton(
         tooltip=tr("mk.kind_tip"), menu_position=ft.PopupMenuPosition.UNDER,
-        content=ft.Container(height=32, border_radius=6, padding=ft.Padding.only(left=6, right=2),
+        content=ft.Container(height=32, border_radius=6, padding=ft.Padding.only(left=4, right=2),
                              content=ft.Row(tight=True, spacing=2, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                             controls=[ic.icon("eraser", ic.SMALL + 4, ft.Colors.PRIMARY),
                                                       ic.icon("chevron-down", 16, ft.Colors.ON_SURFACE_VARIANT)])),
@@ -727,7 +730,18 @@ def show_color(menu: ft.PopupMenuButton, colors: dict, name: str):
     menu.content.content.controls[0].bgcolor = hex_rgb(colors.get(name, next(iter(colors.values()))))
 
 
-def choice_box(tip: str, on_click, content: ft.Control, width: float | None = 36) -> ft.Container:
+def mark_group(title: str, controls: list[ft.Control]) -> ft.Container:
+    """A titled box of a tool's buttons, as the visual editors' (note_editor.tool_group) but tighter."""
+    return ft.Container(
+        bgcolor=ft.Colors.with_opacity(0.045, ft.Colors.ON_SURFACE), border_radius=10,
+        padding=ft.Padding.only(left=6, right=6, top=5, bottom=8),
+        content=ft.Column(tight=True, spacing=4, controls=[
+            ft.Container(height=12, padding=ft.Padding.only(left=2), content=ft.Text(
+                title.upper(), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.ON_SURFACE_VARIANT)),
+            ft.Row(tight=True, spacing=2, controls=controls)]))
+
+
+def choice_box(tip: str, on_click, content: ft.Control, width: float | None = 32) -> ft.Container:
     """A button of the tools that is chosen or not (mark_choice)."""
     # without a width: as wide as its content (an alignment would stretch it to the row)
     return ft.Container(width=width, height=32, border_radius=6, tooltip=tip, on_click=on_click, content=content,
@@ -738,10 +752,10 @@ def choice_box(tip: str, on_click, content: ft.Control, width: float | None = 36
 def stepper(kind: str, less, more) -> ft.Row:
     """A size shown as a number, moved only with − and + beside it (show_step)."""
     def end(name, tip, on_click):
-        return choice_box(tr(tip), on_click, ic.icon(name, ic.SMALL, ft.Colors.PRIMARY), width=26)
+        return choice_box(tr(tip), on_click, ic.icon(name, ic.SMALL, ft.Colors.PRIMARY), width=22)
     return ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
         end("minus", f"mk.less.{kind}", less),
-        ft.Text("", size=14, width=24, text_align=ft.TextAlign.CENTER, weight=ft.FontWeight.W_600,
+        ft.Text("", size=14, width=20, text_align=ft.TextAlign.CENTER, weight=ft.FontWeight.W_600,
                 color=ft.Colors.PRIMARY),
         end("plus", f"mk.more.{kind}", more)])
 

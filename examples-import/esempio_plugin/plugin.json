@@ -1,0 +1,14 @@
+{
+  "id": "app.modernsheet.esempio",
+  "name": "Esempio di plugin",
+  "author": "Modern Sheet",
+  "version": "1.0.0",
+  "created": "2026-12-16",
+  "description": "Mostra il formato dei plugin (SPEC §9h): legge le pagine di example.com che hanno il brano nei <pre><div class=\"chiave\">, accordi sopra le parole.",
+  "plugin_format": 1,
+  "match": ["https://example.com/brani/*", "https://*.example.com/brani/*"],
+  "extract": {"inside": "pre", "tag": "div", "class": "chiave"},
+  "as": "chords_over",
+  "title": {"tag": "h1", "class": "titolo"},
+  "artist": {"tag": "span", "class": "autore"}
+}

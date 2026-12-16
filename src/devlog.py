@@ -75,6 +75,11 @@ def event_data(args) -> dict:
             v = getattr(a, attr, None)
             if v not in (None, False, "") and not callable(v):
                 out[attr] = v if isinstance(v, (str, int, float, bool)) else str(v)
+        sel = getattr(a, "selection", None)            # a caret move: where to, and why (keyboard, tap… or the app)
+        if sel is not None and getattr(sel, "extent_offset", None) is not None:
+            out["caret"] = [sel.base_offset, sel.extent_offset]
+            cause = getattr(a, "cause", None)
+            out["cause"] = str(getattr(cause, "value", cause))
         pos = getattr(a, "local_position", None)
         if pos is not None and getattr(pos, "x", None) is not None:
             out["pos"] = [round(pos.x, 1), round(pos.y, 1)]

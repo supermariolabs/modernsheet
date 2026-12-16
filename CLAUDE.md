@@ -28,6 +28,7 @@ python chordsheet_cli.py convert https://www.chordsheet.com/song/ID/titolo --ema
 python chordsheet_cli.py account EMAIL -o cartella/ [--list]                      # brani di un account chordsheet.com
 python chordpro_cli.py examples-import/esempio_accordi_sopra.txt [-o cartella/] [--chs]  # testo con accordi sopra → ChordPro
 python ireal_cli.py examples-import/esempio_ireal.txt -o cartella/ [--list]       # link/playlist di iReal Pro
+python tools/make_plugin.py mio_plugin.json [-o cartella/] [--check]              # plugin d'importazione: JSON → .zip (SPEC §9h)
 flet run                                                    # app desktop (Flet 1.x)
 node --test tools/report_worker/*.test.js                    # servizio delle segnalazioni (SPEC §8.2c)
 tools/doctor.sh [--tests]                                   # verifica della macchina di sviluppo (sola lettura)

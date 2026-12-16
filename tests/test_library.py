@@ -752,3 +752,25 @@ def test_the_window_is_remembered(monkeypatch):
             await c
     asyncio.run(all_())
     assert saved == [{"width": 1500, "height": 900, "left": 60, "top": 30, "maximized": True}]   # only the last
+
+
+def test_a_song_card_shows_a_placeholder_for_what_the_song_does_not_say():
+    """Card (SPEC §8.2): artist, key, time and tempo always there; missing ones dimmed (Unknown artist, "–", "–/–")."""
+    import main
+    from modernsheet.i18n import tr
+
+    def texts(c):
+        out = []
+        for attr in ("content", "controls"):
+            v = getattr(c, attr, None)
+            for x in (v if isinstance(v, list) else [v] if v is not None else []):
+                if isinstance(x, main.ft.Text):
+                    out.append(x.value)
+                else:
+                    out += texts(x)
+        return out
+    bare = main.meta_item("music", None, tr("lib.no_key"))
+    assert texts(bare) == ["–"] and bare.opacity == 0.5 and bare.tooltip == tr("lib.no_key")
+    assert texts(main.meta_item(None, None, blank="–/–")) == ["–/–"]
+    full = main.meta_item("metronome", "96 BPM")
+    assert texts(full) == ["96 BPM"] and full.opacity in (None, 1)

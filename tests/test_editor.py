@@ -1026,11 +1026,44 @@ def test_appearance_on_a_song_that_is_only_an_external_file(tmp_path):
     assert look("{ext: a.txt}\n")[look_panel.EXT_ONLY] == "text"
     assert look("{draft: $tmp=b.pdf}\n")[look_panel.EXT_ONLY] == "pdf"
     assert look_panel.EXT_ONLY not in look("{ext: a.txt}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n")
-    for kind, on in (("text", {"theme", "font", "orientation"}), ("pdf", {"orientation"})):
+    for kind, on in (("text", {"theme", "font", "orientation"}), ("pdf", {"orientation", "pdf_notes"})):
         p = _panel({look_panel.EXT_ONLY: kind})
         assert {k for k, row in p.look_rows.items() if not row.disabled} == on, kind
         assert all(row.opacity == look_panel.OFF_OPACITY for k, row in p.look_rows.items() if k not in on)
     assert set(_panel().look_rows) == set(look_panel.LOOK_KEYS)
+
+
+def test_appearance_hides_the_notes_on_a_pdf(tmp_path):
+    """Appearance › Page › Notes on the PDF (SPEC §2.2d): the row only for a song with notes over its external PDF;
+    Hide is a trial written as {pdf_notes: hide} (Show, the default, takes it away); the engine then draws the pages
+    without them."""
+    import look_panel
+    import main
+    from modernsheet import layout, parse
+    from modernsheet.pdf import pdf_bytes
+    (tmp_path / "b.pdf").write_bytes(pdf_bytes(layout(parse("{title: B}\n{start_of_verse}\n| [C] |\n{end_of_verse}\n"))))
+    head = "{format: v2}\n{title: X}\n{ext: b.pdf}\n"
+    marked = head + "{highlight: 1 yellow 30 72,96 240,94}\n"
+    assert main.App.build(marked, 0, {}, tmp_path)[3][1].get(look_panel.HAS_PDF_NOTES)
+    assert not main.App.build(head, 0, {}, tmp_path)[3][1].get(look_panel.HAS_PDF_NOTES)
+    assert not _panel({"view": "lead"}).look_rows["pdf_notes"].visible
+    p = _panel({look_panel.HAS_PDF_NOTES: True})
+    assert p.look_rows["pdf_notes"].visible and p.look_value("pdf_notes") == "show"
+    p.set_look("pdf_notes", "hide")
+    assert p.header_values() == {"pdf_notes": "hide"}
+    moved = _panel({look_panel.HAS_PDF_NOTES: True, look_panel.PDF_MOVED: True})   # transposed: off by default
+    assert moved.look_value("pdf_notes") == "hide"
+    moved.set_look("pdf_notes", "show")
+    assert moved.trial == {"pdf_notes": "show"} and moved.header_values() == {"pdf_notes": "show"}
+    q = _panel({look_panel.HAS_PDF_NOTES: True, "pdf_notes": "hide"})
+    q.set_look("pdf_notes", "show")
+    assert q.header_values() == {"pdf_notes": ""}
+
+    def marks_drawn(text):
+        dl = layout(parse(text, base_dir=tmp_path))
+        return sum(o[0] not in ("image", "text") for o in dl.pages[0])
+    assert marks_drawn(marked) > marks_drawn(marked.replace("{ext:", "{pdf_notes: hide}\n{ext:"))
+    assert not parse(marked.replace("{ext:", "{pdf_notes: hide}\n{ext:"), base_dir=tmp_path).warnings
 
 def DEFAULT_SHOW(p):
     p.set_look("chords", "show")
@@ -1156,6 +1189,15 @@ def test_appearance_fonts_follow_the_style():
     q = _panel({"theme": "clean", "font": "engraved"})
     q.set_look("font", "sans")
     assert q.header_values() == {"font": ""}                                   # the style's own: no directive
+    # the lyrics view: Clean in Legible when the song does not say (SPEC §4.9); Sans then needs its directive
+    r = _panel({"view": "lyrics"})
+    assert r.look_value("theme") == "clean" and r.look_value("font") == "legible"
+    r.set_look("font", "sans")
+    assert r.header_values() == {"font": "sans"}
+    r.set_look("font", "legible")
+    assert r.header_values() in ({}, {"font": ""})
+    r.set_look("theme", "realbook")
+    assert r.look_value("font") == "hand"
 
 
 def test_completion_writes_only_the_tag():
@@ -2203,6 +2245,17 @@ def test_the_completion_popup_follows_the_caret():
     shown.clear()
     move(len(text) + 1)
     assert shown == []
+    # ↑/↓ choosing in the list: the field's own caret move (even after completion_key put it back) is undone
+    import time
+    app.editor.value, app.editor.selection = text, None
+    app.ac_caret, app._nav_until = text.index("{ti") + 3, time.monotonic() + 0.4
+    e = types.SimpleNamespace(selection=ft.TextSelection(base_offset=0, extent_offset=0),
+                              cause=ft.TextSelectionChangeCause.KEYBOARD)
+    asyncio.run(app.on_caret(e))
+    assert app.editor.selection.extent_offset == app.ac_caret and shown == []
+    first = app.editor.selection
+    app.keep_caret()                                  # set again to the same place: still a different value, so sent
+    assert app.editor.selection.extent_offset == app.ac_caret and app.editor.selection != first
 
 
 def test_a_pen_note_written_on_the_pdf_is_kept(monkeypatch):
@@ -2362,3 +2415,39 @@ def test_lines_written_by_hand_go_into_the_song_together():
     assert app.docs[0].text.splitlines()[2:4] == ["{ink: 1 red 3 1,2 3,4}", "{ink: 1 red 3 5,6}"]
     assert app.ink_pending == []
     assert app.docs[0].history.undo()[0] == text                    # one step for both
+
+
+def test_appearance_shows_the_look_of_a_redrawn_modern_sheet_pdf(tmp_path):
+    """A Modern Sheet PDF seen transposed is redrawn from its .chs (SPEC §2.2c): Appearance shows the style and font it
+    is drawn in (a lyrics-view song: Clean in Legible), and a style tried there is the one drawn."""
+    import look_panel
+    import main
+    from modernsheet import layout, parse
+    from modernsheet.pdf import pdf_bytes
+    words = "{format: v2}\n{view: lyrics}\n{title: Parole}\n{key: C}\nla [C]luna [G]va\n"
+    (tmp_path / "w.pdf").write_bytes(pdf_bytes(layout(parse(words)), (words, "Parole.chs")))
+    text = "{format: v2}\n{title: X}\n{ext: w.pdf}\n"
+    song_look = main.App.build(text, 2, {}, tmp_path)[3][1]
+    assert song_look[look_panel.PDF_SONG_LOOK] == {"theme": "clean", "font": "legible"}
+    p = _panel(song_look)
+    assert (p.look_value("theme"), p.look_value("font")) == ("clean", "legible")
+    p.set_look("theme", "realbook")
+    assert p.look_value("font") == "hand"
+    assert "pdf_song" not in main.App.build(text, 0, {}, tmp_path)[3][1].get(look_panel.EXT_ONLY, "")
+
+    def fonts_used(meta=""):
+        dl = layout(parse(text.replace("{ext:", meta + "{ext:"), transpose=2, base_dir=tmp_path), theme="realbook")
+        return {o[4].split("-")[0] for pg in dl.pages for o in pg if o[0] == "text"}
+    assert any(f.startswith("Legible") for f in fonts_used())
+    assert not any(f.startswith("Legible") for f in fonts_used("{theme: realbook}\n"))
+
+
+def test_a_song_opens_closed(tmp_path):
+    """Every song opens closed (SPEC §8.2): no editor, Notes and Appearance shut, even if they were open on the song
+    before; they are opened by hand."""
+    import inspect
+    import main
+    src = inspect.getsource(main.App.open_text)
+    assert "self.show_editor = edit" in src and "self.marking = self.mark_box.visible = False" in src
+    assert "self.look_panel.visible = False" in src
+    assert "edit=True" not in inspect.getsource(main.App)          # new and imported songs open closed too

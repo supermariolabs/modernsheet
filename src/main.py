@@ -37,7 +37,7 @@ from dataclasses import dataclass, field
 
 from busy import CURRENT, Busy
 from file_ops import FileOps
-from look_panel import CHART_ONLY, EXT_ONLY, LOOK_KEYS, LookPanel, choice as look_choice, font_options
+from look_panel import CHART_ONLY, EXT_ONLY, HAS_PDF_NOTES, LOOK_KEYS, PDF_MOVED, PDF_SONG_LOOK, LookPanel, choice as look_choice, font_options
 from full_view import FullView
 from marker_tool import MarkerTool
 from report_dialog import ReportDialog
@@ -45,7 +45,7 @@ from setlist_view import Setlists
 from midi_turn import MidiTurn
 from modernsheet import musicxml_in
 from modernsheet import blocks, chordpro, chords_edit, chords_over, chordsheet_com, edits, formats, gdrive, ireal, layout, library, notes_edit, parse, setlist, sync, syntax, xml_syntax
-from modernsheet import __version__, fonts, keyfind, midi_out, report
+from modernsheet import __version__, fonts, keyfind, link_import, midi_out, pdf_song_look, plugins, report
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import FLET_FONTS, page_shapes, voicing_layer
 from modernsheet.fonts import registry
@@ -292,9 +292,13 @@ def song_meta(s: library.SongFile) -> str:
                                   f"♩ = {s.tempo}" if s.tempo else "") if x)
 
 
-def meta_item(icon: str | None, text: str) -> ft.Control:
-    """ "♫ G" on a song card: a small icon (optional) and the value."""
+def meta_item(icon: str | None, text: str | None, missing: str = "", blank: str = "–") -> ft.Control:
+    """ "♫ G" on a song card: a small icon (optional) and the value; no value: `blank` dimmed, `missing` as its
+    tooltip."""
     controls = [ic.icon(icon, 14, ft.Colors.ON_SURFACE_VARIANT)] if icon else []
+    if text is None:
+        return ft.Row(tight=True, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, tooltip=missing or None,
+                      opacity=0.5, controls=controls + [ft.Text(blank, size=13, color=ft.Colors.ON_SURFACE_VARIANT)])
     return ft.Row(tight=True, spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                   controls=controls + [ft.Text(text, size=13)])
 
@@ -1686,15 +1690,14 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
             meta.append(ft.Container(ft.Text(tr("lib.lyrics"), size=11, weight=ft.FontWeight.W_600, color=CARD_LYRICS_BG),
                                      bgcolor=pal.GREEN_BG, border_radius=4, tooltip=tr("lib.lyrics_tip"),
                                      padding=ft.Padding.symmetric(horizontal=6, vertical=1)))
-        if s.key:
-            meta.append(meta_item("music", pretty_chord(s.key)))
-        if s.time:
-            meta.append(meta_item(None, s.time))
-        if s.tempo:
-            meta.append(meta_item("metronome", f"{s.tempo} BPM"))
+        # key, time and tempo always there, a dimmed "–" for what the song does not say: no gaps (SPEC §8.2)
+        meta.append(meta_item("music", pretty_chord(s.key) if s.key else None, tr("lib.no_key")))
+        meta.append(meta_item(None, s.time or None, tr("lib.no_time"), blank="–/–"))
+        meta.append(meta_item("metronome", f"{s.tempo} BPM" if s.tempo else None, tr("lib.no_tempo")))
         one_line = dict(max_lines=1, overflow=ft.TextOverflow.ELLIPSIS)
         rows: list[ft.Control] = [
-            ft.Text(s.artist or " ", size=13, color=ft.Colors.ON_SURFACE_VARIANT, **one_line),
+            ft.Text(s.artist or tr("lib.no_artist"), size=13, italic=not s.artist,
+                    color=ft.Colors.ON_SURFACE_VARIANT if s.artist else DATE_COLOR, **one_line),
             ft.Container(ft.Row(spacing=12, scroll=ft.ScrollMode.HIDDEN, controls=meta), height=CARD_META_H),
             # the tags, the kind of its external file first ({ext}, SPEC §2.2c): their line is there also without
             # them, so the lines of all the cards side by side are aligned (SPEC §8.2)
@@ -1870,7 +1873,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         except OSError as err:
             self.toast(tr("lib.create_failed", err=err))
             return
-        self.open_song(path, edit=True)
+        self.open_song(path)
 
     # ================================================================ settings screen
     def build_settings(self):
@@ -1955,6 +1958,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         self.midi_info = ft.Text("", size=12, color=ft.Colors.ON_SURFACE_VARIANT)
         self.midi_names = ft.Column(spacing=8)
         self.map_rows = ft.Column(spacing=0)
+        self.plugin_rows = ft.Column(spacing=0)        # the link import plugins (draw_plugins, SPEC §9h)
 
         def option(title: str, subtitle: str, control: ft.Control) -> ft.Control:
             return ft.ListTile(title=ft.Text(title), subtitle=ft.Text(subtitle, color=ft.Colors.ON_SURFACE_VARIANT),
@@ -1993,6 +1997,14 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                                         controls=[self.sync_now_btn, self.sync_info]),
                                  padding=ft.Padding.only(left=16, bottom=8)),
                     option(tr("set.show_examples"), tr("set.show_examples_help"), self.set_examples),
+                    ft.Divider(height=24),
+                    heading(tr("plg.section")),
+                    ft.Container(ft.Text(tr("plg.help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+                                 padding=ft.Padding.only(left=16, right=16, bottom=4)),
+                    self.plugin_rows,
+                    ft.Container(ft.TextButton(tr("plg.install"), icon=ic.icon("plus", ic.SMALL + 2, ft.Colors.PRIMARY),
+                                               on_click=lambda e: self.run(self.install_plugin())),
+                                 padding=ft.Padding.only(left=8, bottom=8)),
                     ft.Divider(height=24),
                     heading(tr("set.display")),
                     ft.Container(ft.Text(tr("set.display_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT),
@@ -2135,6 +2147,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         self.midi_info.visible = bool(self.midi_info.value)
         self.draw_midi_names(ports, supported)
         self.draw_midi_turn()
+        self.draw_plugins()
         self.map_rows.controls = [
             ft.Row(spacing=8, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
                 ft.Text(name, weight=ft.FontWeight.W_500, width=180, no_wrap=True,
@@ -2145,6 +2158,70 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                 ic.button("trash-2", tr("map.delete_tip", name=name),
                           lambda e, n=name: self.run(self.delete_mapping(n)))])
             for name, m in self.settings.midi_mappings.items()]
+
+    # ---- link import plugins (SPEC §9h)
+    def draw_plugins(self):
+        """One row per installed plugin: its name, version and author, which links it takes, a switch, a remove
+        button; a line when there is none."""
+        found = plugins.installed(self.plugins_dir())
+        rows = []
+        for p in found:
+            about = " · ".join(x for x in (f"v{p.version}", p.author, ", ".join(p.match)) if x)
+            rows.append(ft.ListTile(
+                leading=ic.icon("file-input", 22), title=ft.Text(p.name),
+                subtitle=ft.Text(about, size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2,
+                                 overflow=ft.TextOverflow.ELLIPSIS, tooltip=p.description or None),
+                trailing=ft.Row(tight=True, spacing=4, controls=[
+                    ft.Switch(value=p.enabled, tooltip=tr("plg.switch_tip"),
+                              on_change=lambda e, i=p.id: self.switch_plugin(i, e.control.value)),
+                    ic.button("trash-2", tr("plg.remove_tip", name=p.name),
+                              lambda e, q=p: self.run(self.remove_plugin(q)))])))
+        if not rows:
+            rows.append(ft.Container(ft.Text(tr("plg.none"), size=13, italic=True,
+                                             color=ft.Colors.ON_SURFACE_VARIANT),
+                                     padding=ft.Padding.only(left=16, top=4, bottom=4)))
+        self.plugin_rows.controls = rows
+
+    async def install_plugin(self):
+        """A plugin chosen from the disk (.zip or plugin.json), checked and installed; one of the same id is updated."""
+        folder = self.plugins_dir()
+        if folder is None:
+            self.toast(tr("plg.no_folder"))
+            return
+        files = await self.picker.pick_files(dialog_title=tr("plg.install"), with_data=True,
+                                             allowed_extensions=["zip", "json"])
+        if not files:
+            return
+        f = files[0]
+        src = Path(f.path) if f.path and Path(f.path).exists() else None
+        try:
+            data = src.read_bytes() if src else (f.bytes or b"")
+            plugin, old = plugins.install(folder, data)
+        except (plugins.PluginError, OSError) as err:
+            self.toast(tr("plg.install_failed", err=err))
+            return
+        devlog.log("plugin installed", id=plugin.id, version=plugin.version)
+        self.toast(tr("plg.updated", name=plugin.name, old=old.version, new=plugin.version) if old
+                   else tr("plg.installed", name=plugin.name))
+        self.draw_settings()
+        self.page.update()
+
+    def switch_plugin(self, pid: str, on: bool):
+        if self.plugins_dir() is not None:
+            plugins.set_enabled(self.plugins_dir(), pid, on)
+
+    async def remove_plugin(self, plugin: plugins.Plugin):
+        choice = await self.ask(tr("plg.remove_title"), ft.Text(tr("plg.remove_text", name=plugin.name)),
+                                [(tr("cancel"), None), (tr("plg.remove"), "remove")])
+        if choice != "remove" or self.plugins_dir() is None:
+            return
+        try:
+            plugins.remove(self.plugins_dir(), plugin.id)
+        except OSError as err:
+            self.toast(tr("plg.install_failed", err=err))
+            return
+        self.draw_settings()
+        self.page.update()
 
     def draw_midi_names(self, ports: list[str], supported: bool):
         """One row per name given to a port: the name (renamed on Enter or leaving the field), the real port
@@ -2534,9 +2611,9 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                                  "minimize", tr("ed.exit_fullscreen_tip"), lambda e: self.set_fullscreen(False), size=18))]))
 
     def open_song(self, path: Path, edit: bool = False, transpose: int = 0):
-        """Open a song in view mode (the sheet alone); `edit` opens the editor too (new songs); `transpose`: from a
-        setlist, the evening's semitones."""
-        devlog.log("song", path=str(path), edit=edit, transpose=transpose)
+        """Open a song in view mode (the sheet alone, Notes and Appearance shut: every song, new ones too, SPEC §8.2);
+        `edit` opens the editor too (only for scripted captures); `transpose`: from a setlist, the evening's semitones."""
+        devlog.log("song", path=str(path), transpose=transpose)
         self.sl_entry = None                     # set again by the setlist's open_entry, after this
         try:
             text = path.read_text(encoding="utf-8")
@@ -2549,6 +2626,10 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                         notes: list[str] | None = None, saved: bool = True, edit: bool = False, transpose: int = 0):
         if not await self.confirm_discard():
             return
+        if self.pen_edit:                                   # a note or strokes of the song open before: kept there
+            await self.finish_note()
+        if self.ink_pending:
+            await self.commit_ink()
         self.name, self.base_dir, self.path = name, base_dir, path
         self.docs = [Doc("chs", path.name if path else name, path, text, text if saved else "")]
         self.doc_index = 0
@@ -2558,7 +2639,12 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         self.opts = self.settings.layout_options()          # every song starts from the defaults
         self.trial, self.song_look = {}, {}                 # and without the trial of the song open before
         self._key_text, self.key_info.visible = None, False  # nor its key (worked out again for this one)
-        self.show_editor = edit                             # view mode unless asked (new or imported song)
+        # every song opens closed (SPEC §8.2): the sheet alone, no editor, Notes and Appearance shut; opened by hand
+        self.show_editor = edit
+        self.marking = self.mark_box.visible = False
+        self.show_marker_chevron()
+        self.look_panel.visible = False
+        self.look_chevron.src = f"{ic.FOLDER}/chevron-down.svg"
         self.fullscreen = False
         self.preview_view = (0.0, self.preview_view[1])     # nor how far down that one was
         self.pages.controls, self.viewer.content = [], ft.Container()       # not the sheet of the song open before
@@ -3079,6 +3165,12 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                 self.page.update()
         if e.cause is None:                   # set by the app (completion accepted, popup navigation)
             return
+        if self.nav_moved_caret(e, caret):
+            # ↑/↓ in the open list also moved the field's caret, after completion_key put it back (the key can reach
+            # the app before the field moves): back again where the list writes
+            self.keep_caret()
+            self.page.update()
+            return
         await asyncio.sleep(0.05)             # the text change of the same keystroke may come later
         if not self.ac_popup.visible or time.monotonic() < self._nav_until:
             return
@@ -3091,6 +3183,20 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         else:
             self.hide_completions()
         self.page.update()
+
+    def nav_moved_caret(self, e, caret: int) -> bool:
+        """Whether a caret move comes from the field (not the app) while ↑/↓ choose in the open list (completion_key)."""
+        return (self.ac_popup.visible and time.monotonic() < self._nav_until and caret != self.ac_caret
+                and e.cause is not None and (self.editor.value or "") == self.doc.text)
+
+    def keep_caret(self):
+        """The caret back where the open list writes (ac_caret). Flet sends a property only when it differs from what it
+        last sent, and the field's own moves do not change it on this side: the same place set twice in a row (↑ then
+        ↓) would not reach the field, so every other key left the caret moved. `directional` flips each time (no
+        visible change for a caret), so the selection always differs and is always sent."""
+        self._caret_flip = not getattr(self, "_caret_flip", False)
+        self.editor.selection = ft.TextSelection(base_offset=self.ac_caret, extent_offset=self.ac_caret,
+                                                 directional=self._caret_flip)
 
     def complete_by_hand(self):
         """The completion list asked for with Ctrl+Space (also ⌘+Space, when macOS does not take it for Spotlight):
@@ -3703,8 +3809,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
             self.ac_index = (self.ac_index + (1 if key == "Arrow Down" else -1)) % n
             self._nav_until = time.monotonic() + 0.4
             self.draw_completions()
-            # the field moved the caret as well: put it back
-            self.editor.selection = ft.TextSelection(base_offset=self.ac_caret, extent_offset=self.ac_caret)
+            self.keep_caret()                         # the field moved the caret as well: put it back
             self.page.update()
             await self.ac_list.scroll_to(offset=max(0, (self.ac_index - POPUP_ROWS + 1) * POPUP_ROW_H),
                                          duration=0)
@@ -3747,7 +3852,14 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         if song.draft_song is not None and not song.sections:   # only a chordsheet.com chart: always the grid style
             song_look[CHART_ONLY] = True
         elif not song.sections and (song.draft_pdf or song.draft_text is not None):   # only an external file ({ext})
-            song_look[EXT_ONLY] = "pdf" if song.draft_pdf else "text"
+            # a Modern Sheet PDF seen transposed is drawn from its .chs: the options of a drawn song then act on it
+            song_look[EXT_ONLY] = ("pdf_song" if song.draft_pdf_song is not None else "pdf") if song.draft_pdf else "text"
+            if song.draft_pdf_song is not None:      # Appearance shows the style it is redrawn in
+                song_look[PDF_SONG_LOOK] = pdf_song_look(song.draft_pdf_song)
+        if song.draft_pdf and (song.draft_marks or song.draft_notes):    # Appearance › Page offers to hide them
+            song_look[HAS_PDF_NOTES] = True
+            if song.draft_pdf_song is not None:      # transposed, redrawn: hidden unless shown (SPEC §2.2c)
+                song_look[PDF_MOVED] = True
         if trial:
             song.meta.update(trial)
             if "notation" in trial:                  # over the sections' own {notation} too
@@ -3817,7 +3929,9 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                     self.scale *= self.zoom
             # the same metrics the layout measured with: page_shapes positions text by them
             metrics = registry(self.opts["theme"])
-            self.show_marker_button(any(o[0] == "image" for p in self.dl.pages for o in p))
+            # hidden notes ({pdf_notes: hide}) are not written on either: the button comes back when they are shown
+            self.show_marker_button(any(o[0] == "image" for p in self.dl.pages for o in p)
+                                    and self.look_value("pdf_notes") != "hide")
             self.page_views = [
                 ft.Container(
                     width=pw * self.scale, height=shown_h * self.scale, bgcolor=ft.Colors.WHITE,
@@ -4303,7 +4417,8 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         open folder (the main one during a search); with External file the file copied as it is, cited by {ext}."""
         if not self.root:
             return
-        picked = await ImportDialog(self.page, self.picker).run()
+        picked = await ImportDialog(self.page, self.picker,
+                                    link_import.link_importers(plugins.installed(self.plugins_dir()))).run()
         if not picked:
             return
         devlog.log("import", what=picked.kind, name=picked.name, external=picked.external)
@@ -4317,8 +4432,10 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
             await self.import_zip_file(f, picked.src)
         elif picked.kind == "ireal":
             await self.import_ireal(picked.text)
+        elif picked.kind == "link":                    # a pasted link: its importer reads it (SPEC §9h)
+            await self.import_link(picked.importer, picked.text)
         elif picked.kind == "chordsheet":
-            await self.import_chordsheet(picked.text, picked.name)
+            await self.import_chordsheet(picked.text, Path(picked.name).stem)
         elif picked.kind == "chordpro":
             await self.import_chordpro(dest, picked.text, Path(picked.name).stem)
         elif picked.kind == "chords":                  # chords written over the words (SPEC §9e)
@@ -4479,7 +4596,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
             self.toast(tr("lib.import_chs_failed", err=err))
             return
         self.rescan()
-        self.open_song(path, edit=True)
+        self.open_song(path)
         self.toast(tr("lib.imported_chs", name=path.name, folder=self.place_label(dest)))
         self.run(self.sync_now())
 
@@ -4539,16 +4656,37 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
             pro = chords_over.to_chordpro(text, title=title or chords_over.heading_title(text), artist=artist)
         await self.import_chordpro(dest, pro, title or "Song")
 
-    async def import_chordsheet(self, text: str, file_name: str | None):
-        """A source text, or (no file name) a public link, read from the site now and only once; then opened."""
-        dest = self.target_folder()
-        title, artist, origin = Path(file_name or "").stem, "", ""
+    def plugins_dir(self) -> Path | None:
+        """Where the link import plugins are installed (SPEC §9h): the app's data, outside the library (not synced)."""
+        data = os.environ.get("FLET_APP_STORAGE_DATA")
+        return Path(data) / "plugins" if data else None
+
+    async def import_link(self, importer: link_import.LinkImporter, link: str):
+        """A pasted link (SPEC §9h): its importer reads it now (the network, once), then the import of the kind it
+        gives (the same as a file of that kind); a plugin's song in the lyrics view, as a text with chords over it."""
         try:
-            if file_name is None:
-                origin = text
-                text, title, artist = await asyncio.to_thread(chordsheet_com.fetch_public, text)
-                if not text.strip():
-                    raise chordsheet_com.SiteError(tr("csm.empty"))
+            got = await asyncio.to_thread(importer.fetch, link)
+        except (chordsheet_com.SiteError, plugins.PluginError, OSError, ValueError) as err:
+            self.toast(tr("lib.import_chs_failed", err=err))
+            return
+        devlog.log("import link", importer=importer.id, what=got.kind, title=got.title)
+        dest = self.target_folder()
+        if got.kind == "ireal":
+            await self.import_ireal(got.text)
+        elif got.kind == "chordsheet":
+            await self.import_chordsheet(got.text, got.title, got.artist, got.origin)
+        elif got.kind == "chordpro":
+            await self.import_chordpro(dest, got.text, got.title or "ChordPro")
+        elif got.kind == "chords":
+            title = got.title or chords_over.heading_title(got.text) or "Song"
+            await self.import_chordpro(dest, chords_over.to_chordpro(got.text, title=title, artist=got.artist), title)
+        elif got.kind == "chs":
+            await self.import_chs_file(library.safe_filename(got.title or "Song") + ".chs", got.text.encode(), None)
+
+    async def import_chordsheet(self, text: str, title: str, artist: str = "", origin: str = ""):
+        """A chordsheet.com source (from a file, or read from a public link by its importer); then opened."""
+        dest = self.target_folder()
+        try:
             path, problems = await asyncio.to_thread(chordsheet_com.import_text, dest, text, title, artist, origin)
         except (chordsheet_com.SiteError, OSError, ValueError) as err:
             self.toast(tr("lib.import_chs_failed", err=err))

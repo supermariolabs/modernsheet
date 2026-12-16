@@ -61,10 +61,11 @@ The directives at the top of the file, before the first section, describe the so
 | `bar_width` | `{bar_width: fit}` | `uniform` (equal bars, the app's *Grid*) or `fit`. See [Layout](#layout). |
 | `bars_per_line` | `{bars_per_line: 6}` | Bars per row. See [Layout](#layout). |
 | `row_spacing` | `{row_spacing: wide}` | Space between rows: `compact`, `normal`, `wide`, `extra` or a percentage between 50% and 300% (`120%`). |
-| `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), `chords`, only the grid of chords (no notes, no words), or `lead`, the lead sheet |
+| `view` | `{view: lyrics}` | How the song opens: `lyrics`, words with the chords above (lines of words alone are allowed), `chords`, only the grid of chords (no notes, no words), or `lead`, the lead sheet. In the lyrics view the default style is Clean in the Legible font, unless the song sets its own `{theme}` or `{font}` |
 | `chords` | `{chords: hide}` | Lyrics view without chords, with the words and the annotations: for singers |
 | `columns` | `{columns: 2}` | Two columns: in the lyrics view the words run down the left column, then the right one; on the lead sheet two pages side by side on the sheet |
 | `orientation` | `{orientation: landscape}` | The page sideways (`landscape`) or upright (`portrait`, the default), in both views |
+| `pdf_notes` | `{pdf_notes: hide}` | The notes written over an external PDF (highlighter, text, handwriting, whiteout) shown (`show`, the default) or hidden (`hide`); in the app *Appearance › Page › Notes on the PDF* |
 | `key_check` | `{key_check: off}` | No key check in the editor: in the header for the whole song, before a row for the disagreement starting there (the ✕ of the disagreement writes it) |
 | `link` | `{link: https://youtu.be/… \| Live version $pdf}` | A reference link for the song (a video, a recording): in the app a button over the sheet opens it in the browser; with a name after `\|` it shows that instead of the address; with `$pdf` it is in the PDF too, under the title, clickable. More than one is fine |
 | `staff_size` `chord_size` `lyric_size` `note_size` | `{chord_size: 120%}` | This song's sizes, as a percentage (50%–200%): staff and notes, chord symbols, lyrics, annotations and `{text}` lines. They win over the app's settings; in the app *Appearance › Save in the song* writes them. |

@@ -57,6 +57,15 @@ class Parser(v1.Parser):
             else:
                 self.song.draft_notes.append(n)
             return
+        if name == "pdf_notes":                 # 0.121, SPEC §2.2d: the notes over an external PDF shown or hidden
+            if self.song.sections:
+                self.warn("{pdf_notes} applies to the whole song: write it in the header, before the first section")
+            v = value.strip().lower()
+            if v in ("show", "hide"):
+                self.song.meta["pdf_notes"] = v
+            else:
+                self.warn(f"pdf_notes '{value}': expected show or hide")
+            return
         if name == "voicings":                  # 0.80, SPEC §2.4c: piano keyboards on the sheet
             if self.song.sections:
                 self.warn("{voicings} applies to the whole song: write it in the header, before the first section")
@@ -84,6 +93,8 @@ class Parser(v1.Parser):
 
     def parse(self) -> Song:
         song = super().parse()
+        if song.draft_pdf and self.transpose:         # a Modern Sheet PDF moves too: its song, transposed (SPEC §2.2c)
+            song.draft_pdf_song = self.pdf_song(song.draft_pdf)
         if (song.draft_marks or song.draft_notes) and not song.draft_file.lower().endswith(".pdf"):
             self.warn(f"{'highlight' if song.draft_marks else 'pen'}: only over the pages of an external PDF "
                       "({ext: file.pdf})")
@@ -108,6 +119,20 @@ class Parser(v1.Parser):
             song.draft_text = transpose_text(song.draft_text, self.transpose,
                                              song.meta.get("key", "") if song.key_written else "")
         return song
+
+    def pdf_song(self, path: str) -> Song | None:
+        """The song attached to a Modern Sheet PDF (pdf_source), transposed as this one; None for another PDF."""
+        from .. import pdf_source
+        from ..parser import parse
+        try:
+            chs = pdf_source.attached(Path(path).read_bytes())
+        except OSError:
+            return None
+        if chs is None or not pdf_source.standalone(chs):
+            return None
+        sub = parse(chs, self.transpose)
+        self.song.warnings.extend(f"ext: {w}" for w in sub.warnings)
+        return sub
 
     DRAFT_RE = v1.re.compile(r'(?:\$tmp\s*=\s*)?(?:"([^"]+)"|(.+))$')   # "$tmp=" of the first {draft}: optional
     DRAFT_TYPES = (".txt", ".pdf")              # .pdf: its pages drawn where the platform can (pdf_pages.py)

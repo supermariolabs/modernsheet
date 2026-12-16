@@ -13,13 +13,23 @@ import zlib
 
 SUBTYPE = b"/text#2Fx-modernsheet-chs"      # the stream's /Subtype: the MIME type, its slash written #2F
 TAG = "pdf"                                  # the tag of a song imported from a PDF (SPEC §9)
-_CITES = re.compile(r"^\s*\{\s*(ext|draft|musicxml)\s*:", re.M | re.I)
 _TAGS = re.compile(r"^(\s*\{\s*tags\s*:)(.*)\}\s*$", re.I)
 
 
 def standalone(text: str) -> bool:
-    """Whether the song stands by itself: no {ext} (or {draft}) and no {musicxml} line, the files it would need."""
-    return not _CITES.search(text)
+    """Whether the song stands by itself and has something in it: it cites no file ({ext} or {draft}, {musicxml}:
+    library.cited_files, the same files that go with it when it is copied or zipped)."""
+    from .library import cited_files
+    return bool(text.strip()) and not cited_files(text)
+
+
+def song_name(text: str, fallback: str) -> str:
+    """The file name of the song attached to a PDF, when it is imported: its title, as the app names a song's files
+    (the PDF's own name may carry a transposition, "Title_+2"), else `fallback`."""
+    from .library import safe_filename
+    m = re.search(r"^\s*\{\s*(?:title|t)\s*:\s*(.*?)\s*\}\s*$", text, re.M | re.I)
+    title = safe_filename(m.group(1)) if m and m.group(1).strip() else ""
+    return f"{title or fallback}.chs"
 
 
 def attach(c, text: str, name: str) -> None:

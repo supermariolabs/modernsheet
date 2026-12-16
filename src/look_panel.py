@@ -15,24 +15,31 @@ import flet as ft
 import palette as pal
 from note_editor import SELECT, TOOL_BORDER, tool, tool_group
 
-from modernsheet import blocks, fonts, ui_icons as ic
+from modernsheet import blocks, fonts, lyrics_look, ui_icons as ic
 from modernsheet.i18n import tr, tr_count
 from modernsheet.model import row_spacing_factor
 from modernsheet.settings import SIZE_KEYS, SIZE_RANGE
 
 TABS = ("page", "chords", "sizes")
 # the options of each tab; each one is a directive of the song's header with the same name
-TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "orientation"),
+TAB_KEYS = {"page": ("view", "theme", "font", "bar_width", "columns", "orientation", "pdf_notes"),
             "chords": ("chords", "chord_symbols", "note_names", "label_colors", "notation", "voicings"),
             "sizes": (*SIZE_KEYS, "row_spacing")}
 LOOK_KEYS = tuple(k for keys in TAB_KEYS.values() for k in keys)
-DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show", "voicings": "hide"}     # not preferences: what a song is without them
+DEFAULTS = {"view": "lead", "columns": "1", "orientation": "portrait", "chords": "show", "voicings": "hide",
+            "pdf_notes": "show"}     # not preferences: what a song is without them
 ROW_NAMES = {"compact": 75, "normal": 100, "wide": 130, "extra": 160}
 CHART_ONLY = "_chart_only"      # in song_look: the song is only a chordsheet.com draft, drawn in the grid style
-EXT_ONLY = "_ext_only"          # in song_look: the song is only an external text ("text") or PDF ("pdf"), {ext}
+HAS_PDF_NOTES = "_pdf_notes"    # in song_look: the song has notes over its external PDF's pages ({highlight}, {pen}…)
+PDF_MOVED = "_pdf_moved"        # in song_look: its Modern Sheet PDF is seen transposed, redrawn: its notes hidden by default
+PDF_SONG_LOOK = "_pdf_song_look"    # in song_look: the look the redrawn attached song brings (modernsheet.pdf_song_look)
+EXT_ONLY = "_ext_only"          # in song_look: the song is only an external text ("text") or PDF ("pdf"; "pdf_song": a
+#                                 Modern Sheet PDF seen transposed, drawn from its .chs), {ext}
 # what still acts on a song that is only an external file (SPEC §2.2c): a text's header is in the style and font
 # chosen, on the page chosen; a PDF's pages only take the page's orientation
-EXT_KEYS = {"text": ("theme", "font", "orientation"), "pdf": ("orientation",)}
+EXT_KEYS = {"text": ("theme", "font", "orientation"), "pdf": ("orientation", "pdf_notes"),
+            "pdf_song": ("theme", "font", "orientation", "pdf_notes", "chord_symbols", "note_names", "label_colors",
+                         "chord_size", "note_size")}       # a Modern Sheet PDF seen transposed: drawn from its .chs (SPEC §2.2c)
 OFF_OPACITY = 0.38              # an option that does nothing on the sheet shown: there, but greyed and not active
 SIZE_STEP = 10
 EDGE_COLOR = ft.Colors.OUTLINE_VARIANT
@@ -129,12 +136,16 @@ class LookPanel:
                                   opt("columns"))
         self.orient_seg = choice([(v, tr(f"ed.orientation.{v}"), None) for v in ("portrait", "landscape")],
                                  opt("orientation"))
+        # the notes over an external PDF's pages (SPEC §2.2d), only for a song that has some ({pdf_notes})
+        self.pdf_notes_seg = choice([("show", tr("ed.pdf_notes.show"), None),
+                                     ("hide", tr("ed.pdf_notes.hide"), tr("ed.pdf_notes_tip"))], opt("pdf_notes"))
         self.width_row = option(tr("ed.look.bars"), self.width_seg)
         self.view_row, self.theme_row = option(tr("ed.look.view"), self.view_seg), option(tr("ed.look.style"), self.theme_seg)
         self.look_rows: dict[str, ft.Container] = {     # every option's row, by its key: greyed where it does nothing
             "view": self.view_row, "theme": self.theme_row, "font": option(tr("ed.look.font"), self.font_seg),
             "bar_width": self.width_row, "columns": option(tr("ed.look.columns"), self.columns_seg),
-            "orientation": option(tr("ed.look.orientation"), self.orient_seg)}
+            "orientation": option(tr("ed.look.orientation"), self.orient_seg),
+            "pdf_notes": option(tr("ed.look.pdf_notes"), self.pdf_notes_seg)}
         page = [self.look_rows[k] for k in TAB_KEYS["page"]]
 
         # chords and notes
@@ -227,6 +238,7 @@ class LookPanel:
         self.width_row.visible = self.staff_stepper.visible = view != "lyrics"
         self.notation_row.visible = view == "lead"
         self.hide_row.visible = view == "lyrics"
+        self.look_rows["pdf_notes"].visible = bool(self.song_look.get(HAS_PDF_NOTES))
         chart = bool(self.song_look.get(CHART_ONLY))
         grid = chart or (self.look_value("theme") == "grid" and view != "lyrics")
         for row, on in ((self.view_row, not chart), (self.theme_row, not chart), (self.colors_row, True),
@@ -254,6 +266,15 @@ class LookPanel:
     def baseline(self, key: str):
         """What the sheet shows for an option without the trial: the song's directive, else the preference."""
         v = self.song_look.get(key)
+        if v is None and key == "pdf_notes" and self.song_look.get(PDF_MOVED):
+            v = "hide"                               # transposed, redrawn: the notes off unless shown (SPEC §2.2c)
+        if v is None and key in self.song_look.get(PDF_SONG_LOOK, {}):
+            v = self.song_look[PDF_SONG_LOOK][key]   # a Modern Sheet PDF redrawn transposed: its song's look (§2.2c)
+            if key == "font" and "theme" in self.trial:
+                v = None                             # another style tried: that style's font
+        elif v is None and key in ("theme", "font") and self.look_value("view") == "lyrics":
+            # the lyrics view's own style for what the song does not say (modernsheet.lyrics_look, SPEC §4.9)
+            v = lyrics_look({**self.song_look, **{k: self.trial[k] for k in ("theme",) if k in self.trial}}).get(key)
         if key == "font":                            # the song's, the preference, or the style's own
             theme = self.look_theme()
             own = fonts.THEME_FONTS[theme]
@@ -302,8 +323,12 @@ class LookPanel:
                 out[k] = "" if v == 100 else f"{v}%"
             elif k == "row_spacing":
                 out[k] = "" if v == 100 else names.get(v, f"{v}%")
-            elif k == "font":
-                out[k] = "" if v == fonts.THEME_FONTS[self.look_theme()][0] else v
+            elif k == "font":                        # the font the sheet has without a directive: no directive
+                theme = self.look_theme()
+                lyrics = self.look_value("view") == "lyrics" and lyrics_look({"theme": theme}).get("font")
+                out[k] = "" if v == (lyrics or fonts.THEME_FONTS[theme][0]) else v
+            elif k == "pdf_notes" and self.song_look.get(PDF_MOVED):
+                out[k] = str(v)                      # transposed the notes are hidden without it: Show is written
             else:
                 out[k] = "" if DEFAULTS.get(k) == v else str(v)
         return out
@@ -329,7 +354,7 @@ class LookPanel:
     def show_look(self):
         """Every control as the sheet is shown, the tabs and the footer as the trial is."""
         segs = {"view": self.view_seg, "theme": self.theme_seg, "bar_width": self.width_seg, "columns": self.columns_seg,
-                "orientation": self.orient_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
+                "orientation": self.orient_seg, "pdf_notes": self.pdf_notes_seg, "chord_symbols": self.jazz_seg, "note_names": self.names_seg,
                 "label_colors": self.colors_seg, "notation": self.notation_seg, "chords": self.hide_seg,
                 "voicings": self.voicings_seg}
         theme = self.look_theme()

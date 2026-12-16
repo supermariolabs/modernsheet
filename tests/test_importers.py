@@ -478,7 +478,8 @@ def test_the_import_window_takes_one_source():
     d.link.value = _ireal_link(music, playlist="")
     d.refresh()
     assert state() == (True, False, False) and "Lunedì in Do" in d.status.value
-    assert d.picked.kind == "ireal" and d.picked.text == d.link.value and d.picked.name is None
+    p = d.picked
+    assert (p.kind, p.importer.id) == ("link", "ireal") and p.text == d.link.value and p.name is None
     d.clear_link()
     assert state() == (False, False, True)
     d.set_file("Prove.html", '<a href="' + _ireal_link(music, "C", "Prove", _ireal_song(music, title="Martedì")) + '">')
@@ -487,7 +488,7 @@ def test_the_import_window_takes_one_source():
     assert state() == (False, False, True) and d.file is None
     d.link.value = "https://www.chordsheet.com/public/ABCDEF"
     d.refresh()
-    assert not d.ok.disabled and d.picked.kind == "chordsheet" and "ABCDEF" in d.status.value
+    assert not d.ok.disabled and d.picked.importer.id == "chordsheet" and "ABCDEF" in d.status.value
     d.link.value = "https://www.chordsheet.com/song/12/x"
     d.refresh()
     assert d.ok.disabled
@@ -552,10 +553,13 @@ def test_a_modern_sheet_pdf_comes_back_as_its_song():
             self.tasks.append(fn)
     page = Page()
     d = ImportDialog(page, None)
-    d.set_file("Prova.pdf", data)
+    d.set_file("foglio.pdf", b"%PDF-1.4")                  # a PDF of no song first: External file ticked and fixed
+    assert d.external.value and d.external.disabled
+    d.set_file("Prova_+2.pdf", data)                       # then a Modern Sheet one (exported transposed): unticked
     assert d.found.kind == "pdf_chs" and not d.external.value and not d.external.disabled and not d.ok.disabled
     p = d.picked
-    assert (p.kind, p.name, p.external) == ("chs", "Prova.chs", False)
+    assert (p.kind, p.name, p.external) == ("chs", "Prova.chs", False)      # named by its title, not the PDF
+    assert pdf_source.song_name("{title: }\n", "x") == "x.chs" and pdf_source.song_name("[C]", "y") == "y.chs"
     assert p.data.decode() == text.replace("{tags: jazz}", "{tags: jazz, pdf}")
 
     async def answer(yes: bool):
@@ -996,6 +1000,160 @@ def test_import_an_external_pdf_into_the_library(tmp_path, monkeypatch):
     app.run = lambda coro: coro.close()
     asyncio.run(app.open_import())
     (song, edit), = opened
-    assert edit and "{ext: Foglio.draft.pdf}" in song.read_text()
+    assert not edit and "{ext: Foglio.draft.pdf}" in song.read_text()      # opened closed, like every song
     assert (tmp_path / "Foglio.draft.pdf").read_bytes() == b"%PDF-1.4 fake" and library.read_info(song).ext == "pdf"
     assert '"import"' in devlog._file.getvalue()
+
+
+# ---- link import plugins (SPEC §9h)
+PLUGIN_DIR = Path(__file__).resolve().parents[1] / "examples-import" / "esempio_plugin"
+
+
+def _manifest(**changes):
+    import json
+    data = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
+    data.update(changes)
+    return data
+
+
+def test_a_plugin_is_rules_checked_before_it_is_installed():
+    """plugin.json (SPEC §9h): the fields it needs, every pattern on a named site, a known `as`; nothing else is read."""
+    import pytest
+    from modernsheet import plugins
+    p = plugins.parse_manifest(_manifest())
+    assert (p.id, p.kind, p.extract.cls, p.extract.inside) == ("app.modernsheet.esempio", "chords", "chiave", "pre")
+    assert p.matches("https://example.com/brani/la-strada") and p.matches("https://www.example.com/brani/x")
+    assert not p.matches("https://example.org/brani/x") and not p.matches("ftp://example.com/brani/x")
+    for bad in ({"plugin_format": 2}, {"id": "Con Spazi"}, {"match": ["*"]}, {"match": ["https://*/x"]},
+                {"match": []}, {"as": "python"}, {"extract": {"class": "x"}}, {"name": ""},
+                {"extract": {"tag": "div", "pattern": "("}}):
+        with pytest.raises(plugins.PluginError):
+            plugins.parse_manifest(_manifest(**bad))
+    with pytest.raises(plugins.PluginError):
+        plugins.read_package(b"PK\x03\x04 not a zip")
+    with pytest.raises(plugins.PluginError):
+        plugins.read_package(b"x" * (plugins.MAX_ZIP + 1))
+
+
+def test_plugins_installed_switched_off_updated_and_removed(tmp_path):
+    """A plugin installed from its .zip or its plugin.json, into a folder of its own; switched off it is kept but not
+    offered to Import; a new version replaces it and stays as it was; removed, it is gone."""
+    import json
+    from modernsheet import link_import, plugins
+    zipped = (PLUGIN_DIR.parent / "esempio_plugin.zip").read_bytes()
+    p, old = plugins.install(tmp_path, zipped)
+    assert old is None and (tmp_path / p.id / "plugin.json").exists()
+    assert [x.id for x in plugins.installed(tmp_path)] == [p.id]
+    link = "https://example.com/brani/la-strada-del-mare"
+    found = link_import.for_link(link, link_import.link_importers(plugins.installed(tmp_path)))
+    assert found and found[0].id == p.id and "Esempio di plugin" in found[1]
+    plugins.set_enabled(tmp_path, p.id, False)
+    assert not plugins.installed(tmp_path)[0].enabled
+    assert link_import.for_link(link, link_import.link_importers(plugins.installed(tmp_path))) is None
+    newer, old = plugins.install(tmp_path, json.dumps(_manifest(version="1.1.0")).encode())
+    assert old.version == "1.0.0" and newer.version == "1.1.0" and not plugins.installed(tmp_path)[0].enabled
+    plugins.remove(tmp_path, p.id)
+    assert plugins.installed(tmp_path) == [] and not (tmp_path / p.id).exists()
+    assert plugins.installed(tmp_path / "nothing") == [] and plugins.installed(None) == []
+
+
+def test_a_plugin_reads_its_part_of_the_page():
+    """The page read with the example plugin: only the <pre><div class="chiave"> (chords over their syllables, spaces
+    kept, the chord spans gone), the title and artist from their tags; the song imported as chords over the words."""
+    import pytest
+    from modernsheet import chordpro, chords_over, parse, plugins
+    page = (PLUGIN_DIR / "pagina.html").read_text(encoding="utf-8")
+    p = plugins.parse_manifest(_manifest())
+    got = plugins.run(p, "https://example.com/brani/la-strada-del-mare", fetch=lambda link: page)
+    assert (got.kind, got.title, got.artist) == ("chords", "La strada del mare", "Modern Sheet")
+    assert got.text.startswith("C             Am\nScendo piano") and "pubblicita" not in got.text
+    assert "\n\nF            C\nOh, strada del mare," in got.text and "<span" not in got.text
+    assert chords_over.looks_like(got.text)
+    chs = chordpro.convert(chords_over.to_chordpro(got.text, title=got.title, artist=got.artist))[0].chs
+    song = parse(chs)
+    assert not song.warnings and song.meta["title"] == "La strada del mare"
+    by_url = plugins.run(plugins.parse_manifest(_manifest(title="from_url", artist="")),
+                         "https://example.com/brani/la-strada-del-mare.html", fetch=lambda link: page)
+    assert (by_url.title, by_url.artist) == ("La strada del mare", "")
+    with pytest.raises(plugins.PluginError):                     # a page without the part: said, nothing imported
+        plugins.run(p, "https://example.com/brani/x", fetch=lambda link: "<html><pre>niente</pre></html>")
+    only = plugins.Rule(tag="div", cls="chiave", inside="pre", pattern=r"Oh, (strada del mare)")
+    assert plugins.extract(page, only) == "strada del mare"
+
+
+def test_the_import_window_offers_a_plugin_for_its_links():
+    """A link of a plugin's site in Import: the plugin named, Import enabled, the link handed to it."""
+    from import_dialog import ImportDialog
+    from modernsheet import link_import, plugins
+
+    class Page:
+        def update(self, *a):
+            pass
+    d = ImportDialog(Page(), None, link_import.link_importers([plugins.parse_manifest(_manifest())]))
+    d.link.value = "https://example.com/brani/la-strada-del-mare"
+    d.refresh()
+    assert not d.ok.disabled and "Esempio di plugin" in d.status.value
+    assert (d.picked.kind, d.picked.importer.id) == ("link", "app.modernsheet.esempio")
+    d.link.value = "https://example.org/brani/x"                 # no importer knows it
+    d.refresh()
+    assert d.ok.disabled
+
+
+def test_the_app_imports_what_a_link_importer_gives(tmp_path):
+    """App.import_link: the importer read in a thread, then the import of the kind it gives; an error is said."""
+    import asyncio
+    import types
+    import main
+    from modernsheet import plugins
+    app = object.__new__(main.App)
+    done, said = [], []
+    app.target_folder = lambda: tmp_path
+    app.toast = said.append
+    app.import_ireal = lambda text: _record(done, "ireal", text)
+    app.import_chordsheet = lambda text, title, artist="", origin="": _record(done, "chordsheet", title, origin)
+    app.import_chordpro = lambda dest, text, name: _record(done, "chordpro", name, "{title: La strada" in text)
+    app.import_chs_file = lambda name, data, src: _record(done, "chs", name)
+
+    class Fake:
+        id = "x"
+
+        def __init__(self, got):
+            self.got = got
+
+        def fetch(self, link):
+            if isinstance(self.got, Exception):
+                raise self.got
+            return self.got
+    page = (PLUGIN_DIR / "pagina.html").read_text(encoding="utf-8")
+    got = plugins.run(plugins.parse_manifest(_manifest()), "https://example.com/brani/a", fetch=lambda link: page)
+    for fetched in (got, plugins.Fetched("ireal", "irealb://x"), plugins.Fetched("chordsheet", "C", "T", "", "u"),
+                    plugins.Fetched("chs", "{title: Uno}\n", "Uno/Due")):
+        asyncio.run(app.import_link(Fake(fetched), "https://example.com/brani/a"))
+    assert done == [("chordpro", "La strada del mare", True), ("ireal", "irealb://x"), ("chordsheet", "T", "u"),
+                    ("chs", "Uno Due.chs")]
+    asyncio.run(app.import_link(Fake(plugins.PluginError("niente")), "https://example.com/brani/a"))
+    assert len(said) == 1 and "niente" in said[0]
+
+
+async def _record(done, *what):
+    done.append(what)
+
+
+def test_make_plugin_builds_the_zip_the_app_installs(tmp_path, capsys):
+    """tools/make_plugin.py: the JSON checked as the app checks it, then a .zip named <id>-<version>.zip with it as
+    plugin.json; a wrong JSON writes nothing and says why."""
+    import importlib.util
+    import json
+    from modernsheet import plugins
+    spec = importlib.util.spec_from_file_location("make_plugin", PLUGIN_DIR.parents[1] / "tools" / "make_plugin.py")
+    tool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tool)
+    src = tmp_path / "mio.json"
+    src.write_text(json.dumps(_manifest(version="2.0.0")), encoding="utf-8")
+    assert tool.main([str(src), "--check"]) == 0 and not list(tmp_path.glob("*.zip"))
+    assert tool.main([str(src), "-o", str(tmp_path / "out")]) == 0
+    built = tmp_path / "out" / "app.modernsheet.esempio-2.0.0.zip"
+    plugin, _ = plugins.install(tmp_path / "plugins", built.read_bytes())
+    assert plugin.version == "2.0.0"
+    src.write_text(json.dumps(_manifest(match=["*"])), encoding="utf-8")
+    assert tool.main([str(src)]) == 1 and "match" in capsys.readouterr().err

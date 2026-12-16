@@ -1,6 +1,7 @@
 # Lezione 14 di 28 — Vista Testo: la vista Testo: le parole con gli accordi sopra la sillaba, senza pentagramma.
 # Brano originale per la vista Testo: parole con gli accordi sopra la sillaba, senza battute (come un ChordPro importato).
 # Togliendo {view: lyrics} e aggiungendo le stanghette diventa uno spartito.
+# In vista Testo lo stile di base è Clean con il font Legible: {theme} o {font} nel brano lo cambiano.
 {format: v2}
 {view: lyrics}
 {title: 014 · Vista Testo}

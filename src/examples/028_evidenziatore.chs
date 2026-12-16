@@ -10,6 +10,8 @@
 #   nell'app Note › A mano › Scrivi, e si scrive sulla pagina con il pennino, il dito o il mouse.
 #   {whiteout: pagina tratto x,y x,y …}: il cancellino, un pennarello bianco che copre il PDF sotto (le note restano sopra):
 #   nell'app Note › Cancella › Cancellino. Qui copre il G della terza battuta, riscritto a penna come G7.
+#   {pdf_notes: hide} nell'intestazione (nell'app Aspetto › Pagina › Note sul PDF) mostra il PDF senza tutte queste note,
+#   che restano nel brano.
 #   Le sezioni scritte dopo vengono dalla pagina seguente, come nella lezione 26.
 {format: v2}
 {title: 028 · Evidenziatore}
