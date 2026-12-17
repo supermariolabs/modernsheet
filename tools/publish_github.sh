@@ -23,15 +23,16 @@ fi
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
 msg=${1:-"Modern Sheet $version"}
 tree=$(git rev-parse "main^{tree}")
-# private/ (store publishing plan, accounts, listing material) never goes to GitHub: the published tree is main's
-# without it, built in a throwaway index so the working tree and the real index are untouched
+# private/ (store publishing plan, accounts, listing material) and .claude/ (the agent's settings and notes for the
+# development machines) never go to GitHub: the published tree is main's without them, built in a throwaway index so
+# the working tree and the real index are untouched
 idx=$(mktemp -u "${TMPDIR:-/tmp}/publish-index.XXXXXX")
 GIT_INDEX_FILE="$idx" git read-tree "$tree"
-GIT_INDEX_FILE="$idx" git rm -r -q --cached --ignore-unmatch private
+GIT_INDEX_FILE="$idx" git rm -r -q --cached --ignore-unmatch private .claude
 tree=$(GIT_INDEX_FILE="$idx" git write-tree)
 rm -f "$idx"
-if git ls-tree -r --name-only "$tree" | grep -q '^private/'; then
-    echo "private/ is still in the tree to publish: stopping." >&2
+if git ls-tree -r --name-only "$tree" | grep -qE '^(private|\.claude)/'; then
+    echo "private/ or .claude/ is still in the tree to publish: stopping." >&2
     exit 1
 fi
 if git rev-parse -q --verify refs/heads/github >/dev/null; then

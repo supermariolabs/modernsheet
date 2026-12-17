@@ -1097,7 +1097,8 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         return sorted(folders), sorted((s.path, s.mtime) for s in tree.walk())
 
     def setlist_files(self):
-        return sorted((p.name, p.stat().st_mtime_ns) for p in (self.root / setlist.FOLDER).glob("*" + setlist.EXT))
+        return [(p.relative_to(self.root).as_posix(), p.stat().st_mtime_ns) for p in setlist.files(self.root)] + \
+            [(f, 0) for f in setlist.all_folders(self.root)]          # an empty folder made or removed elsewhere too
 
     async def rescan_in_background(self, only_changes: bool = False):
         """Like rescan, reading off the UI thread: after a sync there may be a thousand new files to read."""
@@ -1223,8 +1224,8 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         """The library has its own round button, in one row with the other two; on a narrow screen "New folder" is
         its icon alone, so that the three fit."""
         narrow = (self.page.width or 1000) < 440
-        there = self.at_setlists()               # in the "Setlist" folder one makes setlists
-        self.folder_btn.visible, self.folder_icon_btn.visible = not narrow and not there, narrow and not there
+        there = self.at_setlists()               # in the "Setlist" folder one makes setlists (and folders of setlists)
+        self.folder_btn.visible, self.folder_icon_btn.visible = not narrow, narrow
         self.song_btn.visible, self.setlist_btn.visible = not there, there
         self.report_btn.visible = False
 
@@ -1513,14 +1514,24 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
             return
 
     def draw_setlists(self, cards: bool):
-        """The "Setlist" folder: its setlists in place of songs."""
+        """The "Setlist" folder, or one of its folders: their folders and setlists in place of songs."""
+        if not (self.root / setlist.FOLDER / self.sl_folder).is_dir() and self.sl_folder:
+            self.cwd = self.setlists_home                 # removed or renamed meanwhile (another device)
         self.place_actions()
+        parts = [p for p in self.sl_folder.split("/") if p]
+        up = self.sl_place("/".join(parts[:-1])) if parts else self.root
         self.crumbs.controls = [
-            ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(self.root)), ft.VerticalDivider(width=12),
+            ic.button("corner-left-up", tr("lib.up"), lambda e: self.go(up)), ft.VerticalDivider(width=12),
             ft.TextButton(content=ft.Row(tight=True, spacing=6, controls=[
                 ic.icon("house", ic.SMALL + 2, ft.Colors.PRIMARY), ft.Text(self.home_label())]),
-                on_click=lambda e: self.go(self.root), tooltip=tr("lib.home", name=self.home_label())),
-            ic.icon("chevron-right", ic.SMALL, ft.Colors.OUTLINE), ft.Text(tr("sl.folder"), weight=ft.FontWeight.W_600)]
+                on_click=lambda e: self.go(self.root), tooltip=tr("lib.home", name=self.home_label()))]
+        for i, label in enumerate([tr("sl.folder"), *parts]):
+            self.crumbs.controls.append(ic.icon("chevron-right", ic.SMALL, ft.Colors.OUTLINE))
+            if i == len(parts):
+                self.crumbs.controls.append(ft.Text(label, weight=ft.FontWeight.W_600))
+            else:
+                self.crumbs.controls.append(ft.TextButton(
+                    label, on_click=lambda e, p=self.sl_place("/".join(parts[:i])): self.go(p)))
         items, self._lazy, self._unfilled, self._drawn = self.setlist_items(cards), False, {}, None
         self.lib_index.visible = False
         view = self.cards if cards else self.items
@@ -1543,8 +1554,8 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
 
     def place_label(self, folder: Path) -> str:
         """`folder` for dialogs: "Google Drive › Jazz › Ballads" (main folder label, then the subfolders)."""
-        if folder == self.setlists_home:
-            return " › ".join([self.home_label(), tr("sl.folder")])
+        if folder.is_relative_to(self.setlists_home):         # the "Setlist" folder and its folders
+            return " › ".join([self.home_label(), tr("sl.folder"), *folder.relative_to(self.setlists_home).parts])
         if self.is_example(folder):
             return " › ".join([tr("lib.examples"), *folder.relative_to(EXAMPLES).parts])
         rel = folder.relative_to(self.root).parts if self.root and folder.is_relative_to(self.root) else None
@@ -1841,6 +1852,9 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
 
     async def new_folder(self, e=None):
         """Create a subfolder of the open folder (of the main folder during a search) and open it."""
+        if self.at_setlists():
+            await self.new_sl_folder()
+            return
         name = ft.TextField(label=tr("lib.folder_name"), autofocus=True, value="")
         where = self.target_folder()
         choice = await self.ask(tr("new_folder"), ft.Column(tight=True, controls=[

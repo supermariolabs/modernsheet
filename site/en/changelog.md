@@ -12,6 +12,21 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.123.3 — December 17, 2026 {#v0.123.3}
+
+[GitHub release]({{repo}}/releases/tag/v0.123.3) · apps for macOS, Windows, Linux and Android
+
+- **Key of the gig and sheet**: in setlists the key you play a song in is apart from the key you read it in. − and +
+  choose the key of the gig and the sheet follows it; with *Unlock transposition* (the row's ⋮ menu) a bar over the
+  preview moves the sheet alone, and a badge over the key says the transposition to set on the instrument (key F read in
+  E: +1). The keys of existing setlists stay the key of the gig, and the song never changes. Live, the strip at the top
+  shows the key and the instrument.
+- **What to print in the running order**: before the running order PDF or the full one, a window lets you choose the
+  details (artist, key of the gig, of the song and of the sheet, instrument, tempo, time signature, note for the
+  evening) and remembers the choice.
+- **Setlist folders**: inside *Setlists* you can make folders, even one inside another; a setlist's ⋮ menu moves it to
+  another folder or duplicates it in the same one, named "Copy of…".
+
 ## 0.121.3 — December 16, 2026 {#v0.121.3}
 
 [GitHub release]({{repo}}/releases/tag/v0.121.3) · apps for macOS, Windows, Linux and Android

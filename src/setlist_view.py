@@ -56,6 +56,7 @@ class Setlists:
         self.sl: setlist.Setlist | None = None               # the setlist on the screen (also behind one of its songs)
         self.sl_at = -1                                      # its selected row (-1: none, new rows go at the end)
         self.live: Live | None = None
+        self.sl_free: set[int] = set()                        # rows whose sheet is unlocked (id of the entry)
         self._sl_preview = self._sl_sync = 0
         self.wakelock = ft.Wakelock()
 
@@ -66,7 +67,18 @@ class Setlists:
         return self.root / ".setlists"
 
     def at_setlists(self) -> bool:
-        return self.root is not None and self.cwd == self.setlists_home
+        """The library screen is in the "Setlist" folder, or in one of its folders."""
+        return self.root is not None and self.cwd is not None and self.cwd.is_relative_to(self.setlists_home)
+
+    @property
+    def sl_folder(self) -> str:
+        """The open folder of setlists: "" for "Setlist" itself, "Jazz/2026" inside it."""
+        rel = self.cwd.relative_to(self.setlists_home).as_posix() if self.at_setlists() else "."
+        return "" if rel == "." else rel
+
+    def sl_place(self, folder: str) -> Path:
+        """Where the library screen shows a folder of setlists."""
+        return self.setlists_home / folder if folder else self.setlists_home
 
     def only_setlists(self, folder: library.Folder) -> bool:
         """The real folder of the files: not shown among the others, unless it holds songs too."""
@@ -98,10 +110,14 @@ class Setlists:
                 *([ft.Container(menu, right=0, top=0)] if menu else [])]))
 
     def setlist_items(self, cards: bool) -> list[ft.Control]:
-        """The setlists, as cards or as a list."""
-        lists = setlist.load_all(self.root)
+        """The folders and setlists of the open folder, as cards or as a list. A search looks in it and in the folders
+        inside it, and shows only setlists."""
+        here = self.sl_folder
         words = [w for w in library.fold(self.query).split() if w]
+        lists = setlist.load_all(self.root, None if words else here)
+        folders = [] if words else setlist.folders(self.root, here)
         if words:                                 # the search box, in this folder: the setlists, by name, date, note, songs
+            lists = [s for s in lists if not here or (setlist.folder_of(self.root, s) + "/").startswith(here + "/")]
 
             self.sl_songs = {x.path: x for x in self.tree.walk()}
 
@@ -116,11 +132,100 @@ class Setlists:
             lost = sum(1 for e in songs if not setlist.song_path(self.root, e))
             return " · ".join([x for x in (setlist.show_date(s.date), tr_count(len(songs), "songs"),
                                            tr("sl.lost_count", n=lost) if lost else "", s.note) if x])
+        def where(s: setlist.Setlist) -> str:          # found in a folder further down: which one
+            rel = setlist.folder_of(self.root, s)[len(here):].strip("/")
+            return " › ".join(rel.split("/")) if rel else ""
+
+        def name(f: str) -> str:
+            return f.rsplit("/", 1)[-1]
         if cards:
-            return [self.special_card("list-music", s.name, sub(s), COLOR, BG, s.note or s.name, lambda e, s=s: self.show_setlist(s),
-                                      self.setlist_menu(s)) for s in lists]
-        return [ft.ListTile(leading=ic.icon("list-music", 22, COLOR), title=ft.Text(s.name), subtitle=ft.Text(sub(s)),
-                            trailing=self.setlist_menu(s), on_click=lambda e, s=s: self.show_setlist(s)) for s in lists]
+            return [self.special_card("folder", name(f), tr_count(setlist.count(self.root, f), "setlists"), pal.AMBER, pal.AMBER_BG,
+                                      None, lambda e, f=f: self.go(self.sl_place(f)), self.sl_folder_menu(f)) for f in folders] + \
+                [self.special_card("list-music", s.name, " · ".join(x for x in (where(s), sub(s)) if x), COLOR, BG, s.note or s.name,
+                                   lambda e, s=s: self.show_setlist(s), self.setlist_menu(s)) for s in lists]
+        return [ft.ListTile(leading=ic.icon("folder", 22, pal.AMBER), title=ft.Text(name(f)),
+                            subtitle=ft.Text(tr_count(setlist.count(self.root, f), "setlists")),
+                            trailing=ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                            controls=[self.sl_folder_menu(f), ic.icon("chevron-right")]),
+                            on_click=lambda e, f=f: self.go(self.sl_place(f))) for f in folders] + \
+            [ft.ListTile(leading=ic.icon("list-music", 22, COLOR), title=ft.Text(s.name),
+                         subtitle=ft.Text(" · ".join(x for x in (where(s), sub(s)) if x)),
+                         trailing=self.setlist_menu(s), on_click=lambda e, s=s: self.show_setlist(s)) for s in lists]
+
+    def sl_folder_menu(self, folder: str) -> ft.Control:
+        """⋮ on a folder of setlists: rename, delete (when it is empty)."""
+        def item(icon: str, key: str, action, color=ic.COLOR):
+            return ft.PopupMenuItem(content=ft.Text(tr(key)), icon=ic.icon(icon, ic.SMALL + 2, color),
+                                    on_click=lambda e: self.run(action(folder)))
+        return self.watch_menu(ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical"), tooltip=tr("lib.folder_actions"), items=[
+            item("pencil-line", "lib.rename", self.rename_sl_folder), ft.PopupMenuItem(),
+            item("trash-2", "lib.delete_folder", self.delete_sl_folder, ft.Colors.ERROR)]))
+
+    async def new_sl_folder(self):
+        """A folder inside the open folder of setlists, then open it."""
+        name = ft.TextField(label=tr("lib.folder_name"), autofocus=True, value="")
+        if await self.ask(tr("new_folder"), ft.Column(tight=True, controls=[name, ft.Text(
+                tr("lib.new_in", folder=self.place_label(self.cwd)), size=12, color=ft.Colors.ON_SURFACE_VARIANT)]),
+                [(tr("cancel"), None), (tr("lib.create"), "ok")]) != "ok":
+            return
+        try:
+            folder = setlist.new_folder(self.root, self.sl_folder, (name.value or "").strip())
+        except OSError as err:
+            self.toast(tr("lib.folder_failed", err=err))
+            return
+        self.set_query("")
+        self.go(self.sl_place(folder))
+
+    async def rename_sl_folder(self, folder: str):
+        name = ft.TextField(label=tr("lib.folder_name"), value=folder.rsplit("/", 1)[-1], autofocus=True)
+        if await self.ask(tr("lib.rename"), ft.Column(tight=True, controls=[name]),
+                          [(tr("cancel"), None), (tr("lib.rename"), "ok")]) != "ok" or not (name.value or "").strip():
+            return
+        try:
+            setlist.rename_folder(self.root, folder, name.value.strip())
+        except OSError as err:
+            self.toast(tr("lib.folder_failed", err=err))
+            return
+        self.setlists_changed()
+
+    async def delete_sl_folder(self, folder: str):
+        """Only an empty one: its setlists are moved or deleted first, one by one, as one sees what goes."""
+        path = self.root / setlist.FOLDER / folder
+        if setlist.count(self.root, folder):
+            self.toast(tr("sl.folder_not_empty"))
+            return
+        if await self.ask(tr("sl.folder_delete_title", name=path.name), ft.Text(tr("sl.folder_delete_text")),
+                          [(tr("cancel"), None), (tr("ed.delete_confirm"), "delete")], danger=True) != "delete":
+            return
+        try:
+            for p in sorted(path.rglob("*"), reverse=True):      # empty folders inside it, hidden leftovers
+                p.rmdir() if p.is_dir() else p.unlink()
+            path.rmdir()
+        except OSError as err:
+            self.toast(tr("ed.delete_failed", err=err))
+            return
+        self.setlists_changed()
+
+    async def move_setlist(self, s: setlist.Setlist):
+        """To another folder of setlists, or to a new one inside it."""
+        here, places = setlist.folder_of(self.root, s), setlist.all_folders(self.root)
+        choice = ft.RadioGroup(value=here, content=ft.Column(spacing=0, controls=[
+            ft.Radio(value=f, label=self.place_label(self.sl_place(f))) for f in places]))
+        new = ft.TextField(label=tr("lib.move_new"), dense=True)
+        content = ft.Container(width=420, content=ft.Column(tight=True, spacing=12, controls=[
+            ft.Container(height=min(320, 48 * len(places)), content=ft.Column([choice], scroll=ft.ScrollMode.AUTO)), new]))
+        if await self.ask(tr("lib.move_title", name=s.name), content, [(tr("cancel"), None), (tr("lib.move"), "ok")]) != "ok":
+            return
+        folder = choice.value or ""
+        try:
+            if (new.value or "").strip():
+                folder = setlist.new_folder(self.root, folder, new.value.strip())
+            setlist.move(self.root, s, folder)
+        except OSError as err:
+            self.toast(tr("sl.failed", err=err))
+            return
+        self.toast(tr("sl.moved", where=self.place_label(self.sl_place(folder))))
+        self.setlists_changed()
 
     def setlist_menu(self, s: setlist.Setlist) -> ft.Control:
         def item(icon: str, key: str, action, color=ic.COLOR):
@@ -128,7 +233,7 @@ class Setlists:
                                     on_click=lambda e: self.run(action(s)))
         return self.watch_menu(ft.PopupMenuButton(icon=ic.icon("ellipsis-vertical"), tooltip=tr("sl.actions"), items=[
             item("pencil-line", "sl.edit", self.edit_setlist), item("copy-plus", "sl.duplicate", self.duplicate_setlist),
-            ft.PopupMenuItem(), item("trash-2", "ed.delete_confirm", self.delete_setlist, ft.Colors.ERROR)]))
+            item("folder-input", "lib.move", self.move_setlist), ft.PopupMenuItem(), item("trash-2", "ed.delete_confirm", self.delete_setlist, ft.Colors.ERROR)]))
 
     async def setlist_form(self, title: str, name: str = "", date: str | None = "", note: str = "",
                            ok: str = "lib.create") -> tuple[str, str, str] | None:
@@ -167,7 +272,7 @@ class Setlists:
         if not got:
             return
         try:
-            s = setlist.create(self.root, *got)
+            s = setlist.create(self.root, *got, folder=self.sl_folder)
         except OSError as err:
             self.toast(tr("sl.failed", err=err))
             return
@@ -243,6 +348,9 @@ class Setlists:
         self.sl_rows = ft.ReorderableListView(expand=True, show_default_drag_handles=False, on_reorder=self.on_sl_reorder,
                                               padding=ft.Padding.only(bottom=12))
         self.sl_pages = ft.ListView(expand=True, spacing=14, padding=ft.Padding.all(16))
+        # over the preview, for an unlocked row: the sheet's own − / + (SPEC §8.2d)
+        self.sl_sheet_bar = ft.Container(visible=False, bgcolor=BG, padding=ft.Padding.only(left=14, right=8, top=4, bottom=4),
+                                         border=ft.Border.only(bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)))
         self.sl_body = ft.Row(expand=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.STRETCH, controls=[
             ft.Container(width=LIST_W, bgcolor=ft.Colors.SURFACE, content=ft.Column(spacing=0, controls=[
                 self.sl_rows,
@@ -251,7 +359,7 @@ class Setlists:
                     ft.OutlinedButton(tr("sl.add_break"), icon=ic.icon("coffee", ic.SMALL + 2), on_click=self.add_break,
                                       tooltip=tr("sl.add_break_tip"))]),
                              padding=ft.Padding.all(12))])),
-            ft.VerticalDivider(width=1), self.sl_pages])
+            ft.VerticalDivider(width=1), ft.Column([self.sl_sheet_bar, self.sl_pages], spacing=0, expand=True)])
 
     def sl_share_menu(self) -> ft.Control:
         """Share (SPEC §8.2d): the running order as a PDF, or the setlist with all its songs as a .zip for another user."""
@@ -277,27 +385,53 @@ class Setlists:
                 continue
             found = "" if song.key else self.found_key(song)
             key = setlist.effective_key(song.key, e.key, found)
+            sheet = setlist.sheet_semis(song.key, e)
+            read = setlist.effective_key(song.key, setlist.key_for(sheet), found) if e.transpose else ""
             rows.append(setlist.PrintRow(song.title, song.artist, key, found=bool(key) and not song.key,
-                                         semis=setlist.semitones(song.key, e.key), own=song.key or found))
+                                         semis=setlist.semitones(song.key, e.key), own=song.key or found,
+                                         sheet=read or (offset_label(sheet) if e.transpose and sheet else ""),
+                                         inst=setlist.instrument(song.key, e), tempo=song.tempo, time=song.time, note=e.note))
         return rows
+
+    async def print_fields(self, title: str) -> tuple | None:
+        """What the running order prints (SPEC §8.2d): a box for each of setlist.PRINT_FIELDS, as chosen the last time."""
+        chosen = set(self.settings.setlist_print)
+        boxes = [ft.Checkbox(label=tr(f"sl.print.{f}"), value=f in chosen, data=f) for f in setlist.PRINT_FIELDS]
+        if await self.ask(title, ft.Column(tight=True, spacing=0, controls=[
+                ft.Text(tr("sl.print_help"), size=12, color=ft.Colors.ON_SURFACE_VARIANT), *boxes]),
+                [(tr("cancel"), None), (tr("sl.print_ok"), "ok")]) != "ok":
+            return None
+        fields = tuple(b.data for b in boxes if b.value)
+        if list(fields) != list(self.settings.setlist_print):
+            self.settings.setlist_print = list(fields)
+            self.run(self.save_settings())
+        return fields
+
+    def running_order(self, rows, fields):
+        return setlist.running_order(self.sl, rows, str(self.opts.get("paper", "A4")), tr("sl.from_key", own="{own}"),
+                                     tr("sl.not_found"), fields, tr("sl.sheet_in", tone="{tone}"), tr("sl.inst_word", n="{n}"))
 
     async def share_setlist_pdf(self):
         from modernsheet.pdf import pdf_bytes
+        fields = await self.print_fields(tr("sl.share_pdf"))
+        if fields is None:
+            return
         rows = self.sl_rows_for_print()
-        data = await asyncio.to_thread(lambda: pdf_bytes(setlist.running_order(
-            self.sl, rows, str(self.opts.get("paper", "A4")), tr("sl.from_key", own="{own}"), tr("sl.not_found"))))
+        data = await asyncio.to_thread(lambda: pdf_bytes(self.running_order(rows, fields)))
         await self.send_file(data, library.safe_filename(self.sl.name) + ".pdf", "pdf", "application/pdf", tr("sl.share_pdf"))
 
     async def share_setlist_full(self):
         """The running order and then every song there is, in its order, as the setlist shows it: in the evening's key,
         with its note over the title (lay_out). A song that cannot be drawn is left out and said."""
         from modernsheet.pdf import pdf_bytes_joined
+        fields = await self.print_fields(tr("sl.share_full"))
+        if fields is None:
+            return
         rows = self.sl_rows_for_print()
         entries = [e for e in self.sl.entries if setlist.song_path(self.root, e)]
 
         def make():
-            dls, failed = [setlist.running_order(self.sl, rows, str(self.opts.get("paper", "A4")),
-                                                 tr("sl.from_key", own="{own}"), tr("sl.not_found"))], []
+            dls, failed = [self.running_order(rows, fields)], []
             for e in entries:
                 try:
                     *_, built = self.lay_out(e)
@@ -331,6 +465,8 @@ class Setlists:
             self.leave_setlist()
             return
         self.screen, self.sl_at, self.sl_entry = "setlist", at, None
+        if getattr(self, "sl_open", None) != s.path:          # another setlist: every row locked again
+            self.sl_free, self.sl_open = set(), s.path
         self.report_btn.visible = self.report_on
         self.tree = self.read_tree(self.root)
         self.sl_songs = {x.path: x for x in self.tree.walk()}
@@ -348,8 +484,10 @@ class Setlists:
         self.draw_setlist()
 
     def leave_setlist(self):
+        """Back to the folder of the setlist (to "Setlist" if that folder is gone)."""
+        folder = setlist.folder_of(self.root, self.sl) if self.sl is not None and self.sl.path else ""
         self.sl = None
-        self.cwd = self.setlists_home
+        self.cwd = self.sl_place(folder if (self.root / setlist.FOLDER / folder).is_dir() else "")
         self.show_library()
 
     def reload_setlist(self):
@@ -378,6 +516,7 @@ class Setlists:
         self.sl_rows.controls = [self.break_row(i, e) if e.brk else self.setlist_row(i, e, numbers[i])
                                  for i, e in enumerate(self.sl.entries)]
         self.sl_start.disabled = not any(setlist.song_path(self.root, e) for e in self.sl.entries)
+        self.draw_sheet_bar()
         self.page.update()
         if preview:
             self.run(self.preview_song())
@@ -426,15 +565,21 @@ class Setlists:
             return ft.PopupMenuItem(content=ft.Text(tr(key)), icon=ic.icon(icon, ic.SMALL + 2, color),
                                     on_click=lambda ev: self.run(action(i)))
         menu = [item("trash-2", "sl.remove", self.remove_entry, ft.Colors.ERROR)]
+        free = id(e) in getattr(self, "sl_free", ())          # the sheet unlocked: it moves, the key of the evening stays
         if song:
-            menu = [item("eye", "sl.open_song", self.open_entry), item("pencil", "sl.note", self.note_entry)] + menu
+            menu = [item("eye", "sl.open_song", self.open_entry), item("pencil", "sl.note", self.note_entry),
+                    item("lock" if free else "lock-open", "sl.lock" if free else "sl.unlock", self.toggle_free)] + menu
             text = [ft.Text(song.title, weight=ft.FontWeight.W_600, color=fg, **one_line)]
             if e.note or song.artist:
                 text.append(ft.Text(e.note or song.artist, size=12, italic=bool(e.note), **one_line, color=dim))
+            # the key of the evening between − and + (SPEC §8.2d); an unlocked row moves the sheet from the bar over the
+            # preview instead: its − / + stay in place, invisible, so that nothing in the row moves
+            def pm(icon: str, tip: str, action) -> ft.Control:
+                return ft.Container(ic.button(icon, tip, action, size=14, color=icons), opacity=0 if free else 1, disabled=free)
             right = [
-                ic.button("minus", tr("ed.semitone_down"), lambda ev: self.step_entry(i, -1), size=14, color=icons),
+                pm("minus", tr("sl.key_down"), lambda ev: self.step_entry(i, -1)),
                 self.offset_label(song, e, on),
-                ic.button("plus", tr("ed.semitone_up"), lambda ev: self.step_entry(i, 1), size=14, color=icons),
+                pm("plus", tr("sl.key_up"), lambda ev: self.step_entry(i, 1)),
                 self.key_column(song, e, on)]
         else:                                                # red and struck through, and said in words too
             menu = [item("refresh-cw", "sl.relink", self.relink_entry)] + menu
@@ -458,7 +603,7 @@ class Setlists:
 
     @staticmethod
     def offset_label(song: library.SongFile, e: setlist.Entry, on: bool = False) -> ft.Control:
-        """Between − and +: the semitones of the setlist's transposition ("0" as written); light on a selected row."""
+        """Between − and +: the semitones of the key of the evening from the song's ("0" its own); light on a selected row."""
         semis = setlist.semitones(song.key, e.key)
         color = (ft.Colors.WHITE if semis else ft.Colors.WHITE_70) if on else COLOR if semis else ft.Colors.ON_SURFACE_VARIANT
         return ft.Container(width=30, height=30, alignment=ft.Alignment.CENTER, tooltip=tr("sl.offset_tip"),
@@ -494,8 +639,17 @@ class Setlists:
                                  color=ft.Colors.WHITE_70 if on else ft.Colors.ON_SURFACE_VARIANT,
                                  text_align=ft.TextAlign.CENTER))
         tip = tr("sl.key_tip", own=pretty_chord(own) if own else "—") + ("" if song.key else "\n" + tr("sl.key_found"))
-        return ft.Container(width=56, alignment=ft.Alignment.CENTER, tooltip=tip, content=ft.Column(
+        inst = setlist.instrument(song.key, e)
+        column = ft.Container(width=56, alignment=ft.Alignment.CENTER, content=ft.Column(
             lines, spacing=0, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER))
+        if inst:
+            tip += "\n" + tr("sl.inst_tip", n=offset_label(inst))
+        # the same shape with or without the badge: a row never moves when it comes or goes
+        badge = ft.Container(ft.Text(offset_label(inst), size=10, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE),
+                             bgcolor=pal.RED, border_radius=8, padding=ft.Padding.symmetric(horizontal=4, vertical=0),
+                             right=0, top=0, visible=bool(inst))
+        return ft.Container(tooltip=tip, content=ft.Stack([ft.Container(column, padding=ft.Padding.only(top=8)), badge],
+                                                           width=60))
 
     def save_setlist(self, preview: bool = True):
         """Every change is written at once; the sync waits for a pause."""
@@ -525,12 +679,55 @@ class Setlists:
         self.sl_at = next((i for i, x in enumerate(self.sl.entries) if x is selected), -1)
         self.save_setlist(preview=False)
 
+    async def toggle_free(self, i: int):
+        """Sblocca / Blocca trasposizione: on this row the − / + move the sheet, the key of the evening stays; locked again,
+        they move the key and the sheet with it. Only while the setlist is open."""
+        self.sl_free ^= {id(self.sl.entries[i])}
+        self.sl_at = i                                       # selected: the bar over its preview has the sheet's − / +
+        self.draw_setlist()
+
+    def draw_sheet_bar(self):
+        """The bar over the preview, when the selected row is unlocked: the sheet's semitones and the key it is read in
+        between − and +, the instrument's transposition, and Lock."""
+        e = self.sl.entries[self.sl_at] if 0 <= self.sl_at < len(self.sl.entries) else None
+        song = self.sl_song(e) if e is not None and not e.brk else None
+        self.sl_sheet_bar.visible = bool(song) and id(e) in self.sl_free
+        if not self.sl_sheet_bar.visible:
+            return
+        i, own = self.sl_at, song.key
+        semis, inst = setlist.sheet_semis(own, e), setlist.instrument(own, e)
+        found = "" if own else self.found_key(song)
+        read = setlist.effective_key(own, setlist.key_for(semis), found)
+        value = (offset_label(semis) if semis else "0") + (f" · {pretty_chord(read)}" if read else "")
+        self.sl_sheet_bar.content = ft.Row(spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER, controls=[
+            ic.icon("lock-open", ic.SMALL + 2, COLOR), ft.Text(tr("sl.sheet_label"), size=13, weight=ft.FontWeight.W_600),
+            ic.button("minus", tr("sl.sheet_down"), lambda ev: self.step_sheet(i, -1), size=14, color=ic.COLOR),
+            ft.Container(ft.Text(value, size=13, weight=ft.FontWeight.W_700, color=COLOR if semis else None),
+                         tooltip=tr("sl.offset_tip"), padding=ft.Padding.symmetric(horizontal=4)),
+            ic.button("plus", tr("sl.sheet_up"), lambda ev: self.step_sheet(i, 1), size=14, color=ic.COLOR),
+            ft.Container(expand=True),
+            ft.Text(tr("sl.inst_word", n=offset_label(inst)) if inst else "", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+            ic.button("lock", tr("sl.lock"), lambda ev: self.run(self.toggle_free(i)), size=16, color=COLOR)])
+
     def step_entry(self, i: int, d: int):
+        """− / + on the key of the evening: the sheet moves with it, the instrument's transposition stays."""
         e = self.sl.entries[i]
-        song = self.sl_song(e)
+        own = (self.sl_song(e).key if self.sl_song(e) else "")
         old = e.key
-        e.key, self.sl_at = setlist.step(song.key if song else "", e.key, d), i
+        sheet = setlist.sheet_semis(own, e) + d
+        e.key, self.sl_at = setlist.step(own, e.key, d), i
+        if e.transpose:
+            e.transpose = setlist.transpose_for(own, e, sheet)
         devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "0", after=e.key or "0", via="row")
+        self.save_setlist()
+
+    def step_sheet(self, i: int, d: int):
+        """− / + on the sheet as read: the key of the evening stays, the instrument makes up the difference."""
+        e = self.sl.entries[i]
+        own = (self.sl_song(e).key if self.sl_song(e) else "")
+        old = e.transpose
+        e.transpose, self.sl_at = setlist.step_sheet(own, e, d), i
+        devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "=", after=e.transpose or "=", via="sheet")
         self.save_setlist()
 
     def entry_transposed(self, semis: int):
@@ -538,9 +735,10 @@ class Setlists:
         e = getattr(self, "sl_entry", None)
         if not self.sl or e is None or e not in self.sl.entries or setlist.song_path(self.root, e) != self.path:
             return
-        old, e.key = e.key, setlist.key_for(semis)
-        if e.key != old:
-            devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "0", after=e.key or "0", via="editor")
+        song = self.sl_song(e)
+        old, e.transpose = e.transpose, setlist.transpose_for(song.key if song else "", e, semis)
+        if e.transpose != old:                               # the sheet as read: the key of the evening stays
+            devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "=", after=e.transpose or "=", via="editor")
             self.save_setlist(preview=False)
 
     async def remove_entry(self, i: int):
@@ -556,7 +754,7 @@ class Setlists:
         self.sl_at = i
         if path:
             song = self.sl_song(e)
-            self.open_song(path, transpose=setlist.semitones(song.key if song else "", e.key))
+            self.open_song(path, transpose=setlist.sheet_semis(song.key if song else "", e))
             self.sl_entry = e
 
     async def note_entry(self, i: int):
@@ -622,7 +820,7 @@ class Setlists:
         """(path, text, semitones, options, what App.build returns) of an entry, for a thread: ready to be shown."""
         path = setlist.song_path(self.root, e)
         text = path.read_text(encoding="utf-8")
-        semis = setlist.semitones(library.read_info(path).key, e.key)
+        semis = setlist.sheet_semis(library.read_info(path).key, e)                 # the sheet as read
         opts = {**self.settings.layout_options(), "evening_note": e.note}     # the note over the title (SPEC §8.2d)
         return path, text, semis, opts, self.build(text, semis, opts, path.parent)
 
@@ -688,9 +886,9 @@ class Setlists:
         where = f"{live.at + 1}/{len(live.places)}"
         now = self.sl.entries[live.places[live.at]]
         song = self.sl_song(now)
-        semis = setlist.semitones(song.key, now.key) if song else 0
-        if semis:                                            # the song being played, if it is not in its own key
-            where += f" · {offset_label(semis)}"
+        key = self.key_and_offset(song, now)
+        if key:                                              # the song being played: its key, and the instrument's transposition
+            where += f" · {key}"
         if live.at + 1 == len(live.places):
             return f"{where} · {tr('sl.last')}"
         e = self.sl.entries[live.places[live.at + 1]]
@@ -702,10 +900,11 @@ class Setlists:
 
     @staticmethod
     def key_and_offset(song: library.SongFile | None, e: setlist.Entry) -> str:
-        """"A, +2": the key of the setlist and how far it is from the song's; "+2" alone for a song without a key."""
+        """"A" or "A, instrument +1": the key of the evening and, when the sheet is read in another, the transposition to set
+        on the instrument; "+2" alone for a song without a key."""
         key = setlist.played_key(song.key, e.key) if song else ""
-        semis = setlist.semitones(song.key, e.key) if song else 0
-        return pretty_chord(key) + (f", {offset_label(semis)}" if semis and song.key else "") if key else ""
+        inst = setlist.instrument(song.key, e) if song else 0
+        return pretty_chord(key) + (", " + tr("sl.inst_word", n=offset_label(inst)) if inst else "") if key else ""
 
     def prepare_live(self, n: int) -> asyncio.Task:
         """Lay out the n-th song in a thread (once)."""

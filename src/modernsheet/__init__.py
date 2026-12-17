@@ -18,7 +18,7 @@ from .layout import THEMES, Layout, layout_class, layout_fitted, layout_sheets
 from .model import Bar, Event, Section, Song
 from .parser import parse
 
-__version__ = "0.121.3"
+__version__ = "0.123.3"
 
 
 LYRICS_LOOK = {"theme": "clean", "font": "legible"}   # the lyrics view's style when the song does not say one

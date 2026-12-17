@@ -10,6 +10,7 @@ import re
 from dataclasses import asdict, dataclass, field, fields
 
 from .marks import COLORS, INK_SIZES, PEN_COLORS, PEN_PT, PEN_PT_RANGE, SIZES
+from .setlist import PRINT_DEFAULT, PRINT_FIELDS
 
 
 def env(name: str) -> str | None:
@@ -115,6 +116,8 @@ class Settings:
     eraser_kind: str = "eraser"         # the eraser takes the notes away; "whiteout" covers the page too ({whiteout})
     ink_size: str = "s"                 # and its nib's width, marks.INK_SIZES
     pen_pt: int = PEN_PT                # and the size of its text, points on an A4 page (marks.PEN_PT_RANGE)
+    # what a setlist's running order prints besides number and title (setlist.PRINT_FIELDS), as chosen the last time
+    setlist_print: list = field(default_factory=lambda: list(PRINT_DEFAULT))
 
     def layout_options(self) -> dict:
         """Keyword arguments for `layout()`."""
@@ -155,6 +158,9 @@ class Settings:
                             seen.add(key)
             elif f.name == "window":
                 s.window = window_box(v)
+            elif f.name == "setlist_print":
+                if isinstance(v, list):
+                    s.setlist_print = [x for x in PRINT_FIELDS if x in v]
             elif f.name == "midi_aliases":
                 if isinstance(v, dict):
                     s.midi_aliases = {k.strip(): p for k, p in v.items()

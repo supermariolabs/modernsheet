@@ -153,7 +153,7 @@ class FileOps:
         lists = setlist.load_all(self.root)
         new = ft.TextField(label=tr("sl.new_name"), dense=True, autofocus=not lists)
         choice = ft.RadioGroup(value="0" if lists else None, content=ft.Column(
-            spacing=0, controls=[ft.Radio(value=str(i), label=s.name) for i, s in enumerate(lists)]))
+            spacing=0, controls=[ft.Radio(value=str(i), label=setlist.label(self.root, s)) for i, s in enumerate(lists)]))
         content = ft.Container(width=380, content=ft.Column(tight=True, spacing=12, controls=[
             *([ft.Container(height=min(280, 48 * len(lists)), content=ft.Column([choice], scroll=ft.ScrollMode.AUTO))]
               if lists else []), new]))

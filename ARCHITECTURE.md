@@ -183,7 +183,7 @@ Note sul layout:
 | `library.py` | la libreria: scansione, indice, ricerca, ordinamento, file e cartelle, zip, date | `scan`, `Index`, `read_info`, `search`, `sort_songs`, `group_by_letter`, `index_target`, `new_song_text`, `new_song_path`, `rename_song`, `move_song`, `delete_plan`/`delete_song`, `import_song`, `import_zip`, `song_zip`, `folder_zip`, `library_zip`, `stamp`, `warning_line`, `line_offset`, `musicxml_refs`, `cited_files` (MusicXML e file esterno, che vanno con il brano), `place_file`, `new_draft`, `draft_name`, `draft_suffix`, `ext_kind`/`text_kind`/`EXT_KINDS` (il tipo del file esterno, per il riquadro nella libreria), `convert_musicxml`, `refs_without_part`/`with_part`, `store_mode` |
 | `settings.py` | impostazioni dell'app (JSON) | `Settings`, `CHOICES`, `LAYOUT_KEYS`, `SIZE_KEYS`, `env`, `window_box` (la finestra ricordata) |
 | `i18n.py` | testi dell'interfaccia it/en | `CATALOG`, `tr`, `tr_count`, `tr_date`, `set_language` |
-| `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `semitones`, `played_key`, `key_for`, `as_semitones`, `share_zip`, `running_order`, `PrintRow`, `column_split` (Condividi; il PDF completo unisce i disegni con `pdf.pdf_bytes_joined`); `Entry.brk` per i break |
+| `setlist.py` | file `.setlist` | `Setlist`, `Entry`, `parse`, `to_text`, `load_all`, `files`, cartelle di setlist (`folders`, `all_folders`, `folder_of`, `new_folder`, `move`, `rename_folder`, `label`), `semitones`, `played_key`, `key_for`, tonalità della serata e spartito (`sheet_semis`, `instrument`, `step_sheet`, `transpose_for`, `PRINT_FIELDS`), `as_semitones`, `share_zip`, `running_order`, `PrintRow`, `column_split` (Condividi; il PDF completo unisce i disegni con `pdf.pdf_bytes_joined`); `Entry.brk` per i break |
 | `sync.py` | sincronizzazione local-first | `Syncer`, `Provider`, `FolderProvider`, `Manifest`, `Report`, `conflict_name`, `state_dir` |
 | `gdrive.py` | provider Google Drive (device flow, `drive.file`) | `GoogleAuth`, `DriveProvider`, `client_config` |
 | `report.py` | segnalazioni di errore (dati tecnici ripuliti) | `ErrorLog`, `remember`, `details`, `payload`, `send` |
@@ -316,7 +316,7 @@ Le sezioni sono marcate da commenti `# ---- …`; le funzioni a livello di modul
 | indice della libreria | `<dati dell'app>/index/<hash>.json` (`library.index_path`, `Index`) |
 | impostazioni | `SharedPreferences` di Flet, JSON di `Settings.to_json()` |
 | stato della sincronizzazione | `<dati dell'app>/sync/<id del remoto>/` con `library/` (copia locale), manifest e cestino (`sync.state_dir`) |
-| setlist | `Setlist/<nome>.setlist` dentro la libreria (sincronizzate come i brani) |
+| setlist | `Setlist/<nome>.setlist` dentro la libreria, anche in cartelle (`Setlist/Jazz/<nome>.setlist`; sincronizzate come i brani) |
 | esempi | `src/examples/`, letti dall'app così come sono (mai copiati) |
 | plugin d'importazione | `<dati dell'app>/plugins/<id>/plugin.json` (più `disabled` se spento): fuori dalla libreria, non sincronizzati (`App.plugins_dir`, SPEC §9h) |
 | dati dell'app | `FLET_APP_STORAGE_DATA` (impostata da Flet) |

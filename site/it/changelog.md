@@ -12,6 +12,21 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.123.3 — 17 dicembre 2026 {#v0.123.3}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.123.3) · app per macOS, Windows, Linux e Android
+
+- **Tonalità della serata e spartito**: nelle setlist la tonalità in cui suoni un brano è separata da quella in cui lo
+  leggi. − e + scelgono la tonalità della serata e lo spartito la segue; con *Sblocca trasposizione* (menu ⋮ della riga)
+  una barra sopra l'anteprima sposta lo spartito da solo, e un badge sopra la tonalità dice la trasposizione da impostare
+  sullo strumento (tonalità F letta in E: +1). Le tonalità delle setlist esistenti restano la tonalità della serata, e il
+  brano non cambia mai. Dal vivo la striscia in alto mostra la tonalità e lo strumento.
+- **Cosa stampare nella scaletta**: prima del PDF della scaletta o di quello completo una finestra fa scegliere i dati
+  (artista, tonalità della serata, del brano e dello spartito, strumento, tempo, metro, nota per la serata) e ricorda le
+  scelte.
+- **Cartelle di setlist**: dentro *Setlist* si creano cartelle, anche una dentro l'altra; il menu ⋮ di una setlist la
+  sposta in un'altra cartella o la duplica nella stessa, con il nome «Copia di…».
+
 ## 0.121.3 — 16 dicembre 2026 {#v0.121.3}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.121.3) · app per macOS, Windows, Linux e Android

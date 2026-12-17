@@ -171,7 +171,8 @@ def test_live_goes_through_the_songs_that_are_there(root):
     async def show_live(n, last_page=False):
         shown.append((n, last_page))
     app.show_live = show_live
-    assert app.strip_label().startswith("1/2") and app.strip_label() == f"1/2 · {main.tr('sl.next')}: Blue Bossa (Am, \u22123)"
+    # the key of the song being played, then the next one in its key of the evening (the sheet follows it: no instrument)
+    assert app.strip_label() == f"1/2 · Gm · {main.tr('sl.next')}: Blue Bossa (Am)"
     asyncio.run(app.live_turn(1))
     assert app.current_page == 1 and not shown
     asyncio.run(app.live_turn(1))
@@ -199,7 +200,7 @@ def test_live_goes_through_the_songs_that_are_there(root):
     asyncio.run(app.live_turn(1))
     assert shown.pop() == (1, False)
     app.settings.page_turn, app.full_fit, app.live.at = "single", "page", 1
-    assert len(shown) == 2 and app.strip_label().startswith("2/2 · \u22123 · ")
+    assert len(shown) == 2 and app.strip_label().startswith("2/2 · Am · ")
 
 
 def test_rows_keep_their_key_when_reordered(root):
@@ -245,13 +246,26 @@ def test_the_key_column_shows_the_key_played_and_the_offset_beside_it():
     import main
     app = main.App.__new__(main.App)
     app.found_key = lambda song: "F"                     # (the key found from the chords, for a song without {key})
-    def row(song_key, key):
-        song, e = L.SongFile(None, "x", key=song_key), S.Entry("x", key)
-        col = main.App.key_column(app, song, e).content.controls
-        return [c.value for c in col], main.App.offset_label(song, e).content.value
-    assert row("G", "A") == (["A", "da G"], "+2")
+    import flet as ft
+
+    def texts(c):
+        if not c.visible:
+            return []
+        out = [c.value] if isinstance(c, ft.Text) else []
+        for k in ("content", "controls"):
+            v = getattr(c, k, None)
+            for x in (v if isinstance(v, list) else [v] if v is not None else []):
+                out += texts(x)
+        return out
+
+    def row(song_key, key, transpose=""):
+        song, e = L.SongFile(None, "x", key=song_key), S.Entry("x", key, transpose=transpose)
+        return texts(main.App.key_column(app, song, e)), main.App.offset_label(song, e).content.value
+    assert row("G", "A") == (["A", "da G"], "+2")       # the sheet follows the key of the evening
     assert row("G", "") == (["G"], "0")
     assert row("", "+2") == (["≈G", "da F"], "+2")    # found from the chords, moved by the setlist
+    assert row("E", "+1", "0") == (["F", "da E", "+1"], "+1")   # key F read in E: a "+1" badge over F
+    assert row("C", "", "-2") == (["C", "+2"], "0")        # read in B♭, played in C: the instrument +2
 
 
 @pytest.mark.parametrize("zone", ["Europe/Rome", "America/Los_Angeles", "Asia/Tokyo", "UTC"])
@@ -293,6 +307,7 @@ def test_the_search_in_the_setlists_folder_filters_the_setlists(tmp_path):
     b = S.create(root, "Serata jazz"); b.entries = [S.Entry("Jazz/Autumn.chs")]; S.save(b)
     app = object.__new__(main.App)
     app.root, app.tree, app.sl_songs = root, L.scan(root), {}
+    app.cwd = app.setlists_home
     app.special_card = lambda icon, title, *a, **k: NS(title=title)
     app.setlist_menu = lambda s: None
     names = lambda q: (setattr(app, "query", q), [c.title for c in app.setlist_items(True)])[1]   # noqa: E731
@@ -387,7 +402,7 @@ def test_a_break_is_a_line_of_its_own_among_the_songs(root):
     app.sl_songs = {x.path: x for x in app.tree.walk()}
     from setlist_view import Live
     app.live = Live([0, 2], 0)
-    assert app.strip_label() == f"1/2 · {main.tr('sl.next')}: {main.tr('sl.break')} · Blue Bossa (Cm)"
+    assert app.strip_label() == f"1/2 · Gm · {main.tr('sl.next')}: {main.tr('sl.break')} · Blue Bossa (Cm)"
 
 
 def test_the_note_for_the_evening_is_over_the_song_title(root):
@@ -433,7 +448,10 @@ def test_the_full_pdf_is_the_running_order_and_then_every_song(root):
 
     async def send_file(data, name, ext, mime, title):
         sent.append((data, name))
-    app.send_file, app.toast = send_file, lambda text: sent.append(text)
+
+    async def print_fields(title):
+        return S.PRINT_FIELDS
+    app.send_file, app.toast, app.print_fields = send_file, lambda text: sent.append(text), print_fields
     asyncio.run(app.share_setlist_full())
     (data, name), = sent
     assert name == f"Gig - {main.tr('sl.full_suffix')}.pdf"
@@ -459,7 +477,8 @@ def test_a_setlist_keeps_semitones_so_a_changed_song_key_does_not_move_it(root):
 
 
 def test_a_song_opened_from_a_setlist_is_in_its_key_and_its_transposition_goes_back(root):
-    """Apri il brano from a setlist: in the evening's key; − and + in the editor change the setlist (SPEC §8.2d)."""
+    """Apri il brano from a setlist: the sheet as read (the key of the evening if it follows it); − and + in the editor change
+    the sheet as read, never the key of the evening (SPEC §8.2d)."""
     import main
     from setlist_view import Setlists
     app = object.__new__(main.App)
@@ -468,13 +487,146 @@ def test_a_song_opened_from_a_setlist_is_in_its_key_and_its_transposition_goes_b
     app.sl_songs = {x.path: x for x in L.scan(root).walk()}
     opened, saved = [], []
     app.open_song = lambda path, transpose=0: opened.append((path, transpose))
-    app.save_setlist = lambda preview=True: saved.append(app.sl.entries[0].key)
+    app.save_setlist = lambda preview=True: saved.append((app.sl.entries[0].key, app.sl.entries[0].transpose))
     asyncio.run(Setlists.open_entry(app, 0))
     assert opened == [(root / "Pop" / "Luna.chs", 3)]
     app.path = root / "Pop" / "Luna.chs"
     app.entry_transposed(1)
-    assert saved == ["+1"]
+    assert saved == [("+3", "+1")]                              # the sheet read 2 semitones lower: the instrument +2
+    assert S.instrument("", app.sl.entries[0]) == 2
     app.entry_transposed(1)                                     # unchanged: not written again
+    app.entry_transposed(3)                                     # back in the key of the evening: it follows it again
+    assert saved == [("+3", "+1"), ("+3", "")]
     app.path = root / "Jazz" / "Autumn.chs"                    # another song open: the setlist is left alone
     app.entry_transposed(5)
-    assert saved == ["+1"]
+    assert len(saved) == 2
+
+
+def test_setlists_in_folders_move_and_duplicate(root):
+    """Folders inside "Setlist" (SPEC §8.2d): a setlist is made, renamed and duplicated in its folder, moves to another one,
+    and is found among all the setlists; a duplicate is called "Copia di …" by default."""
+    from modernsheet.i18n import tr
+    jazz = S.new_folder(root, "", "Jazz")
+    y26 = S.new_folder(root, jazz, "2026")
+    assert (jazz, y26) == ("Jazz", "Jazz/2026")
+    assert S.all_folders(root) == ["", "Jazz", "Jazz/2026"] and S.folders(root, "Jazz") == ["Jazz/2026"]
+    a = S.create(root, "Club", folder=y26)
+    assert a.path == root / "Setlist" / "Jazz" / "2026" / "Club.setlist" and S.folder_of(root, a) == "Jazz/2026"
+    top = S.create(root, "Wedding")
+    assert S.folder_of(root, top) == ""
+    assert [s.name for s in S.load_all(root)] == ["Club", "Wedding"]          # all of them
+    assert [s.name for s in S.load_all(root, "")] == ["Wedding"]              # one folder
+    assert [s.name for s in S.load_all(root, y26)] == ["Club"]
+    assert S.count(root, "Jazz") == 1 and S.label(root, a) == "Jazz › 2026 › Club"
+    c = S.duplicate(root, a, tr("sl.copy_of", name=a.name))
+    assert c.name in ("Copia di Club", "Copy of Club") and S.folder_of(root, c) == y26
+    S.rename(root, c, "Club 2")
+    assert c.path.parent == a.path.parent and c.path.name == "Club 2.setlist"
+    S.move(root, top, jazz)                                                    # with its name; the old file is gone
+    assert top.path == root / "Setlist" / "Jazz" / "Wedding.setlist" and S.files(root, "") == []
+    S.move(root, c, jazz); S.move(root, S.create(root, "Club 2"), jazz)        # a name taken there: a number after it
+    assert sorted(p.name for p in S.files(root, jazz)) == ["Club 2 2.setlist", "Club 2.setlist", "Wedding.setlist"]
+    assert S.rename_folder(root, jazz, "Jazz") == "Jazz"                        # the same name: nothing changes
+    assert S.rename_folder(root, jazz, "Swing") == "Swing" and S.count(root, "Swing") == 4
+    gigs = S.load_all(root)
+    assert S.using(root, []) == [] and len(gigs) == 4                          # songs moving still rewrite them all
+    gigs[0].entries = [S.Entry("Jazz/Autumn.chs")]; S.save(gigs[0])
+    assert S.retarget(root, "Jazz/Autumn.chs", "Pop/Autumn.chs") == [gigs[0].name]
+
+
+def test_the_setlists_screen_shows_folders_then_setlists(root):
+    """The library screen in "Setlist" and in its folders: folders first, then that folder's setlists; a search looks in
+    the folders further down too and says where a setlist is."""
+    from types import SimpleNamespace as NS
+    import main
+    S.create(root, "Top")
+    S.create(root, "Club", folder=S.new_folder(root, "", "Jazz"))
+    app = object.__new__(main.App)
+    app.root, app.tree, app.sl_songs, app.query = root, L.scan(root), {}, ""
+    app.special_card = lambda icon, title, sub, *a, **k: NS(title=title, sub=sub, icon=icon)
+    app.setlist_menu = app.sl_folder_menu = lambda x: None
+    app.cwd = app.setlists_home
+    assert [(c.icon, c.title) for c in app.setlist_items(True)] == [("folder", "Jazz"), ("list-music", "Top")]
+    app.cwd = app.sl_place("Jazz")
+    assert app.at_setlists() and app.sl_folder == "Jazz"
+    assert [c.title for c in app.setlist_items(True)] == ["Club"]
+    app.cwd, app.query = app.setlists_home, "club"
+    found = app.setlist_items(True)
+    assert [c.title for c in found] == ["Club"] and found[0].sub.startswith("Jazz")
+
+
+def test_the_key_of_the_evening_and_the_sheet_as_read_are_apart(root):
+    """SPEC §8.2d (0.123): `key` is the key of the evening, the one played (the setlists' keys so far stay that); `transpose`
+    is the sheet as read. The instrument makes up the difference, −5…+6."""
+    s = S.parse("{setlist: Gig}\na.chs | key: +1 | transpose: 0\nb.chs | key: +2\nc.chs | transpose: −2\nd.chs | transpose: x\n")
+    a, b, c, d = s.entries
+    assert (a.key, a.transpose, b.transpose, c.transpose, d.transpose) == ("+1", "0", "", "-2", "")
+    assert S.to_text(s).splitlines()[1:] == ["a.chs | key: +1 | transpose: 0", "b.chs | key: +2", "c.chs | transpose: -2", "d.chs"]
+    assert [S.sheet_semis("E", e) for e in s.entries] == [0, 2, -2, 0]
+    assert [S.instrument("E", e) for e in s.entries] == [1, 0, 2, 0]            # F read in E: +1
+    assert S.norm(6) == 6 and S.norm(-6) == 6 and S.norm(7) == -5 and S.norm(-7) == 5
+    assert S.step_sheet("E", a, -1) == "-1" and S.step_sheet("E", a, 1) == ""   # back in the key of the evening: ""
+    assert S.step_sheet("E", b, -2) == "0" and S.transpose_for("E", b, 14) == ""  # an octave away is the same
+    old = S.parse("{setlist: Old}\nx.chs | key: +3\n").entries[0]              # a setlist of before: its key is the target,
+    assert (S.sheet_semis("C", old), S.instrument("C", old)) == (3, 0)          # and the sheet is read in it, as before
+
+
+def test_the_key_moves_the_sheet_unless_it_is_unlocked(root):
+    """Locked (as every row starts): − / + in the row move the key of the evening and the sheet with it, the instrument
+    stays. Sblocca trasposizione: the row's − / + go idle (invisible, in place) and a bar over the preview moves the sheet
+    alone, the key of the evening staying; the menu says which one it is."""
+    import flet as ft
+    import main
+    from setlist_view import Setlists
+    app = object.__new__(main.App)
+    app.root, app.sl_at, app.sl_free = root, -1, set()
+    app.sl = S.Setlist("Gig", entries=[S.Entry("Jazz/Blue Bossa.chs", key="", transpose="-1")])
+    app.sl_songs = {x.path: x for x in L.scan(root).walk()}
+    app.save_setlist = lambda preview=True: None
+    app.draw_setlist = lambda preview=True: app.draw_sheet_bar()
+    app.watch_menu = lambda m: m
+    app.found_key = lambda song: ""
+    app.sl_sheet_bar = ft.Container(visible=False)
+    e = app.sl.entries[0]
+    assert S.instrument("Cm", e) == 1                         # read in Bm, played in Cm
+    song_file = root / "Jazz" / "Blue Bossa.chs"
+    before = song_file.read_bytes()
+
+    def row():
+        r = app.setlist_row(0, e)
+        idle = [c.opacity == 0 for c in r.content.controls if isinstance(c, ft.Container) and c.disabled is not None]
+        return len(r.content.controls), [x.content.value for x in r.content.controls[-1].items], r
+    n, menu, r = row()
+    assert main.tr("sl.unlock") in menu and not app.sl_sheet_bar.visible
+    Setlists.step_entry(app, 0, 2)                            # the key up, the sheet with it: instrument still +1
+    assert (e.key, e.transpose, S.instrument("Cm", e)) == ("+2", "+1", 1)
+    asyncio.run(Setlists.toggle_free(app, 0))
+    n2, menu, r = row()
+    assert n2 == n and main.tr("sl.lock") in menu                   # the same row, its − / + idle
+    assert [c.opacity for c in r.content.controls if isinstance(c, ft.Container) and c.disabled] == [0, 0]
+    assert app.sl_at == 0 and app.sl_sheet_bar.visible            # selected, and the bar over its preview
+    Setlists.step_sheet(app, 0, 1)                            # the sheet up to the key of the evening: it follows it again
+    assert (e.key, e.transpose, S.instrument("Cm", e)) == ("+2", "", 0)
+    Setlists.step_sheet(app, 0, -4)                           # read in B♭m, played in Dm: the instrument +4
+    assert (e.key, e.transpose, S.instrument("Cm", e)) == ("+2", "-2", 4)
+    asyncio.run(Setlists.toggle_free(app, 0))
+    assert not app.sl_free and not app.sl_sheet_bar.visible
+    assert song_file.read_bytes() == before                   # both are the setlist's: the .chs never changes
+
+
+def test_the_running_order_prints_what_is_chosen():
+    """Share › PDF: a window chooses what is printed (setlist.PRINT_FIELDS), remembered in the settings."""
+    from modernsheet.settings import Settings
+    rows = [S.PrintRow("Alba", "Rossi", "F", semis=1, own="E", sheet="E", inst=1, tempo="96", time="3/4", note="piano")]
+
+    def words(fields):
+        dl = S.running_order(S.Setlist("Gig"), rows, fields=fields, sheet_in="spartito in {tone}", inst_word="strumento {n}")
+        return " ".join(op[3] for op in dl.pages[0] if op[0] == "text")
+    every = words(S.PRINT_FIELDS)
+    for part in ("Alba", "Rossi", "piano", "96 BPM", "3/4", "F", "+1 · from E", "spartito in E", "+1"):
+        assert part in every, part
+    bare = words(())
+    assert "Alba" in bare and not any(x in bare for x in ("Rossi", "BPM", "from E", "spartito"))
+    assert "strumento +1" in words(("instrument",))          # without the key, the instrument said in words
+    assert Settings.from_json('{"setlist_print": ["note", "nonsense", "artist"]}').setlist_print == ["artist", "note"]
+    assert Settings.from_json(None).setlist_print == list(S.PRINT_DEFAULT)
