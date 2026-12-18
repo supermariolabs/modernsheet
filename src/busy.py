@@ -16,6 +16,7 @@ import contextvars
 import flet as ft
 from flet.controls.base_control import BaseControl
 
+import safety
 from modernsheet.i18n import tr
 
 EVENTS = {"click", "tap", "select", "submit", "change"}      # what a user does on purpose, and may wait for
@@ -156,11 +157,19 @@ _dispatch = getattr(BaseControl, "_trigger_event", None)     # Flet's own: shoul
 
 
 async def _trigger_event(self, event_name, *args, **kwargs):
-    veil = veil_for(self, event_name)
-    if veil is None:
-        return await _dispatch(self, event_name, *args, **kwargs)
-    async with veil.working():
-        return await _dispatch(self, event_name, *args, **kwargs)
+    try:
+        self.page                    # an event for a control a redraw already took away (a click delivered twice): none
+    except RuntimeError:
+        return None
+    try:
+        veil = veil_for(self, event_name)
+        if veil is None:
+            return await _dispatch(self, event_name, *args, **kwargs)
+        async with veil.working():
+            return await _dispatch(self, event_name, *args, **kwargs)
+    except Exception as err:         # noqa: BLE001 — never "session crashed": shown, and the app goes on (safety.py)
+        safety.caught(err, f"on_{event_name}")
+        return None
 
 
 if _dispatch is not None:

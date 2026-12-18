@@ -199,6 +199,14 @@ def rename_folder(root: Path, folder: str, name: str) -> str:
     return path.relative_to(root / FOLDER).as_posix()
 
 
+CONFLICT = re.compile(r"\((?:conflitto|conflict) .+ \d{4}-\d{2}-\d{2} \d{2}-\d{2}\)$")    # sync.conflict_name, both languages
+
+
+def is_conflict(s: Setlist) -> bool:
+    """A conflict copy made by the sync ("Gig (conflitto iPad 2026-12-17 17-18).setlist"): two devices changed it."""
+    return s.path is not None and bool(CONFLICT.search(s.path.stem))
+
+
 def label(root: Path, s: Setlist) -> str:
     """ "Jazz › 2026 › Name": a setlist among all of them."""
     return " › ".join([*filter(None, folder_of(root, s).split("/")), s.name])
@@ -580,14 +588,18 @@ def running_order(s: Setlist, rows: list[PrintRow], paper: str = "A4", from_key:
                     sheet_in.format(tone=pretty_chord(r.sheet)) if "sheet" in fields and r.sheet else "",
                     inst_word.format(n=badge) if badge and not show_key else "") if x]
                 key_w = (width("≈C♯m", size, bold) + (width("+6", small, bold) + 8 if badge else 0) + 4) if show_key else 0
-                key_w = max(key_w, max((width(u, small, reg_f) for u in under), default=0))
+                # the small line on the right is drawn whole: measured whole, at most half the column, and the small
+                # line on the left (artist, note…) stops before it — they used to overlap
+                line = fit(" · ".join(under), small, reg_f, (col_w - num_w) / 2) if under else ""
+                line_w = width(line, small, reg_f) if line else 0
                 room = col_w - num_w - key_w - 6
+                sub_room = col_w - num_w - (line_w + 10 if line else 0)
                 t_y = mid - size * 0.35 + (small * 0.55 if sub or r.missing else 0)
                 text(x0 + num_w, t_y, fit(r.title, size, bold, room), size, red if r.missing else ink, bold)
                 if r.missing:
                     text(x0 + num_w, t_y - small - 3, missing, small, red)
                 elif sub:
-                    text(x0 + num_w, t_y - small - 3, fit(sub, small, reg_f, room), small, dark)
+                    text(x0 + num_w, t_y - small - 3, fit(sub, small, reg_f, sub_room), small, dark)
                 k_y = mid - size * 0.35 + (small * 0.55 if under else 0)
                 if show_key:
                     key = ("≈" if r.found else "") + pretty_chord(r.key)
@@ -598,8 +610,8 @@ def running_order(s: Setlist, rows: list[PrintRow], paper: str = "A4", from_key:
                         text(right - b_w + 3, k_y + size * 0.45 + 2.2, badge, small, (1, 1, 1), bold)
                         right -= b_w + 1
                     text(right, k_y, key, size, teal if moved else ink, bold, right=True)
-                if under:
-                    text(x0 + col_w, k_y - small - 3, " · ".join(under), small, dark, right=True)
+                if line:
+                    text(x0 + col_w, k_y - small - 3, line, small, dark, right=True)
                 pages[-1].append(("line", x0, yy - step, x0 + col_w, yy - step, rule, 0.5, 0))
     used = {reg_f, bold, "Sym"}
     return DisplayList((w, h), pages, title=s.name, fonts={n: p for n, p in reg.paths().items() if n in used})

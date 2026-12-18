@@ -12,6 +12,20 @@ The released versions of Modern Sheet, newest first. The apps are on the
 [Download](/en/download/) page; every version with built apps has its own
 [release on GitHub]({{repo}}/releases).
 
+## 0.124.3 — December 18, 2026 {#v0.124.3}
+
+[GitHub release]({{repo}}/releases/tag/v0.124.3) · apps for macOS, Windows, Linux and Android
+
+- **The app never stops for an error**: if something goes wrong a red message shows at the bottom, with **Report**, and
+  everything else keeps responding, even during a gig. Before, an error could freeze the window until a restart.
+- **Key changes in setlists**: every − / + says so for a few seconds at the bottom, with **Undo** and **OK**; a click
+  delivered twice no longer moves the key twice. The "key of the gig" is now called the **key you play in**.
+- **Setlists in conflict**: if the sync finds the same setlist changed on two devices, the copy has the red
+  **Conflict** label with the device and the time, and every card says when it was last changed.
+- **Enter confirms** the windows with a text field (new folder, new setlist, rename…).
+- **Fixes**: in the running order PDF a song's small lines no longer overlap; messages with a button go away by
+  themselves.
+
 ## 0.123.3 — December 17, 2026 {#v0.123.3}
 
 [GitHub release]({{repo}}/releases/tag/v0.123.3) · apps for macOS, Windows, Linux and Android

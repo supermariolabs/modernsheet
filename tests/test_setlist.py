@@ -543,10 +543,22 @@ def test_the_setlists_screen_shows_folders_then_setlists(root):
     S.create(root, "Club", folder=S.new_folder(root, "", "Jazz"))
     app = object.__new__(main.App)
     app.root, app.tree, app.sl_songs, app.query = root, L.scan(root), {}, ""
-    app.special_card = lambda icon, title, sub, *a, **k: NS(title=title, sub=sub, icon=icon)
+    app.special_card = lambda icon, title, sub, *a, **k: NS(title=title, sub=sub, icon=icon, foot=(a[5:6] or [""])[0])
     app.setlist_menu = app.sl_folder_menu = lambda x: None
     app.cwd = app.setlists_home
     assert [(c.icon, c.title) for c in app.setlist_items(True)] == [("folder", "Jazz"), ("list-music", "Top")]
+    import os, re
+    os.utime(root / "Setlist" / "Top.setlist", (1797521978, 1797521978))      # 17/12/2026 16:39:38, as two copies tell apart
+    foot = app.setlist_items(True)[1].foot
+    (root / "Setlist" / "Top (conflitto iPad 2026-12-17 17-18).setlist").write_text("{setlist: Top}\n", encoding="utf-8")
+    subs = {c.sub.split(" · ")[0] for c in app.setlist_items(True) if c.title == "Top"}
+    assert "conflitto iPad 2026-12-17 17-18" in subs           # two with one name: the conflict copy says whose and when
+    from modernsheet import setlist
+    copies = {s.path.name: setlist.is_conflict(s) for s in setlist.load_all(root)}
+    assert copies["Top (conflitto iPad 2026-12-17 17-18).setlist"] and not copies["Top.setlist"]
+    assert setlist.is_conflict(setlist.Setlist(name="X", path=Path("X (conflict Mac 2026-01-02 03-04).setlist")))
+    assert not setlist.is_conflict(setlist.Setlist(name="X", path=Path("Conflitto di idee.setlist")))
+    assert foot.startswith(main.tr("sl.modified", date="").strip()) and re.search(r"2026 \d\d:39:38$", foot)
     app.cwd = app.sl_place("Jazz")
     assert app.at_setlists() and app.sl_folder == "Jazz"
     assert [c.title for c in app.setlist_items(True)] == ["Club"]
@@ -587,6 +599,9 @@ def test_the_key_moves_the_sheet_unless_it_is_unlocked(root):
     app.watch_menu = lambda m: m
     app.found_key = lambda song: ""
     app.sl_sheet_bar = ft.Container(visible=False)
+    shown = []
+    app.page = type("P", (), {"show_dialog": lambda self, d: shown.append(d)})()
+    app.notice = lambda *a, **k: main.App.notice(app, *a, **k)
     e = app.sl.entries[0]
     assert S.instrument("Cm", e) == 1                         # read in Bm, played in Cm
     song_file = root / "Jazz" / "Blue Bossa.chs"
@@ -600,6 +615,16 @@ def test_the_key_moves_the_sheet_unless_it_is_unlocked(root):
     assert main.tr("sl.unlock") in menu and not app.sl_sheet_bar.visible
     Setlists.step_entry(app, 0, 2)                            # the key up, the sheet with it: instrument still +1
     assert (e.key, e.transpose, S.instrument("Cm", e)) == ("+2", "+1", 1)
+    bar = shown[-1]                                            # every change says so, with Undo: a stray click shows
+    assert bar.content.controls[0].value == main.tr("sl.changed_key", song="Blue Bossa", new="Dm", old="Cm")
+    assert bar.persist is False and bar.content.controls[1].content == main.tr("ok")      # goes by itself; Ok closes
+    assert bar.action.label == main.tr("sl.undo")
+    bar.action.on_click(None)
+    assert (e.key, e.transpose) == ("", "-1")
+    Setlists.step_entry(app, 0, 2)                            # at once again: one click delivered twice, no second step
+    assert (e.key, e.transpose) == ("", "-1")
+    app.sl_last_step = (None, 0.0)
+    Setlists.step_entry(app, 0, 2)
     asyncio.run(Setlists.toggle_free(app, 0))
     n2, menu, r = row()
     assert n2 == n and main.tr("sl.lock") in menu                   # the same row, its − / + idle
@@ -630,3 +655,29 @@ def test_the_running_order_prints_what_is_chosen():
     assert "strumento +1" in words(("instrument",))          # without the key, the instrument said in words
     assert Settings.from_json('{"setlist_print": ["note", "nonsense", "artist"]}').setlist_print == ["artist", "note"]
     assert Settings.from_json(None).setlist_print == list(S.PRINT_DEFAULT)
+
+
+def test_the_running_orders_small_lines_never_overlap():
+    """Under the title the artist and a note, on the right "−2 · from C · sheet in C": the two small lines of a row
+    stay apart, however long (they overlapped in a real gig's PDF)."""
+    s = S.Setlist("Gig")
+    row = S.PrintRow(title="(You Make Me Feel Like) A Natural Woman", artist="Aretha Franklin", key="B♭", semis=-2,
+                     own="C", sheet="C", inst=-2, note="Suonare in Bb con (-2 di transpose)")
+    dl = S.running_order(s, [row] * 30, fields=S.PRINT_FIELDS)
+    from modernsheet.fonts import registry
+    reg = registry("clean", "legible")
+    reg.load(["Sym"])
+    lines = {}                                                 # small text by line: [start, end] of each run
+    for o in dl.pages[0]:
+        if o[0] == "text" and o[5] < 12:
+            lines.setdefault(round(o[2], 1), []).append((o[1], o[1] + reg.stringWidth(o[3], o[4], o[5])))
+    for runs in lines.values():
+        runs.sort()
+        groups = [list(runs[0])]                               # runs that touch make one piece of text
+        for a, b in runs[1:]:
+            if a <= groups[-1][1] + 0.5:
+                if a < groups[-1][1] - 0.5:
+                    raise AssertionError(f"overlap at {a:.1f} < {groups[-1][1]:.1f}")
+                groups[-1][1] = max(groups[-1][1], b)
+            else:
+                groups.append([a, b])

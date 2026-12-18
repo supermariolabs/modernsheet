@@ -35,6 +35,7 @@ import flet.canvas as cv
 
 from dataclasses import dataclass, field
 
+import safety
 from busy import CURRENT, Busy
 from file_ops import FileOps
 from look_panel import CHART_ONLY, EXT_ONLY, HAS_PDF_NOTES, LOOK_KEYS, PDF_MOVED, PDF_SONG_LOOK, LookPanel, choice as look_choice, font_options
@@ -378,6 +379,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                                             on_hover=lambda e: self.hover_report(e.data in (True, "true")))
         page.overlay.append(self.report_btn)
         logging.getLogger().addHandler(report.ErrorLog(level=logging.ERROR))
+        safety.install(page, self.error_caught)  # an error never stops the app: shown, logged, and on (safety.py)
         self.busy.waits_for_user(self.picker)
         self.busy.waits_for_user(self.share)
         page.services.extend([self.picker, self.prefs, self.launcher, self.clipboard, self.share, self.paths])
@@ -1535,7 +1537,7 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
         items, self._lazy, self._unfilled, self._drawn = self.setlist_items(cards), False, {}, None
         self.lib_index.visible = False
         view = self.cards if cards else self.items
-        view.controls = (self.card_rows(items, FOLDER_H) if cards else items) or [
+        view.controls = (self.card_rows(items, FOLDER_H + 22) if cards else items) or [   # a line more: when changed
             ft.Container(ft.Text(tr("sl.none"), color=ft.Colors.ON_SURFACE_VARIANT), padding=ft.Padding.all(16))]
         self.lib_results.content = view
         self.lib_body.content = self.lib_main
@@ -4950,6 +4952,45 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                 await coro
         self.page.run_task(task)
 
+    def notice(self, msg: str, action: str | None = None, on_action=None, seconds: int = 6, error: bool = False):
+        """A message at the bottom that goes by itself after `seconds` (Flutter keeps one with an action for ever
+        unless told: persist=False), with **Ok** to close it at once and an optional action (Annulla, Segnala)."""
+        color = ft.Colors.WHITE if error else None
+        bar = ft.SnackBar(ft.Text(msg, color=color), bgcolor=pal.RED if error else None, persist=False,
+                          duration=ft.Duration(seconds=seconds))
+
+        def close(e=None):
+            bar.open = False
+            with contextlib.suppress(Exception):
+                bar.update()
+
+        def act(e=None):
+            close()
+            on_action(e)
+        ok = ft.SnackBarAction(tr("ok"), on_click=close, text_color=color)
+        bar.action = ok if action is None else ft.SnackBarAction(action, on_click=act, text_color=color)
+        if action is not None:                       # two buttons: Ok in the message, the action as the snack bar's own
+            bar.content = ft.Row(spacing=4, controls=[ft.Text(msg, color=color, expand=True),
+                                                      ft.TextButton(tr("ok"), on_click=close,
+                                                                    style=ft.ButtonStyle(color=color) if error else None)])
+        self.page.show_dialog(bar)
+
+        async def expire():                          # Flutter's own timer does not always run (seen in a test
+            await asyncio.sleep(seconds + 0.5)       # window and live): the message goes in any case
+            if bar.open:
+                close()
+        with contextlib.suppress(Exception):
+            self.page.run_task(expire)
+        return bar
+
+    def error_caught(self, err: BaseException):
+        """An error the app went on after (safety.py): a short message in red at the bottom, with Report."""
+        text = str(err).strip().splitlines()[0][:120] if str(err).strip() else type(err).__name__
+        self.notice(tr("err.caught", err=text), tr("rep.title") if self.report_on else None, self.open_report,
+                    seconds=8, error=True)
+        with contextlib.suppress(Exception):
+            self.page.update()
+
     def toast(self, msg: str):
         self.page.show_dialog(ft.SnackBar(ft.Text(msg)))
 
@@ -4988,8 +5029,22 @@ class App(FileOps, FullView, LookPanel, MarkerTool, Setlists, MidiTurn):
                    for i, (label, v) in enumerate(buttons)]
         if danger:
             actions[-1].style = ft.ButtonStyle(bgcolor=ft.Colors.ERROR, color=ft.Colors.ON_ERROR)
+        if not danger and buttons:                       # Enter in a text field confirms, as the main button would
+            submit_on_enter(content, lambda e: done(buttons[-1][1]))
         self.page.show_dialog(ft.AlertDialog(modal=True, title=ft.Text(title), content=content, actions=actions))
         return await fut
+
+
+def submit_on_enter(control, submit) -> None:
+    """Every one-line text field inside `control` without its own Enter action gets `submit` (SPEC §8.2)."""
+    if isinstance(control, ft.TextField):
+        if not control.multiline and control.on_submit is None:
+            control.on_submit = submit
+        return
+    for name in ("content", "controls"):
+        inner = getattr(control, name, None)
+        for c in inner if isinstance(inner, list) else [inner] if isinstance(inner, ft.Control) else []:
+            submit_on_enter(c, submit)
 
 
 async def main(page: ft.Page):

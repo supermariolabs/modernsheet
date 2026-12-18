@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
+import time
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -20,7 +22,7 @@ from modernsheet import keyfind, library, parse, report, setlist
 from modernsheet import ui_icons as ic
 from modernsheet.flet_view import page_shapes
 from modernsheet.fonts import registry
-from modernsheet.i18n import tr, tr_count
+from modernsheet.i18n import tr, tr_count, tr_datetime
 from modernsheet.theory import pretty_chord
 
 COLOR = pal.TEAL                # dark magenta: folders are amber, examples purple, songs blue or green
@@ -95,7 +97,8 @@ class Setlists:
             tooltip=tr("sl.folder_tip"), on_click=lambda e: self.go(self.setlists_home))
 
     @staticmethod
-    def special_card(icon: str, title: str, sub: str, color: str, bg: str, tip: str, on_click, menu=None) -> ft.Control:
+    def special_card(icon: str, title: str, sub: str, color: str, bg: str, tip: str, on_click, menu=None,
+                     foot: str = "", alert: str = "") -> ft.Control:
         return ft.Card(
             elevation=0, margin=0, bgcolor=bg, clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
             # fit EXPAND: the clickable area fills the whole card, not just its text; the ⋮ above it keeps its own clicks
@@ -103,10 +106,15 @@ class Setlists:
                 ft.Container(
                     padding=ft.Padding.only(left=14, right=14, top=12, bottom=12), ink=True, on_click=on_click, expand=True,
                     tooltip=tip, content=ft.Column(spacing=5, controls=[
-                        ic.icon(icon, 30, color),
+                        ft.Row(spacing=8, controls=[ic.icon(icon, 30, color), *([ft.Container(
+                            ft.Text(alert, size=11, weight=ft.FontWeight.W_700, color=ft.Colors.WHITE), bgcolor=pal.RED,
+                            border_radius=8, padding=ft.Padding.symmetric(horizontal=6, vertical=1))] if alert else [])]),
                         ft.Container(ft.Text(title, size=16, weight=ft.FontWeight.W_600, max_lines=2,
                                              overflow=ft.TextOverflow.ELLIPSIS), padding=ft.Padding.only(right=24)),
-                        ft.Text(sub, size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)])),
+                        ft.Text(sub, size=12, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=1 if foot else 2,
+                                overflow=ft.TextOverflow.ELLIPSIS),
+                        *([ft.Text(foot, size=11, color=ft.Colors.ON_SURFACE_VARIANT, max_lines=1,
+                                   overflow=ft.TextOverflow.ELLIPSIS)] if foot else [])])),
                 *([ft.Container(menu, right=0, top=0)] if menu else [])]))
 
     def setlist_items(self, cards: bool) -> list[ft.Control]:
@@ -132,24 +140,41 @@ class Setlists:
             lost = sum(1 for e in songs if not setlist.song_path(self.root, e))
             return " · ".join([x for x in (setlist.show_date(s.date), tr_count(len(songs), "songs"),
                                            tr("sl.lost_count", n=lost) if lost else "", s.note) if x])
-        def where(s: setlist.Setlist) -> str:          # found in a folder further down: which one
-            rel = setlist.folder_of(self.root, s)[len(here):].strip("/")
-            return " › ".join(rel.split("/")) if rel else ""
+        def changed(s: setlist.Setlist) -> str:        # when it was last changed: two copies of one tell which is newer
+            try:
+                return tr("sl.modified", date=tr_datetime(datetime.fromtimestamp(s.path.stat().st_mtime)))
+            except (OSError, AttributeError):
+                return ""
+
+        names = [s.name.casefold() for s in lists]
+
+        def where(s: setlist.Setlist) -> str:          # found in a folder further down: which one; and two with one
+            rel = setlist.folder_of(self.root, s)[len(here):].strip("/")      # name (a sync's conflict copy): the file
+            same = names.count(s.name.casefold()) > 1 and s.path is not None and s.path.stem != s.name
+            found = setlist.CONFLICT.search(s.path.stem) if same else None       # "conflitto iPad 2026-12-17 17-18"
+            tag = found.group(0)[1:-1] if found else s.path.stem if same else ""
+            return " · ".join(x for x in (" › ".join(rel.split("/")) if rel else "", tag) if x)
 
         def name(f: str) -> str:
             return f.rsplit("/", 1)[-1]
         if cards:
             return [self.special_card("folder", name(f), tr_count(setlist.count(self.root, f), "setlists"), pal.AMBER, pal.AMBER_BG,
                                       None, lambda e, f=f: self.go(self.sl_place(f)), self.sl_folder_menu(f)) for f in folders] + \
-                [self.special_card("list-music", s.name, " · ".join(x for x in (where(s), sub(s)) if x), COLOR, BG, s.note or s.name,
-                                   lambda e, s=s: self.show_setlist(s), self.setlist_menu(s)) for s in lists]
+                [self.special_card("list-music", s.name, " · ".join(x for x in (where(s), sub(s)) if x),
+                                   pal.RED if setlist.is_conflict(s) else COLOR, BG,
+                                   tr("sl.conflict_tip") if setlist.is_conflict(s) else s.note or s.name,
+                                   lambda e, s=s: self.show_setlist(s), self.setlist_menu(s), changed(s),
+                                   tr("sl.conflict") if setlist.is_conflict(s) else "") for s in lists]
         return [ft.ListTile(leading=ic.icon("folder", 22, pal.AMBER), title=ft.Text(name(f)),
                             subtitle=ft.Text(tr_count(setlist.count(self.root, f), "setlists")),
                             trailing=ft.Row(tight=True, spacing=0, vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                             controls=[self.sl_folder_menu(f), ic.icon("chevron-right")]),
                             on_click=lambda e, f=f: self.go(self.sl_place(f))) for f in folders] + \
-            [ft.ListTile(leading=ic.icon("list-music", 22, COLOR), title=ft.Text(s.name),
-                         subtitle=ft.Text(" · ".join(x for x in (where(s), sub(s)) if x)),
+            [ft.ListTile(leading=ic.icon("list-music", 22, pal.RED if setlist.is_conflict(s) else COLOR),
+                         title=ft.Text(s.name, spans=[ft.TextSpan("  " + tr("sl.conflict"), ft.TextStyle(
+                             size=12, weight=ft.FontWeight.W_700, color=pal.RED))] if setlist.is_conflict(s) else None),
+                         tooltip=tr("sl.conflict_tip") if setlist.is_conflict(s) else None,
+                         subtitle=ft.Text(" · ".join(x for x in (where(s), sub(s), changed(s)) if x)),
                          trailing=self.setlist_menu(s), on_click=lambda e, s=s: self.show_setlist(s)) for s in lists]
 
     def sl_folder_menu(self, folder: str) -> ft.Control:
@@ -709,26 +734,64 @@ class Setlists:
             ft.Text(tr("sl.inst_word", n=offset_label(inst)) if inst else "", size=12, color=ft.Colors.ON_SURFACE_VARIANT),
             ic.button("lock", tr("sl.lock"), lambda ev: self.run(self.toggle_free(i)), size=16, color=COLOR)])
 
+    def key_names(self, e: setlist.Entry) -> tuple[str, str]:
+        """(key of the evening, key the sheet is read in) of an entry, as shown ("" when unknown)."""
+        song = self.sl_song(e)
+        if song is None:
+            return "", ""
+        own, found = song.key, "" if song.key else self.found_key(song)
+        name = lambda semis: pretty_chord(setlist.effective_key(own, setlist.key_for(semis), found))
+        return name(setlist.semitones(own, e.key)), name(setlist.sheet_semis(own, e))
+
+    def key_changed(self, e: setlist.Entry, before: tuple[str, str], sheet: bool) -> None:
+        """A key changed with − / +: say so for a few seconds, with Undo (a click by mistake shows at once)."""
+        old, new = self.key_names(dataclasses.replace(e, key=before[0], transpose=before[1])), \
+            self.key_names(e)
+        which = 1 if sheet else 0
+        title = (self.sl_song(e).title if self.sl_song(e) else "") or Path(e.song).stem
+        msg = tr("sl.changed_sheet" if sheet else "sl.changed_key", song=title, new=new[which] or "?", old=old[which] or "?")
+        sl = self.sl
+
+        def undo(ev=None):
+            if self.sl is not sl or e not in sl.entries:
+                return
+            e.key, e.transpose = before
+            devlog.log("setlist_key", setlist=sl.name, song=e.song, before="undo", after=e.key or "0", via="undo")
+            self.save_setlist()
+        self.notice(msg, tr("sl.undo"), undo)
+
+    def twice(self, what) -> bool:
+        """The same − / + again within 0.15 s: one click delivered twice (seen in a log, 7 ms apart), not a second step."""
+        now, (last, at) = time.monotonic(), getattr(self, "sl_last_step", (None, 0.0))
+        self.sl_last_step = (what, now)
+        return what == last and now - at < 0.15
+
     def step_entry(self, i: int, d: int):
         """− / + on the key of the evening: the sheet moves with it, the instrument's transposition stays."""
+        if self.twice(("key", i, d)):
+            return
         e = self.sl.entries[i]
         own = (self.sl_song(e).key if self.sl_song(e) else "")
-        old = e.key
+        old, before = e.key, (e.key, e.transpose)
         sheet = setlist.sheet_semis(own, e) + d
         e.key, self.sl_at = setlist.step(own, e.key, d), i
         if e.transpose:
             e.transpose = setlist.transpose_for(own, e, sheet)
         devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "0", after=e.key or "0", via="row")
         self.save_setlist()
+        self.key_changed(e, before, sheet=False)
 
     def step_sheet(self, i: int, d: int):
         """− / + on the sheet as read: the key of the evening stays, the instrument makes up the difference."""
+        if self.twice(("sheet", i, d)):
+            return
         e = self.sl.entries[i]
         own = (self.sl_song(e).key if self.sl_song(e) else "")
-        old = e.transpose
+        old, before = e.transpose, (e.key, e.transpose)
         e.transpose, self.sl_at = setlist.step_sheet(own, e, d), i
         devlog.log("setlist_key", setlist=self.sl.name, song=e.song, before=old or "=", after=e.transpose or "=", via="sheet")
         self.save_setlist()
+        self.key_changed(e, before, sheet=True)
 
     def entry_transposed(self, semis: int):
         """The song opened from the setlist was transposed in the editor (− 0 +): the setlist keeps it (SPEC §8.2d)."""

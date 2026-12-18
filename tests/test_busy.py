@@ -87,3 +87,50 @@ def test_overlays_clear_of_system_bars():
     page.width, page.media = 1512, NS(padding=None)                 # desktop: no bars, a wide screen
     main.App.place_overlays(fake)
     assert fake.exit_fullscreen_btn.left is None and fake.exit_fullscreen_btn.top == 12 and fake.report_btn.bottom == 16
+
+
+def test_an_event_for_a_control_no_longer_on_the_page_is_dropped():
+    """A click delivered twice can reach a button that the first one's redraw took away: it is ignored, not an error."""
+    import flet as ft
+    import busy
+    hit = []
+    b = ft.IconButton(on_click=lambda e: hit.append(1))         # never added to a page
+    assert asyncio.run(busy._trigger_event(b, "click", "")) is None and hit == []
+
+
+def test_an_error_in_a_handler_or_a_task_never_stops_the_app():
+    """Live, nothing may take the app down (SPEC §8.2h): an event handler that raises is caught (Flet would send
+    "session crashed"), logged and shown, the same error twice in a row only once; so is a task of page.run_task."""
+    import flet as ft
+    import busy
+    import safety
+    shown = []
+
+    class FakePage:
+        def run_task(self, handler, *a, **k):
+            return asyncio.run(handler(*a, **k))
+    page = FakePage()
+    safety.install(page, lambda err: shown.append(str(err)))
+    safety._last = ("", 0.0)
+
+    def boom(e):
+        raise ValueError("broken")
+    b = ft.IconButton(on_click=boom)
+    orig = busy.veil_for, busy._dispatch
+
+    async def dispatch(control, event, *a, **k):              # Flet's own, without a page: the handler
+        return control.on_click(None)
+    busy.veil_for, busy._dispatch = (lambda c, ev: None), dispatch
+    busy_page = type(b).page
+    try:
+        type(b).page = property(lambda self: object())          # as if on a page
+        assert asyncio.run(busy._trigger_event(b, "click", "")) is None
+        assert asyncio.run(busy._trigger_event(b, "click", "")) is None
+    finally:
+        type(b).page = busy_page
+        busy.veil_for, busy._dispatch = orig
+    assert shown == ["broken"]                                 # once: the same error again within 3 s is not repeated
+
+    async def task():
+        raise KeyError("lost")
+    assert page.run_task(task) is None and shown[-1] == "'lost'"

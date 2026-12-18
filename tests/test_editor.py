@@ -2451,3 +2451,15 @@ def test_a_song_opens_closed(tmp_path):
     assert "self.show_editor = edit" in src and "self.marking = self.mark_box.visible = False" in src
     assert "self.look_panel.visible = False" in src
     assert "edit=True" not in inspect.getsource(main.App)          # new and imported songs open closed too
+
+
+def test_enter_in_a_dialogs_text_field_confirms():
+    """The one-line text fields of a dialog confirm with Enter, like its main button; multi-line ones do not."""
+    import flet as ft
+    import main
+    name, note = ft.TextField(), ft.TextField(multiline=True)
+    own = ft.TextField(on_submit=lambda e: None)
+    hit = []
+    main.submit_on_enter(ft.Column([ft.Row([name]), ft.Container(note), own]), lambda e: hit.append(1))
+    name.on_submit(None)
+    assert hit == [1] and note.on_submit is None and own.on_submit is not None and own.on_submit is not name.on_submit

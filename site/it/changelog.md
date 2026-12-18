@@ -12,6 +12,22 @@ Le versioni di Modern Sheet pubblicate, dalla più recente. Le app da scaricare 
 [Download](/it/download/); ogni versione con le app compilate ha la sua pagina di
 [release su GitHub]({{repo}}/releases).
 
+## 0.124.3 — 18 dicembre 2026 {#v0.124.3}
+
+[Release su GitHub]({{repo}}/releases/tag/v0.124.3) · app per macOS, Windows, Linux e Android
+
+- **L'app non si ferma mai per un errore**: se qualcosa non funziona compare un messaggio rosso in basso, con **Segnala**,
+  e tutto il resto continua a rispondere, anche durante una serata. Prima un errore poteva bloccare la finestra fino al
+  riavvio.
+- **Cambi di tonalità nelle setlist**: ogni − / + lo dice per qualche secondo in basso, con **Annulla** e **Ok**; un clic
+  arrivato due volte non sposta più la tonalità due volte. La «tonalità della serata» ora si chiama **tonalità in cui
+  suoni**.
+- **Setlist in conflitto**: se la sincronizzazione trova la stessa setlist cambiata su due dispositivi, la copia ha
+  l'etichetta rossa **Conflitto** con dispositivo e ora, e ogni card dice quando è stata modificata.
+- **Invio conferma** le finestre con un campo di testo (nuova cartella, nuova setlist, rinomina…).
+- **Correzioni**: nel PDF della scaletta le righe piccole di un brano non si sovrappongono più; gli avvisi con un
+  pulsante spariscono da soli.
+
 ## 0.123.3 — 17 dicembre 2026 {#v0.123.3}
 
 [Release su GitHub]({{repo}}/releases/tag/v0.123.3) · app per macOS, Windows, Linux e Android
